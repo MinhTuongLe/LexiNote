@@ -25,10 +25,9 @@ LexiNote/
 ├── backend/       NestJS API, Fastify adapter, Prisma, PostgreSQL
 ├── frontend/      Client learning application
 ├── dashboard/     Admin dashboard application
-├── docs/postman/  Postman collection and API usage notes
+├── docs/          Monorepo documentation, architecture, bug backlog & Postman collection
 ├── CHANGELOG.md
-├── CONTRIBUTING.md
-└── master_feature_roadmap.md
+└── CONTRIBUTING.md
 ```
 
 ### Applications
@@ -158,10 +157,11 @@ npm run build
 
 ## Documentation
 
+- [Documentation Hub (Monorepo & Agent Guide)](docs/README.md)
+- [Bug Log & Backlog](docs/bugs/README.md)
 - [Postman collection guide](docs/postman/README.md)
 - [Contribution guide](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
-- [Master feature roadmap](master_feature_roadmap.md)
 
 ## Contributing
 

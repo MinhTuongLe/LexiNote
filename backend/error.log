@@ -629,3 +629,36 @@ BadRequestException: Bad Request Exception
     at async Promise.all (index 1)
     at async pipesFn (D:\Workspace\Personal\Web\LexiNote\backend\node_modules\@nestjs\core\router\router-execution-context.js:151:13)
     at async D:\Workspace\Personal\Web\LexiNote\backend\node_modules\@nestjs\core\router\router-execution-context.js:37:30
+
+[2026-11-27T14:12:35.628Z] /api/v1/client/auth/login
+ThrottlerException: ThrottlerException: Too Many Requests
+    at ThrottlerGuard.throwThrottlingException (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/throttler/src/throttler.guard.ts:242:11)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async ThrottlerGuard.handleRequest (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/throttler/src/throttler.guard.ts:184:7)
+    at async ThrottlerGuard.canActivate (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/throttler/src/throttler.guard.ts:132:9)
+    at async GuardsConsumer.tryActivate (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/core/guards/guards-consumer.js:22:17)
+    at async canActivateFn (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/core/router/router-execution-context.js:135:33)
+    at async /mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/core/router/router-execution-context.js:42:31
+    at async Object.<anonymous> (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/core/router/router-proxy.js:9:17)
+
+[2026-11-27T14:13:03.352Z] /api/v1/client/auth/login
+ThrottlerException: ThrottlerException: Too Many Requests
+    at ThrottlerGuard.throwThrottlingException (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/throttler/src/throttler.guard.ts:242:11)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async ThrottlerGuard.handleRequest (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/throttler/src/throttler.guard.ts:184:7)
+    at async ThrottlerGuard.canActivate (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/throttler/src/throttler.guard.ts:132:9)
+    at async GuardsConsumer.tryActivate (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/core/guards/guards-consumer.js:22:17)
+    at async canActivateFn (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/core/router/router-execution-context.js:135:33)
+    at async /mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/core/router/router-execution-context.js:42:31
+    at async Object.<anonymous> (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/core/router/router-proxy.js:9:17)
+
+[2026-11-27T14:13:21.911Z] /api/v1/client/auth/login
+ThrottlerException: ThrottlerException: Too Many Requests
+    at ThrottlerGuard.throwThrottlingException (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/throttler/src/throttler.guard.ts:242:11)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async ThrottlerGuard.handleRequest (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/throttler/src/throttler.guard.ts:184:7)
+    at async ThrottlerGuard.canActivate (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/throttler/src/throttler.guard.ts:132:9)
+    at async GuardsConsumer.tryActivate (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/core/guards/guards-consumer.js:22:17)
+    at async canActivateFn (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/core/router/router-execution-context.js:135:33)
+    at async /mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/core/router/router-execution-context.js:42:31
+    at async Object.<anonymous> (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/core/router/router-proxy.js:9:17)
