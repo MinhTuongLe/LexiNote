@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsEnum,
   IsInt,
   IsOptional,
   IsString,
@@ -8,6 +9,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { ModerationStatus } from '@prisma/client';
 
 export class WordListQueryDto {
   @ApiPropertyOptional()
@@ -21,6 +23,11 @@ export class WordListQueryDto {
   @IsString()
   @MaxLength(50)
   type?: string;
+
+  @ApiPropertyOptional({ enum: ModerationStatus })
+  @IsOptional()
+  @IsEnum(ModerationStatus)
+  moderationStatus?: ModerationStatus;
 
   @ApiPropertyOptional({ minimum: 1, default: 1 })
   @IsOptional()

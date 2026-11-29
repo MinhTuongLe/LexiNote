@@ -8,7 +8,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { ModerationFlagReason } from '@prisma/client';
+import { ModerationFlagReason, ModerationStatus } from '@prisma/client';
 
 export class ModerationQueryDto {
   @IsOptional()
@@ -28,6 +28,14 @@ export class ModerationQueryDto {
   @IsOptional()
   @IsIn(['ALL', ...Object.values(ModerationFlagReason)])
   reason?: 'ALL' | ModerationFlagReason;
+
+  @IsOptional()
+  @IsIn([
+    ModerationStatus.PENDING,
+    ModerationStatus.NEEDS_EDIT,
+    ModerationStatus.REJECTED,
+  ])
+  status?: ModerationStatus;
 
   @IsOptional()
   @IsString()

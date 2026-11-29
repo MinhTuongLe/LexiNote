@@ -10,9 +10,8 @@ Thư mục này lưu toàn bộ danh sách lỗi, thiếu sót API mapping, vấ
 | --- | --- | --- |
 | [frontend-backlog.md](frontend-backlog.md) | `frontend/` (Client Web) | Danh sách rà soát theo cấu trúc thư mục `frontend/` (các task đã xong đã được dọn gọn). |
 | [frontend-functionality-audit.md](frontend-functionality-audit.md) | `frontend/` ↔ `backend/src/client/` | Các hạng mục còn tồn đọng từ đợt kiểm toán chức năng trước (các task đã xong đã được dọn sạch). |
-| [dashboard-backlog.md](dashboard-backlog.md) | `dashboard/` ↔ `backend/src/dashboard/` | Danh sách rà soát toàn diện Admin Dashboard (UI-only/hardcode, lỗi logic & contract API, thiếu chức năng quản trị cơ bản, overflow/i18n/tooling) kèm lộ trình 3 giai đoạn. |
 
-> Các báo cáo đã hoàn thành 100% (`frontend-e2e-bug-report.md` 12/12 bug, `dashboard-e2e-bug-report.md` 13/13 bug) đã được xóa khỏi repo để tránh nhiễu ngữ cảnh.
+> Các báo cáo đã hoàn thành 100% (`frontend-e2e-bug-report.md` 12/12 bug, `dashboard-e2e-bug-report.md` 13/13 bug, `dashboard-backlog.md` toàn bộ P0–P3) đã được xóa khỏi repo để tránh nhiễu ngữ cảnh.
 
 ---
 

@@ -1,12 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import OverviewPage from './OverviewPage';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Provider } from 'react-redux';
 import { store } from '@/store';
 import { ToastProvider } from '@/components/ui/Toast';
 
-// Mocking recharts because it doesn't work well in jsdom
 vi.mock('recharts', () => ({
   ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   AreaChart: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -20,39 +19,36 @@ vi.mock('recharts', () => ({
   stop: () => <div />,
 }));
 
-// Mock useOverview hook
 vi.mock('./useOverview', () => ({
   useOverview: vi.fn(() => ({
     kpis: [
-      { label: 'Total Users', value: '1,000', change: '+12.5%', icon: () => null, bg: '#fff', theme: '#000' },
-      { label: 'Word Count', value: '5,000', change: '+5.2%', icon: () => null, bg: '#fff', theme: '#000' },
+      { label: 'Total Users', value: '1,000', change: '+12.5%', href: '/dashboard/users', icon: () => null, bg: '#fff', theme: '#000' },
+      { label: 'Word Count', value: '5,000', change: '+5.2%', href: '/dashboard/words', icon: () => null, bg: '#fff', theme: '#000' },
     ],
     srsStats: undefined,
     chartData: [],
+    timeRange: '7d',
+    setTimeRange: vi.fn(),
+    startDate: '',
+    setStartDate: vi.fn(),
+    endDate: '',
+    setEndDate: vi.fn(),
+    refetchSummary: vi.fn().mockReturnValue({ unwrap: vi.fn().mockResolvedValue({}) }),
     isLoading: false,
     error: null,
   })),
 }));
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: false,
-    },
-  },
-});
-
 const wrapper = ({ children }: { children: React.ReactNode }) => (
   <Provider store={store}>
-    <QueryClientProvider client={queryClient}>
+    <MemoryRouter>
       <ToastProvider>{children}</ToastProvider>
-    </QueryClientProvider>
+    </MemoryRouter>
   </Provider>
 );
 
 describe('OverviewPage', () => {
   beforeEach(() => {
-    queryClient.clear();
     vi.clearAllMocks();
   });
 

@@ -324,25 +324,77 @@ export class AnalyticsService {
   }
 
   async getRecentActivity() {
-    const recentUsers = await this.prisma.user.findMany({
-      take: 5,
-      orderBy: { createdAt: 'desc' },
-      select: {
-        id: true,
-        fullName: true,
-        email: true,
-        createdAt: true,
-      },
-    });
+    const [recentUsers, recentWords, recentAudits] = await Promise.all([
+      this.prisma.user.findMany({
+        take: 5,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          fullName: true,
+          email: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.word.findMany({
+        take: 5,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          word: true,
+          meaningVi: true,
+          moderationStatus: true,
+          createdAt: true,
+          owner: { select: { fullName: true } },
+        },
+      }),
+      this.prisma.auditLog.findMany({
+        take: 5,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          action: true,
+          actorEmail: true,
+          targetType: true,
+          targetId: true,
+          createdAt: true,
+        },
+      }),
+    ]);
 
-    return recentUsers.map((user) => ({
-      id: user.id,
-      message: `New Member: ${user.fullName}`,
-      sub: user.email,
-      time: this.getRelativeTime(user.createdAt),
-      color: 'border-[#009ef7]',
-      bg: 'bg-[#009ef7]',
-    }));
+    const merged = [
+      ...recentUsers.map((user) => ({
+        id: `user-${user.id}`,
+        type: 'USER' as const,
+        message: `New Member: ${user.fullName}`,
+        sub: user.email,
+        createdAt: Number(user.createdAt),
+        time: this.getRelativeTime(user.createdAt),
+      })),
+      ...recentWords.map((word) => ({
+        id: `word-${word.id}`,
+        type: 'WORD' as const,
+        message: `New Word: "${word.word}" (${word.moderationStatus})`,
+        sub: `${word.owner?.fullName || 'User'} — ${word.meaningVi || 'No definition yet'}`,
+        createdAt: Number(word.createdAt),
+        time: this.getRelativeTime(word.createdAt),
+      })),
+      ...recentAudits.map((log) => ({
+        id: `audit-${log.id}`,
+        type: 'AUDIT' as const,
+        message: `Admin Action: ${log.action}`,
+        sub: `${log.actorEmail || 'System'} → ${log.targetType}${log.targetId ? ` #${log.targetId}` : ''}`,
+        createdAt: Number(log.createdAt),
+        time: this.getRelativeTime(log.createdAt),
+      })),
+    ];
+
+    return merged
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, 8)
+      .map((item) => ({
+        ...item,
+        createdAt: new Date(item.createdAt).toISOString(),
+      }));
   }
 
   private getRelativeTime(epoch: bigint) {

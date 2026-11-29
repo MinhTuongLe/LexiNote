@@ -1,21 +1,29 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { 
-  Lock, 
-  Mail, 
-  ArrowRight, 
-  Eye, 
-  EyeOff, 
+import { Navigate, useNavigate } from 'react-router-dom';
+import {
+  Lock,
+  Mail,
+  ArrowRight,
+  Eye,
+  EyeOff,
   AlertCircle,
   Sun,
-  Moon
+  Moon,
+  KeyRound,
+  ArrowLeft,
+  CheckCircle2,
 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { useLoginMutation } from '../store/api/authApi';
-import { useDispatch } from 'react-redux';
+import {
+  useLoginMutation,
+  useForgotPasswordMutation,
+  useResetPasswordMutation,
+} from '../store/api/authApi';
+import { useDispatch, useSelector } from 'react-redux';
 import { setCredentials } from '../store/slices/authSlice';
+import type { RootState } from '../store';
 import { useTheme } from '../context/ThemeContext';
 import Tooltip from '@/components/ui/Tooltip';
 
@@ -24,22 +32,70 @@ import { getErrorMessage } from '../utils/errors';
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const { isAuthenticated, user } = useSelector((state: RootState) => state.auth);
   const { isDark, toggleTheme } = useTheme();
   const [login, { isLoading }] = useLoginMutation();
+  const [forgotPassword, { isLoading: isRequestingReset }] = useForgotPasswordMutation();
+  const [resetPassword, { isLoading: isResetting }] = useResetPasswordMutation();
+
+  const [mode, setMode] = useState<'login' | 'forgot' | 'reset'>('login');
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [resetToken, setResetToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  if (isAuthenticated && user?.role === 'ADMIN') {
+    return <Navigate to="/dashboard" replace />;
+  }
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     try {
       const result = await login({ email, password }).unwrap();
-      dispatch(setCredentials({ user: result.user, token: result.token }));
-      navigate('/dashboard');
+      dispatch(
+        setCredentials({
+          user: result.user,
+          token: result.token,
+          refreshToken: result.refreshToken ?? null,
+        })
+      );
+      navigate('/dashboard', { replace: true });
     } catch (err: unknown) {
-      setError(getErrorMessage(err, 'Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.'));
+      setError(getErrorMessage(err, 'Login failed. Please verify your email and password.'));
+    }
+  };
+
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await forgotPassword({ email }).unwrap();
+      setNotice(res.message || 'If the account exists, a verification code has been sent.');
+      setMode('reset');
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Failed to request password reset code.'));
+    }
+  };
+
+  const handleResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await resetPassword({ email, resetToken, newPassword }).unwrap();
+      setNotice(res.message || 'Password reset successfully. You can now sign in.');
+      setPassword('');
+      setResetToken('');
+      setNewPassword('');
+      setMode('login');
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Failed to reset password.'));
     }
   };
 
@@ -84,9 +140,15 @@ const LoginPage: React.FC = () => {
 
         <Card className="border-border/60 bg-card shadow-lg shadow-black/5 rounded-2xl overflow-hidden">
           <CardHeader className="text-center pt-8 pb-3">
-            <CardTitle className="text-lg font-bold text-foreground">Welcome Back</CardTitle>
+            <CardTitle className="text-lg font-bold text-foreground">
+              {mode === 'login' && 'Welcome Back'}
+              {mode === 'forgot' && 'Reset Admin Password'}
+              {mode === 'reset' && 'Enter Verification Code'}
+            </CardTitle>
             <CardDescription className="text-xs text-muted-foreground">
-              Enter your admin credentials to continue
+              {mode === 'login' && 'Enter your admin credentials to continue'}
+              {mode === 'forgot' && 'We will send a 6-digit recovery code to your email'}
+              {mode === 'reset' && 'Enter the code and choose a new password'}
             </CardDescription>
           </CardHeader>
           <CardContent className="p-8 pt-4">
@@ -96,59 +158,166 @@ const LoginPage: React.FC = () => {
                 <p>{error}</p>
               </div>
             )}
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Email Address</label>
-                <div className="relative group">
-                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={16} />
-                  <Input 
-                    type="email" 
-                    required
-                    placeholder="admin@lexinote.com" 
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="bg-muted/40 border-border/80 rounded-lg h-10 pl-10 pr-4 text-xs font-medium text-foreground focus-visible:ring-1 focus-visible:ring-primary"
-                  />
-                </div>
+            {notice && (
+              <div className="mb-5 p-3.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl flex items-center gap-2.5 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
+                <CheckCircle2 size={16} className="shrink-0" />
+                <p>{notice}</p>
               </div>
+            )}
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Password</label>
-                <div className="relative group">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={16} />
-                  <Input 
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    placeholder="••••••••" 
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="bg-muted/40 border-border/80 rounded-lg h-10 pl-10 pr-10 text-xs font-medium text-foreground focus-visible:ring-1 focus-visible:ring-primary"
-                  />
-                  <button 
-                    type="button" 
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                  </button>
+            {mode === 'login' && (
+              <form onSubmit={handleLogin} className="space-y-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Email Address</label>
+                  <div className="relative group">
+                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={16} />
+                    <Input
+                      type="email"
+                      required
+                      placeholder="admin@lexinote.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="bg-muted/40 border-border/80 rounded-lg h-10 pl-10 pr-4 text-xs font-medium text-foreground focus-visible:ring-1 focus-visible:ring-primary"
+                    />
+                  </div>
                 </div>
-              </div>
 
-              <Button 
-                type="submit" 
-                disabled={isLoading}
-                className="w-full h-10 font-semibold text-xs shadow-xs mt-2"
-              >
-                {isLoading ? (
-                  <div className="w-4 h-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin"></div>
-                ) : (
-                  <>Sign In <ArrowRight size={15} className="ml-1" /></>
-                )}
-              </Button>
-            </form>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Password</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError(null);
+                        setNotice(null);
+                        setMode('forgot');
+                      }}
+                      className="text-[11px] font-medium text-primary hover:underline cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <div className="relative group">
+                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={16} />
+                    <Input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      placeholder="••••••••"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="bg-muted/40 border-border/80 rounded-lg h-10 pl-10 pr-10 text-xs font-medium text-foreground focus-visible:ring-1 focus-visible:ring-primary"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
+                </div>
+
+                <Button
+                  type="submit"
+                  disabled={isLoading}
+                  className="w-full h-10 font-semibold text-xs shadow-xs mt-2"
+                >
+                  {isLoading ? (
+                    <div className="w-4 h-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin"></div>
+                  ) : (
+                    <>Sign In <ArrowRight size={15} className="ml-1" /></>
+                  )}
+                </Button>
+              </form>
+            )}
+
+            {mode === 'forgot' && (
+              <form onSubmit={handleForgotSubmit} className="space-y-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Admin Email</label>
+                  <div className="relative group">
+                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={16} />
+                    <Input
+                      type="email"
+                      required
+                      placeholder="admin@lexinote.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="bg-muted/40 border-border/80 rounded-lg h-10 pl-10 pr-4 text-xs font-medium text-foreground"
+                    />
+                  </div>
+                </div>
+
+                <Button type="submit" disabled={isRequestingReset} className="w-full h-10 font-semibold text-xs">
+                  {isRequestingReset ? 'Sending code...' : 'Send Reset Code'}
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setNotice(null);
+                    setMode('login');
+                  }}
+                  className="w-full flex items-center justify-center gap-1.5 text-xs text-muted-foreground hover:text-foreground pt-1 cursor-pointer"
+                >
+                  <ArrowLeft size={14} /> Back to Sign In
+                </button>
+              </form>
+            )}
+
+            {mode === 'reset' && (
+              <form onSubmit={handleResetSubmit} className="space-y-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Verification Code</label>
+                  <div className="relative group">
+                    <KeyRound className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
+                    <Input
+                      type="text"
+                      required
+                      placeholder="6-digit code"
+                      value={resetToken}
+                      onChange={(e) => setResetToken(e.target.value)}
+                      className="bg-muted/40 border-border/80 rounded-lg h-10 pl-10 pr-4 text-xs font-mono text-foreground"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">New Password</label>
+                  <div className="relative group">
+                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
+                    <Input
+                      type="password"
+                      required
+                      minLength={6}
+                      placeholder="At least 6 characters"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className="bg-muted/40 border-border/80 rounded-lg h-10 pl-10 pr-4 text-xs font-medium text-foreground"
+                    />
+                  </div>
+                </div>
+
+                <Button type="submit" disabled={isResetting} className="w-full h-10 font-semibold text-xs">
+                  {isResetting ? 'Updating password...' : 'Reset Password'}
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setNotice(null);
+                    setMode('login');
+                  }}
+                  className="w-full flex items-center justify-center gap-1.5 text-xs text-muted-foreground hover:text-foreground pt-1 cursor-pointer"
+                >
+                  <ArrowLeft size={14} /> Back to Sign In
+                </button>
+              </form>
+            )}
           </CardContent>
         </Card>
-        
+
         <p className="text-center mt-8 text-xs text-muted-foreground">
           Protected by LexiNote Admin Security
         </p>

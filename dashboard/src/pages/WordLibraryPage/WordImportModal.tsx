@@ -20,9 +20,13 @@ export const WordImportModal: React.FC<WordImportModalProps> = ({
 
   const handleImport = async () => {
     if (!batchData.trim()) return;
-    await onImport(batchData);
-    setBatchData('');
-    onClose();
+    try {
+      await onImport(batchData);
+      setBatchData('');
+      onClose();
+    } catch {
+      // Keep modal open on error so admin can inspect/retry
+    }
   };
 
   return (

@@ -28,6 +28,18 @@ export class AuditListQueryDto {
   @MaxLength(50)
   targetType?: string;
 
+  @ApiPropertyOptional({ example: '2026-01-01' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  startDate?: string;
+
+  @ApiPropertyOptional({ example: '2026-12-31' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  endDate?: string;
+
   @ApiPropertyOptional({ minimum: 1, default: 1 })
   @IsOptional()
   @Type(() => Number)
@@ -46,6 +58,18 @@ export class AuditListQueryDto {
 }
 
 export class ArchiveListQueryDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+
+  @ApiPropertyOptional({ example: 'Word' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  model?: string;
+
   @ApiPropertyOptional({ minimum: 1, default: 1 })
   @IsOptional()
   @Type(() => Number)

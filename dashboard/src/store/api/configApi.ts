@@ -11,6 +11,12 @@ export interface SystemConfig {
     autoBackup: boolean;
     debugMode: boolean;
   };
+  infrastructure?: {
+    baseUrl?: string;
+    environment?: string;
+    gzip?: boolean;
+    version?: string;
+  };
   environment?: {
     platform?: string;
     version?: string;
@@ -19,6 +25,10 @@ export interface SystemConfig {
   security?: {
     cors?: string[];
     rateLimit?: number;
+    corsEnabled?: boolean;
+    autoBackup?: boolean;
+    debugMode?: boolean;
+    jwtExpires?: string;
     [key: string]: unknown;
   };
   database?: {
@@ -36,8 +46,6 @@ export interface UpdateConfigPayload {
   corsEnabled?: boolean;
   autoBackup?: boolean;
   debugMode?: boolean;
-  timestamp?: number;
-  [key: string]: unknown;
 }
 
 export const configApi = dashboardApi.injectEndpoints({

@@ -1,7 +1,9 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
+// Global modal stack so nested modals manage body scroll lock and Escape safely
+const openModalStack: symbol[] = [];
 
 interface ModalProps {
   isOpen: boolean;
@@ -10,29 +12,63 @@ interface ModalProps {
   description?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  maxWidthClassName?: string;
 }
 
-const ReModal: React.FC<ModalProps> = ({ 
-  isOpen, 
-  onClose, 
-  title, 
-  description, 
-  children, 
-  footer 
+const ReModal: React.FC<ModalProps> = ({
+  isOpen,
+  onClose,
+  title,
+  description,
+  children,
+  footer,
+  maxWidthClassName = 'max-w-lg',
 }) => {
+  const titleId = useId();
+  const descriptionId = useId();
+  const modalIdRef = useRef<symbol>(Symbol('ReModal'));
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+
   useEffect(() => {
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    if (isOpen) {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const modalId = modalIdRef.current;
+    openModalStack.push(modalId);
+    if (openModalStack.length === 1) {
       document.body.style.overflow = 'hidden';
-      window.addEventListener('keydown', handleEsc);
     }
-    return () => {
-      document.body.style.overflow = 'unset';
-      window.removeEventListener('keydown', handleEsc);
+
+    const previousActive = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        const topId = openModalStack[openModalStack.length - 1];
+        if (topId === modalId) {
+          e.stopPropagation();
+          onCloseRef.current();
+        }
+      }
     };
-  }, [isOpen, onClose]);
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      const idx = openModalStack.lastIndexOf(modalId);
+      if (idx !== -1) {
+        openModalStack.splice(idx, 1);
+      }
+      if (openModalStack.length === 0) {
+        document.body.style.overflow = '';
+      }
+      window.removeEventListener('keydown', handleKeyDown);
+      previousActive?.focus?.();
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -41,34 +77,49 @@ const ReModal: React.FC<ModalProps> = ({
   return createPortal(
     <div className="fixed inset-0 flex items-center justify-center p-4 z-9999">
       {/* Overlay */}
-      <div 
+      <div
         className="absolute inset-0 bg-[#181c32]/60 backdrop-blur-md animate-in fade-in duration-300"
         onClick={onClose}
-      ></div>
+        aria-hidden="true"
+      />
 
       {/* Modal Content */}
-      <div className="relative w-full max-w-lg bg-card text-card-foreground rounded-3xl border border-border/80 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)] animate-in zoom-in-95 fade-in duration-300">
-        <div className="flex items-start justify-between pb-0 p-7">
-          <div>
-            <h2 className="text-xl font-bold text-foreground">{title}</h2>
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={description ? descriptionId : undefined}
+        tabIndex={-1}
+        className={`relative w-full ${maxWidthClassName} max-h-[90vh] flex flex-col bg-card text-card-foreground rounded-3xl border border-border/80 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)] animate-in zoom-in-95 fade-in duration-300 outline-none overflow-hidden`}
+      >
+        <div className="flex items-start justify-between gap-4 p-6 pb-4 shrink-0 border-b border-border/40">
+          <div className="min-w-0">
+            <h2 id={titleId} className="text-lg font-bold text-foreground break-words">
+              {title}
+            </h2>
             {description && (
-              <p className="mt-1 text-xs font-semibold text-muted-foreground">{description}</p>
+              <p id={descriptionId} className="mt-1 text-xs font-semibold text-muted-foreground">
+                {description}
+              </p>
             )}
           </div>
-          <button 
+          <button
+            type="button"
             onClick={onClose}
-            className="flex items-center justify-center transition-all w-9 h-9 rounded-xl bg-muted/60 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            aria-label="Close modal"
+            className="flex items-center justify-center shrink-0 transition-all w-9 h-9 rounded-xl bg-muted/60 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
           >
             <X size={18} />
           </button>
         </div>
 
-        <div className="p-7">
+        <div className="p-6 overflow-y-auto flex-1 custom-scrollbar">
           {children}
         </div>
 
         {footer && (
-          <div className="flex justify-end gap-3 pt-0 p-7">
+          <div className="flex justify-end gap-3 p-6 pt-4 shrink-0 border-t border-border/40 bg-muted/10">
             {footer}
           </div>
         )}

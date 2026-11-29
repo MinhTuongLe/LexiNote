@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
-import { 
-  ShieldCheck, 
-  Search, 
-  Database, 
-  Eye, 
+import React, { useEffect, useState } from 'react';
+import { useSearchParams, Link } from 'react-router-dom';
+import {
+  ShieldCheck,
+  Search,
+  Database,
+  Eye,
   RefreshCw,
-  Download
+  Download,
+  ExternalLink,
 } from 'lucide-react';
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -13,17 +15,70 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AuditTableSkeleton } from '@/components/ui/skeletons';
 import ReModal from '@/components/ui/ReModal';
-import { useGetAuditLogsQuery, useGetArchiveLogsQuery, useLazyExportArchiveLogsQuery, useLazyExportAuditLogsQuery } from '@/store/api/auditApi';
+import Pagination from '@/components/common/Pagination';
+import {
+  useGetAuditLogsQuery,
+  useGetArchiveLogsQuery,
+  useLazyExportArchiveLogsQuery,
+  useLazyExportAuditLogsQuery,
+} from '@/store/api/auditApi';
 import type { AuditLogItem, ArchiveRecordItem } from '@/store/api/auditApi';
 import { useToast } from '@/components/ui/Toast';
 import { downloadTextFile } from '@/utils/export';
+import { getErrorMessage } from '@/utils/errors';
+
+const ACTION_OPTIONS = [
+  'USER_CREATE',
+  'USER_UPDATE',
+  'USER_DELETE',
+  'USER_BAN',
+  'USER_UNBAN',
+  'USER_TOGGLE_STATUS',
+  'USER_TOGGLE_VERIFY',
+  'USER_UPDATE_ROLE',
+  'USER_RESET_PASSWORD',
+  'USER_RESET_SRS',
+  'SESSION_REVOKE',
+  'USER_REVOKE_ALL_SESSIONS',
+  'WORD_CREATE',
+  'WORD_UPDATE',
+  'WORD_DELETE',
+  'WORD_IMPORT',
+  'WORD_TRANSFER_OWNERSHIP',
+  'WORD_RESET_SRS',
+  'WORD_RELATION_CREATE',
+  'WORD_RELATION_DELETE',
+  'WORD_APPROVE',
+  'WORD_BATCH_APPROVE',
+  'WORD_MODERATION_REJECT',
+  'WORD_MODERATION_REQUEST_EDIT',
+  'ARCHIVE_RESTORE',
+  'ARCHIVE_PERMANENT_DELETE',
+];
+
+const TARGET_OPTIONS = [
+  'USER',
+  'WORD',
+  'WORD_RELATION',
+  'USER_SESSION',
+  'ARCHIVE',
+  'SYSTEM_CONFIG',
+];
 
 const AuditLogPage: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const urlSearch = searchParams.get('search') || '';
+
   const [activeTab, setActiveTab] = useState<'audit' | 'archive'>('audit');
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
+  const [limit, setLimit] = useState(20);
+  const [searchInput, setSearchInput] = useState(urlSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(urlSearch);
+  const [prevUrlSearch, setPrevUrlSearch] = useState(urlSearch);
   const [actionFilter, setActionFilter] = useState('ALL');
   const [targetFilter, setTargetFilter] = useState('ALL');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [selectedLog, setSelectedLog] = useState<AuditLogItem | ArchiveRecordItem | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
@@ -31,16 +86,46 @@ const AuditLogPage: React.FC = () => {
   const [exportAuditLogs] = useLazyExportAuditLogsQuery();
   const [exportArchiveLogs] = useLazyExportArchiveLogsQuery();
 
-  const { data: auditData, isLoading: isAuditLoading, refetch: refetchAudit } = useGetAuditLogsQuery({
+  if (urlSearch !== prevUrlSearch) {
+    setPrevUrlSearch(urlSearch);
+    setSearchInput(urlSearch);
+    setDebouncedSearch(urlSearch);
+    setPage(1);
+  }
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  const {
+    data: auditData,
+    isLoading: isAuditLoading,
+    isFetching: isAuditFetching,
+    refetch: refetchAudit,
+  } = useGetAuditLogsQuery({
     page,
-    search,
+    limit,
+    search: debouncedSearch || undefined,
     action: actionFilter,
     targetType: targetFilter,
-  }, { skip: activeTab !== 'audit' });
+    startDate: startDate || undefined,
+    endDate: endDate || undefined,
+  });
 
-  const { data: archiveData, isLoading: isArchiveLoading, refetch: refetchArchive } = useGetArchiveLogsQuery({
-    page,
-  }, { skip: activeTab !== 'archive' });
+  // Always fetch archive count/page (keep lightweight when inactive by limit=1)
+  const {
+    data: archiveData,
+    isLoading: isArchiveLoading,
+    isFetching: isArchiveFetching,
+    refetch: refetchArchive,
+  } = useGetArchiveLogsQuery({
+    page: activeTab === 'archive' ? page : 1,
+    limit: activeTab === 'archive' ? limit : 1,
+  });
 
   const logs = auditData?.data || [];
   const auditMeta = auditData?.meta || { total: 0, totalPages: 1 };
@@ -59,47 +144,59 @@ const AuditLogPage: React.FC = () => {
       year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
-      second: '2-digit'
+      second: '2-digit',
     });
   };
 
   const getActionBadgeClass = (action: string) => {
-    if (action.includes('DELETE') || action.includes('REVOKE')) {
+    if (action.includes('DELETE') || action.includes('REVOKE') || action.includes('BAN') || action.includes('REJECT')) {
       return 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20';
     }
-    if (action.includes('TOGGLE') || action.includes('UPDATE')) {
+    if (action.includes('TOGGLE') || action.includes('UPDATE') || action.includes('RESET') || action.includes('EDIT')) {
       return 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20';
     }
     return 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20';
+  };
+
+  const handleRefresh = async () => {
+    try {
+      if (activeTab === 'audit') {
+        await refetchAudit().unwrap();
+      } else {
+        await refetchArchive().unwrap();
+      }
+      toast.info('Logs Refreshed', 'Audit trail synchronized with server.');
+    } catch (err: unknown) {
+      toast.error('Refresh Failed', getErrorMessage(err, 'Could not refresh audit logs.'));
+    }
   };
 
   const handleExportLogs = async () => {
     if (activeTab === 'audit') {
       try {
         const csv = await exportAuditLogs({
-          search,
+          search: debouncedSearch || undefined,
           action: actionFilter,
           targetType: targetFilter,
         }).unwrap();
         downloadTextFile(csv, 'lexinote_audit_logs');
-        toast({ type: 'success', title: 'Audit Logs Downloaded', message: 'Exported the filtered audit logs to CSV.' });
-      } catch {
-        toast({ type: 'error', title: 'Export Failed', message: 'Unable to export audit logs.' });
+        toast.success('Audit Logs Downloaded', 'Exported the filtered audit logs to CSV.');
+      } catch (err: unknown) {
+        toast.error('Export Failed', getErrorMessage(err, 'Unable to export audit logs.'));
       }
     } else {
       try {
         const csv = await exportArchiveLogs().unwrap();
         downloadTextFile(csv, 'lexinote_archive_logs');
-        toast({ type: 'success', title: 'Archive Logs Downloaded', message: 'Exported all archived records to CSV.' });
-      } catch {
-        toast({ type: 'error', title: 'Export Failed', message: 'Unable to export archived records.' });
+        toast.success('Archive Logs Downloaded', 'Exported all archived records to CSV.');
+      } catch (err: unknown) {
+        toast.error('Export Failed', getErrorMessage(err, 'Unable to export archived records.'));
       }
     }
   };
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
@@ -110,158 +207,154 @@ const AuditLogPage: React.FC = () => {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button 
-            variant="outline" 
-            size="sm"
-            onClick={handleExportLogs}
-            className="h-9 gap-1.5"
-          >
+          <Button variant="outline" size="sm" onClick={handleExportLogs} className="h-9 gap-1.5">
             <Download size={14} /> Export CSV
           </Button>
-          <Button 
-            variant="outline" 
+          <Button
+            variant="outline"
             size="sm"
-            onClick={() => {
-              if (activeTab === 'audit') refetchAudit();
-              else refetchArchive();
-              toast({ type: 'info', title: 'Logs Refreshed', message: 'Audit trail synchronized.' });
-            }}
+            onClick={handleRefresh}
+            disabled={isAuditFetching || isArchiveFetching}
             className="h-9 gap-1.5"
           >
-            <RefreshCw size={14} /> Refresh Logs
+            <RefreshCw size={14} className={isAuditFetching || isArchiveFetching ? 'animate-spin' : ''} /> Refresh Logs
           </Button>
         </div>
       </div>
 
-      {/* Audit Detail Modal */}
-      <ReModal
-        isOpen={isDetailModalOpen}
-        onClose={() => setIsDetailModalOpen(false)}
-        title="Audit Log Entry Inspector"
-        description={`Log ID #${selectedLog?.id || ''} | ${
-          selectedLog && 'action' in selectedLog 
-            ? `Action: ${selectedLog.action}` 
-            : `Model: ${(selectedLog as ArchiveRecordItem | null)?.fromModel || ''}`
-        }`}
-      >
-        {selectedLog && (
-          <div className="space-y-4 text-xs">
-            <div className="grid grid-cols-2 gap-3 p-3 rounded-lg bg-muted/30 border border-border/60">
-              <div>
-                <span className="text-muted-foreground">Actor ID / Email:</span>
-                <p className="font-semibold text-foreground mt-0.5">
-                  {'action' in selectedLog 
-                    ? (selectedLog.actorEmail || `Actor #${selectedLog.actorId || 'System'}`)
-                    : 'System Archivist'}
-                </p>
-              </div>
-              <div>
-                <span className="text-muted-foreground">Timestamp:</span>
-                <p className="font-mono text-foreground mt-0.5">{formatDate(selectedLog.createdAt)}</p>
-              </div>
-              <div>
-                <span className="text-muted-foreground">Target Type & ID:</span>
-                <p className="font-mono text-foreground mt-0.5">
-                  {'action' in selectedLog 
-                    ? `${selectedLog.targetType}${selectedLog.targetId ? ` #${selectedLog.targetId}` : ''}`
-                    : (selectedLog as ArchiveRecordItem).fromModel}
-                </p>
-              </div>
-              <div>
-                <span className="text-muted-foreground">IP Address:</span>
-                <p className="font-mono text-foreground mt-0.5">
-                  {'action' in selectedLog ? (selectedLog.ipAddress || '127.0.0.1') : '127.0.0.1'}
-                </p>
-              </div>
-            </div>
-
-            <div>
-              <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1.5">
-                Event Payload & Metadata (JSON)
-              </label>
-              <pre className="p-3 rounded-lg bg-slate-950 text-emerald-400 font-mono text-[11px] overflow-x-auto max-h-60 border border-border/80">
-                {JSON.stringify(
-                  'action' in selectedLog 
-                    ? (selectedLog.details || selectedLog) 
-                    : ((selectedLog as ArchiveRecordItem).originalRecord || selectedLog),
-                  null,
-                  2
-                )}
-              </pre>
-            </div>
-          </div>
-        )}
-      </ReModal>
-
       {/* Tabs */}
-      <div className="flex border-b border-border text-sm">
-        <button
-          className={`py-2.5 px-5 border-b-2 font-medium transition-colors flex items-center gap-2 ${
-            activeTab === 'audit'
-              ? 'border-primary text-primary font-bold'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-          }`}
-          onClick={() => { setActiveTab('audit'); setPage(1); }}
-        >
-          <ShieldCheck size={16} /> Audit Trail ({auditMeta.total})
-        </button>
-        <button
-          className={`py-2.5 px-5 border-b-2 font-medium transition-colors flex items-center gap-2 ${
-            activeTab === 'archive'
-              ? 'border-primary text-primary font-bold'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-          }`}
-          onClick={() => { setActiveTab('archive'); setPage(1); }}
-        >
-          <Database size={16} /> Archived Records ({archiveMeta.total})
-        </button>
+      <div className="flex items-center justify-between border-b border-border text-sm flex-wrap gap-2">
+        <div className="flex">
+          <button
+            type="button"
+            className={`py-2.5 px-5 border-b-2 font-medium transition-colors flex items-center gap-2 cursor-pointer ${
+              activeTab === 'audit'
+                ? 'border-primary text-primary font-bold'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+            onClick={() => {
+              setActiveTab('audit');
+              setPage(1);
+            }}
+          >
+            <ShieldCheck size={16} /> Audit Trail ({auditMeta.total})
+          </button>
+          <button
+            type="button"
+            className={`py-2.5 px-5 border-b-2 font-medium transition-colors flex items-center gap-2 cursor-pointer ${
+              activeTab === 'archive'
+                ? 'border-primary text-primary font-bold'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+            onClick={() => {
+              setActiveTab('archive');
+              setPage(1);
+            }}
+          >
+            <Database size={16} /> Archived Records ({archiveMeta.total})
+          </button>
+        </div>
+
+        {activeTab === 'archive' && (
+          <Link
+            to="/dashboard/trash"
+            className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 pb-2"
+          >
+            Manage & Restore in Trash <ExternalLink size={12} />
+          </Link>
+        )}
       </div>
 
       {activeTab === 'audit' && (
         <Card className="border-border/60 bg-card shadow-xs overflow-hidden">
-          {/* Controls */}
-          <div className="p-4 border-b border-border/60 flex flex-wrap items-center justify-between gap-4">
-            <div className="relative max-w-sm w-full group">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={15} />
-              <Input
-                placeholder="Search audit trail by actor, action..."
-                value={search}
-                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                className="w-full bg-muted/40 border-border/80 rounded-lg h-9 pl-9 pr-3 text-xs font-medium focus-visible:ring-1 focus-visible:ring-primary"
-              />
+          <div className="p-4 border-b border-border/60 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="relative max-w-sm w-full group">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={15} />
+                <Input
+                  placeholder="Search audit trail by actor, action, target ID..."
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  className="w-full bg-muted/40 border-border/80 rounded-lg h-9 pl-9 pr-3 text-xs font-medium focus-visible:ring-1 focus-visible:ring-primary"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                <select
+                  aria-label="Filter by action type"
+                  value={actionFilter}
+                  onChange={(e) => {
+                    setActionFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="bg-muted/40 border border-border/80 rounded-lg h-9 px-3 text-xs font-medium text-foreground focus:outline-none"
+                >
+                  <option value="ALL">All Action Types</option>
+                  {ACTION_OPTIONS.map((act) => (
+                    <option key={act} value={act}>
+                      {act}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="Filter by target type"
+                  value={targetFilter}
+                  onChange={(e) => {
+                    setTargetFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="bg-muted/40 border border-border/80 rounded-lg h-9 px-3 text-xs font-medium text-foreground focus:outline-none"
+                >
+                  <option value="ALL">All Target Types</option>
+                  {TARGET_OPTIONS.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
-              <select
-                value={actionFilter}
-                onChange={(e) => { setActionFilter(e.target.value); setPage(1); }}
-                className="bg-muted/40 border border-border/80 rounded-lg h-9 px-3 text-xs font-medium text-foreground focus:outline-none"
-              >
-                <option value="ALL">All Action Types</option>
-                <option value="USER_TOGGLE_STATUS">USER_TOGGLE_STATUS</option>
-                <option value="USER_TOGGLE_VERIFY">USER_TOGGLE_VERIFY</option>
-                <option value="USER_DELETE">USER_DELETE</option>
-                <option value="WORD_DELETE">WORD_DELETE</option>
-                <option value="WORD_UPDATE">WORD_UPDATE</option>
-                <option value="SESSION_REVOKE">SESSION_REVOKE</option>
-                <option value="USER_REVOKE_ALL_SESSIONS">USER_REVOKE_ALL_SESSIONS</option>
-              </select>
-
-              <select
-                value={targetFilter}
-                onChange={(e) => { setTargetFilter(e.target.value); setPage(1); }}
-                className="bg-muted/40 border border-border/80 rounded-lg h-9 px-3 text-xs font-medium text-foreground focus:outline-none"
-              >
-                <option value="ALL">All Target Types</option>
-                <option value="USER">USER</option>
-                <option value="WORD">WORD</option>
-                <option value="USER_SESSION">USER_SESSION</option>
-                <option value="SYSTEM_CONFIG">SYSTEM_CONFIG</option>
-              </select>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-muted-foreground font-medium">Date range:</span>
+              <Input
+                type="date"
+                aria-label="Audit start date"
+                value={startDate}
+                onChange={(e) => {
+                  setStartDate(e.target.value);
+                  setPage(1);
+                }}
+                className="h-8 w-36 text-xs bg-muted/30"
+              />
+              <span className="text-muted-foreground">to</span>
+              <Input
+                type="date"
+                aria-label="Audit end date"
+                value={endDate}
+                onChange={(e) => {
+                  setEndDate(e.target.value);
+                  setPage(1);
+                }}
+                className="h-8 w-36 text-xs bg-muted/30"
+              />
+              {(startDate || endDate) && (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => {
+                    setStartDate('');
+                    setEndDate('');
+                    setPage(1);
+                  }}
+                >
+                  Reset Dates
+                </Button>
+              )}
             </div>
           </div>
 
-          {/* Data Table */}
           <div className="overflow-x-auto">
             <Table>
               <TableHeader className="bg-muted/30">
@@ -307,7 +400,10 @@ const AuditLogPage: React.FC = () => {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => { setSelectedLog(log); setIsDetailModalOpen(true); }}
+                          onClick={() => {
+                            setSelectedLog(log);
+                            setIsDetailModalOpen(true);
+                          }}
                           className="h-7 text-xs gap-1"
                         >
                           <Eye size={12} /> Inspect
@@ -320,33 +416,17 @@ const AuditLogPage: React.FC = () => {
             </Table>
           </div>
 
-          {auditMeta.totalPages > 1 && (
-            <div className="p-4 border-t border-border/60 flex items-center justify-between">
-              <p className="text-xs text-muted-foreground">
-                Page <span className="font-semibold text-foreground">{page}</span> of <span className="font-semibold text-foreground">{auditMeta.totalPages}</span>
-              </p>
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setPage(p => Math.max(1, p - 1))}
-                  disabled={page === 1}
-                  className="h-8 text-xs"
-                >
-                  Previous
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setPage(p => Math.min(auditMeta.totalPages, p + 1))}
-                  disabled={page === auditMeta.totalPages}
-                  className="h-8 text-xs"
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
-          )}
+          <Pagination
+            page={page}
+            totalPages={auditMeta.totalPages}
+            onPageChange={setPage}
+            totalItems={auditMeta.total}
+            limit={limit}
+            onLimitChange={(nextLimit) => {
+              setLimit(nextLimit);
+              setPage(1);
+            }}
+          />
         </Card>
       )}
 
@@ -387,7 +467,10 @@ const AuditLogPage: React.FC = () => {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => { setSelectedLog(arch); setIsDetailModalOpen(true); }}
+                          onClick={() => {
+                            setSelectedLog(arch);
+                            setIsDetailModalOpen(true);
+                          }}
                           className="h-7 text-xs gap-1"
                         >
                           <Eye size={12} /> Inspect JSON
@@ -400,37 +483,21 @@ const AuditLogPage: React.FC = () => {
             </Table>
           </div>
 
-          {archiveMeta.totalPages > 1 && (
-            <div className="p-4 border-t border-border/60 flex items-center justify-between">
-              <p className="text-xs text-muted-foreground">
-                Page <span className="font-semibold text-foreground">{page}</span> of <span className="font-semibold text-foreground">{archiveMeta.totalPages}</span>
-              </p>
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setPage(p => Math.max(1, p - 1))}
-                  disabled={page === 1}
-                  className="h-8 text-xs"
-                >
-                  Previous
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setPage(p => Math.min(archiveMeta.totalPages, p + 1))}
-                  disabled={page === archiveMeta.totalPages}
-                  className="h-8 text-xs"
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
-          )}
+          <Pagination
+            page={page}
+            totalPages={archiveMeta.totalPages}
+            onPageChange={setPage}
+            totalItems={archiveMeta.total}
+            limit={limit}
+            onLimitChange={(nextLimit) => {
+              setLimit(nextLimit);
+              setPage(1);
+            }}
+          />
         </Card>
       )}
 
-      {/* Inspect Detail Modal */}
+      {/* Single Inspect Detail Modal */}
       {selectedLog && (
         <ReModal
           isOpen={isDetailModalOpen}
@@ -465,10 +532,12 @@ const AuditLogPage: React.FC = () => {
                   <span className="font-mono font-semibold text-foreground">{selectedLog.ipAddress || 'Internal'}</span>
                 </div>
               )}
-              {'actorEmail' in selectedLog && Boolean(selectedLog.actorEmail) && (
+              {'actorEmail' in selectedLog && (
                 <div className="col-span-2">
                   <span className="text-muted-foreground block">Actor:</span>
-                  <span className="font-semibold text-foreground">{selectedLog.actorEmail}</span>
+                  <span className="font-semibold text-foreground">
+                    {selectedLog.actorEmail || `Actor #${selectedLog.actorId || 'System'}`}
+                  </span>
                 </div>
               )}
             </div>
@@ -476,7 +545,15 @@ const AuditLogPage: React.FC = () => {
             <div>
               <span className="text-xs font-semibold text-muted-foreground block mb-1">Payload / Changes:</span>
               <pre className="p-3 bg-muted/50 rounded-lg text-xs font-mono overflow-auto max-h-64 text-foreground border border-border/60">
-                {JSON.stringify('details' in selectedLog ? selectedLog.details : ('originalRecord' in selectedLog ? selectedLog.originalRecord : {}), null, 2)}
+                {JSON.stringify(
+                  'details' in selectedLog
+                    ? selectedLog.details
+                    : 'originalRecord' in selectedLog
+                    ? selectedLog.originalRecord
+                    : {},
+                  null,
+                  2
+                )}
               </pre>
             </div>
           </div>

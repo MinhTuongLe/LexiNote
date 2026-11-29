@@ -36,8 +36,12 @@ export const BanUserModal: React.FC<BanUserModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reason.trim()) return;
-    await onConfirm(reason.trim());
-    onClose();
+    try {
+      await onConfirm(reason.trim());
+      onClose();
+    } catch {
+      // Keep modal open on error so user can review and retry
+    }
   };
 
   return (
@@ -51,10 +55,11 @@ export const BanUserModal: React.FC<BanUserModalProps> = ({
           <Button variant="outline" size="sm" onClick={onClose} disabled={isLoading}>
             Cancel
           </Button>
-          <Button 
-            variant="destructive" 
-            size="sm" 
-            onClick={handleSubmit} 
+          <Button
+            type="submit"
+            form="ban-user-form"
+            variant="destructive"
+            size="sm"
             disabled={isLoading || !reason.trim()}
           >
             {isLoading ? 'Banning...' : 'Confirm Ban'}
@@ -62,7 +67,7 @@ export const BanUserModal: React.FC<BanUserModalProps> = ({
         </>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form id="ban-user-form" onSubmit={handleSubmit} className="space-y-4">
         <div className="flex items-center gap-3 p-3 text-sm text-destructive bg-destructive/10 rounded-lg border border-destructive/20">
           <AlertTriangle className="h-5 w-5 shrink-0" />
           <span>The user will be immediately logged out of all active devices.</span>

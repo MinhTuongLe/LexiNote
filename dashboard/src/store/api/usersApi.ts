@@ -65,7 +65,20 @@ export interface UserSession {
 
 export const usersApi = dashboardApi.injectEndpoints({
   endpoints: (builder) => ({
-    getUsers: builder.query<GetUsersResponse, { page?: number; limit?: number; search?: string; isActive?: boolean }>({
+    getUsers: builder.query<
+      GetUsersResponse,
+      {
+        page?: number;
+        limit?: number;
+        search?: string;
+        isActive?: boolean;
+        role?: 'ADMIN' | 'MEMBER';
+        status?: 'active' | 'inactive' | 'banned';
+        isEmailVerified?: boolean;
+        sortBy?: 'createdAt' | 'fullName' | 'wordCount';
+        sortOrder?: 'asc' | 'desc';
+      }
+    >({
       query: (params) => ({
         url: '/management/users',
         params,
@@ -102,7 +115,7 @@ export const usersApi = dashboardApi.injectEndpoints({
       }),
       invalidatesTags: ['Users'],
     }),
-    updateUser: builder.mutation<ApiUser, { id: number; data: { fullName?: string; email?: string } }>({
+    updateUser: builder.mutation<ApiUser, { id: number; data: { fullName?: string; email?: string; avatar?: string } }>({
       query: ({ id, data }) => ({
         url: `/management/users/${id}`,
         method: 'PATCH',
@@ -178,7 +191,7 @@ export const usersApi = dashboardApi.injectEndpoints({
         params,
       }),
     }),
-    exportUsers: builder.query<string, { search?: string; isActive?: boolean } | void>({
+    exportUsers: builder.query<string, { search?: string; isActive?: boolean; role?: 'ADMIN' | 'MEMBER' } | void>({
       query: (params) => ({ url: '/management/users/export', params: params || undefined, responseHandler: 'text' }),
     }),
   }),

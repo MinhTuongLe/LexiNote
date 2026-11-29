@@ -1,137 +1,423 @@
-import React from 'react';
-import { BookOpen, Plus, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { BookOpen, Plus, Trash2, Edit2, Eye, Search, AlertTriangle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/components/ui/Toast';
 import PageHeader from '@/components/common/PageHeader';
-import { useCreateAdminDeckMutation, useDeleteAdminDeckMutation, useGetAdminDecksQuery } from '@/store/api/decksApi';
-import { parseDeckWords } from './deckUtils';
+import ConfirmModal from '@/components/ui/ConfirmModal';
+import ReModal from '@/components/ui/ReModal';
+import { WordCardSkeleton } from '@/components/ui/skeletons';
+import {
+  useCreateAdminDeckMutation,
+  useDeleteAdminDeckMutation,
+  useGetAdminDeckByIdQuery,
+  useGetAdminDecksQuery,
+  useUpdateAdminDeckMutation,
+  type AdminDeck,
+} from '@/store/api/decksApi';
+import { analyzeDeckWords, formatDeckWords } from './deckUtils';
+import { getErrorMessage } from '@/utils/errors';
+
+const DECK_CATEGORIES = ['ALL', 'GENERAL', 'IELTS', 'TOEIC', 'BUSINESS', 'DAILY'];
 
 const DeckManagementPage: React.FC = () => {
   const { toast } = useToast();
-  const { data, isLoading } = useGetAdminDecksQuery();
-  const [createDeck, { isLoading: isCreating }] = useCreateAdminDeckMutation();
-  const [deleteDeck] = useDeleteAdminDeckMutation();
-  const [isCreatingOpen, setIsCreatingOpen] = React.useState(false);
-  const [title, setTitle] = React.useState('');
-  const [description, setDescription] = React.useState('');
-  const [category, setCategory] = React.useState('GENERAL');
-  const [level, setLevel] = React.useState('Intermediate');
-  const [rawWords, setRawWords] = React.useState('');
+  const [searchParams] = useSearchParams();
+  const urlSearch = searchParams.get('search') || '';
 
-  const handleCreate = async () => {
-    const words = parseDeckWords(rawWords);
+  const [searchInput, setSearchInput] = useState(urlSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(urlSearch);
+  const [prevUrlSearch, setPrevUrlSearch] = useState(urlSearch);
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
+
+  if (urlSearch !== prevUrlSearch) {
+    setPrevUrlSearch(urlSearch);
+    setSearchInput(urlSearch);
+    setDebouncedSearch(urlSearch);
+  }
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  const { data, isLoading } = useGetAdminDecksQuery({
+    category: categoryFilter === 'ALL' ? undefined : categoryFilter,
+    search: debouncedSearch || undefined,
+  });
+
+  const [createDeck, { isLoading: isCreating }] = useCreateAdminDeckMutation();
+  const [updateDeck, { isLoading: isUpdating }] = useUpdateAdminDeckMutation();
+  const [deleteDeck, { isLoading: isDeleting }] = useDeleteAdminDeckMutation();
+
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingDeckId, setEditingDeckId] = useState<number | null>(null);
+  const [inspectDeckId, setInspectDeckId] = useState<number | null>(null);
+  const [deletingDeck, setDeletingDeck] = useState<AdminDeck | null>(null);
+
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [category, setCategory] = useState('GENERAL');
+  const [level, setLevel] = useState('Intermediate');
+  const [coverImage, setCoverImage] = useState('');
+  const [rawWords, setRawWords] = useState('');
+
+  const activeDetailId = inspectDeckId ?? editingDeckId;
+  const { data: detailResp, isFetching: isFetchingDetail } = useGetAdminDeckByIdQuery(
+    activeDetailId || 0,
+    { skip: !activeDetailId }
+  );
+
+  // Hydrate edit form once deck detail loads
+  const detailDeck = detailResp?.data;
+  const [hydratedEditId, setHydratedEditId] = useState<number | null>(null);
+  if (editingDeckId && detailDeck && detailDeck.id === editingDeckId && hydratedEditId !== editingDeckId) {
+    setHydratedEditId(editingDeckId);
+    setTitle(detailDeck.title || '');
+    setDescription(detailDeck.description || '');
+    setCategory(detailDeck.category || 'GENERAL');
+    setLevel(detailDeck.level || 'Intermediate');
+    setCoverImage(detailDeck.coverImage || '');
+    setRawWords(formatDeckWords((detailDeck.words || []).map((w) => ({ ...w, type: w.type || 'noun' }))));
+  }
+
+  const parsedAnalysis = useMemo(() => analyzeDeckWords(rawWords), [rawWords]);
+
+  const openCreateForm = () => {
+    setEditingDeckId(null);
+    setHydratedEditId(null);
+    setTitle('');
+    setDescription('');
+    setCategory('GENERAL');
+    setLevel('Intermediate');
+    setCoverImage('');
+    setRawWords('');
+    setIsFormOpen(true);
+  };
+
+  const openEditForm = (deck: AdminDeck) => {
+    setInspectDeckId(null);
+    setEditingDeckId(deck.id);
+    setHydratedEditId(null);
+    setTitle(deck.title);
+    setDescription(deck.description || '');
+    setCategory(deck.category || 'GENERAL');
+    setLevel(deck.level || 'Intermediate');
+    setCoverImage(deck.coverImage || '');
+    setRawWords('');
+    setIsFormOpen(true);
+  };
+
+  const handleSave = async () => {
+    const words = parsedAnalysis.valid;
     if (!title.trim() || words.length === 0) {
-      toast.error('Missing deck data', 'Add a title and at least one valid word row.');
+      toast.error('Missing Deck Data', 'Add a title and at least one valid word row.');
       return;
     }
+
+    const payload = {
+      title: title.trim(),
+      description: description.trim() || undefined,
+      category: category.trim() || 'GENERAL',
+      level: level.trim() || undefined,
+      coverImage: coverImage.trim() || undefined,
+      words,
+    };
+
     try {
-      await createDeck({ title: title.trim(), description, category, level, words }).unwrap();
-      setTitle('');
-      setDescription('');
-      setRawWords('');
-      setIsCreatingOpen(false);
-      toast.success('Deck Created', 'Curated vocabulary deck created successfully.');
-    } catch {
-      toast.error('Create Failed', 'Could not create curated deck.');
+      if (editingDeckId) {
+        await updateDeck({ id: editingDeckId, data: payload }).unwrap();
+        toast.success('Deck Updated', `"${title.trim()}" updated with ${words.length} words.`);
+      } else {
+        await createDeck(payload).unwrap();
+        toast.success('Deck Created', `"${title.trim()}" created with ${words.length} words.`);
+      }
+      setIsFormOpen(false);
+      setEditingDeckId(null);
+      setHydratedEditId(null);
+    } catch (err: unknown) {
+      toast.error(
+        editingDeckId ? 'Update Failed' : 'Create Failed',
+        getErrorMessage(err, `Could not ${editingDeckId ? 'update' : 'create'} curated deck.`)
+      );
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!window.confirm('Delete this curated deck?')) return;
+  const handleConfirmDelete = async () => {
+    if (!deletingDeck) return;
     try {
-      await deleteDeck(id).unwrap();
-      toast.success('Deck Deleted', 'Curated deck removed successfully.');
-    } catch {
-      toast.error('Delete Failed', 'Could not delete curated deck.');
+      await deleteDeck(deletingDeck.id).unwrap();
+      toast.success('Deck Deleted', `"${deletingDeck.title}" removed successfully.`);
+      setDeletingDeck(null);
+    } catch (err: unknown) {
+      toast.error('Delete Failed', getErrorMessage(err, 'Could not delete curated deck.'));
     }
   };
+
+  const decks = data?.data || [];
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Deck Management"
-        description="Create and maintain curated vocabulary decks for learners."
-        action={<Button onClick={() => setIsCreatingOpen((open) => !open)}><Plus size={15} className="mr-1.5" /> New Deck</Button>}
+        description="Create, inspect, and maintain curated vocabulary decks for learners."
+        action={
+          <Button onClick={openCreateForm}>
+            <Plus size={15} className="mr-1.5" /> New Deck
+          </Button>
+        }
       />
 
-      {isCreatingOpen && (
-        <Card className="border-border/60 bg-card shadow-xs">
-          <CardContent className="p-6 space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <Input 
-                aria-label="Deck title" 
-                placeholder="Deck title" 
-                value={title} 
-                onChange={(event) => setTitle(event.target.value)} 
-              />
-              <Input 
-                aria-label="Deck category" 
-                placeholder="Category (e.g. GENERAL, TOEIC)" 
-                value={category} 
-                onChange={(event) => setCategory(event.target.value)} 
-              />
-              <Input 
-                aria-label="Proficiency level" 
-                placeholder="Level (e.g. Beginner, Intermediate)" 
-                value={level} 
-                onChange={(event) => setLevel(event.target.value)} 
-              />
-              <Input 
-                aria-label="Deck description" 
-                placeholder="Description" 
-                value={description} 
-                onChange={(event) => setDescription(event.target.value)} 
-              />
-            </div>
-            <Textarea
-              aria-label="Curated words input"
-              value={rawWords}
-              onChange={(event) => setRawWords(event.target.value)}
-              placeholder="One word per line: english | Vietnamese meaning | type"
-              rows={8}
+      {/* Search & Category Filter Toolbar */}
+      <Card className="border-border/60 bg-card shadow-xs">
+        <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={14} />
+            <Input
+              placeholder="Search decks by title or description..."
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              className="pl-9 h-9 text-xs bg-muted/30"
             />
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setIsCreatingOpen(false)}>Cancel</Button>
-              <Button onClick={handleCreate} disabled={isCreating}>{isCreating ? 'Creating...' : 'Create Deck'}</Button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {DECK_CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategoryFilter(cat)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  categoryFilter === cat
+                    ? 'bg-primary text-primary-foreground shadow-2xs'
+                    : 'bg-muted/50 text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Create / Edit Modal */}
+      <ReModal
+        isOpen={isFormOpen}
+        onClose={() => {
+          setIsFormOpen(false);
+          setEditingDeckId(null);
+        }}
+        maxWidthClassName="max-w-2xl"
+        title={editingDeckId ? `Edit Curated Deck #${editingDeckId}` : 'Create Curated Deck'}
+        description="Format: word | Vietnamese meaning | type | phonetic (opt) | example (opt) | audioUrl (opt)"
+        footer={
+          <>
+            <Button variant="outline" size="sm" onClick={() => setIsFormOpen(false)} disabled={isCreating || isUpdating}>
+              Cancel
+            </Button>
+            <Button size="sm" onClick={handleSave} disabled={isCreating || isUpdating || (Boolean(editingDeckId) && isFetchingDetail)}>
+              {isCreating || isUpdating
+                ? 'Saving...'
+                : editingDeckId
+                ? 'Save Deck Changes'
+                : 'Create Deck'}
+            </Button>
+          </>
+        }
+      >
+        {editingDeckId && isFetchingDetail && hydratedEditId !== editingDeckId ? (
+          <p className="text-xs text-muted-foreground py-6 text-center">Loading deck words...</p>
+        ) : (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold uppercase text-muted-foreground">Deck Title *</label>
+                <Input aria-label="Deck title" placeholder="Deck title" value={title} onChange={(e) => setTitle(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold uppercase text-muted-foreground">Category</label>
+                <Input aria-label="Deck category" placeholder="GENERAL, IELTS, TOEIC..." value={category} onChange={(e) => setCategory(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold uppercase text-muted-foreground">Level</label>
+                <Input aria-label="Proficiency level" placeholder="Beginner, Intermediate, Advanced" value={level} onChange={(e) => setLevel(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold uppercase text-muted-foreground">Cover Image URL (Optional)</label>
+                <Input aria-label="Cover image URL" placeholder="https://..." value={coverImage} onChange={(e) => setCoverImage(e.target.value)} />
+              </div>
+              <div className="space-y-1 md:col-span-2">
+                <label className="text-[11px] font-semibold uppercase text-muted-foreground">Description</label>
+                <Input aria-label="Deck description" placeholder="Short description of this curated deck" value={description} onChange={(e) => setDescription(e.target.value)} />
+              </div>
             </div>
-          </CardContent>
-        </Card>
-      )}
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <label className="text-[11px] font-semibold uppercase text-muted-foreground">
+                  Curated Words * ({parsedAnalysis.valid.length} valid)
+                </label>
+                {parsedAnalysis.invalidLines.length > 0 && (
+                  <span className="text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1">
+                    <AlertTriangle size={12} /> {parsedAnalysis.invalidLines.length} malformed line(s) will be skipped
+                  </span>
+                )}
+              </div>
+              <Textarea
+                aria-label="Curated words input"
+                value={rawWords}
+                onChange={(e) => setRawWords(e.target.value)}
+                placeholder="serendipity | sự tình cờ may mắn | noun | /ˌser.ənˈdɪp.ə.ti/ | Finding that book was pure serendipity."
+                rows={8}
+                className="font-mono text-xs"
+              />
+              {parsedAnalysis.invalidLines.length > 0 && (
+                <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-700 dark:text-amber-300 space-y-1">
+                  <p className="font-semibold">Malformed lines (need at least `word | meaning`):</p>
+                  {parsedAnalysis.invalidLines.slice(0, 4).map((bad) => (
+                    <p key={bad.line} className="font-mono truncate">
+                      Line {bad.line}: {bad.content}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </ReModal>
+
+      {/* Inspect Deck Detail Modal */}
+      <ReModal
+        isOpen={inspectDeckId !== null}
+        onClose={() => setInspectDeckId(null)}
+        maxWidthClassName="max-w-2xl"
+        title={detailDeck?.title || `Deck #${inspectDeckId || ''}`}
+        description={detailDeck ? `${detailDeck.category} · ${detailDeck.level || 'All Levels'} · ${detailDeck.words?.length ?? 0} words` : undefined}
+        footer={
+          <>
+            <Button variant="outline" size="sm" onClick={() => setInspectDeckId(null)}>Close</Button>
+            {detailDeck && (
+              <Button size="sm" onClick={() => openEditForm(detailDeck)}>
+                <Edit2 size={14} className="mr-1.5" /> Edit Deck
+              </Button>
+            )}
+          </>
+        }
+      >
+        {isFetchingDetail ? (
+          <p className="text-xs text-muted-foreground py-8 text-center">Loading deck vocabulary...</p>
+        ) : !detailDeck ? (
+          <p className="text-xs text-muted-foreground py-8 text-center">Deck details unavailable.</p>
+        ) : (
+          <div className="space-y-4">
+            {detailDeck.description && (
+              <p className="text-xs text-muted-foreground">{detailDeck.description}</p>
+            )}
+            <div className="space-y-2">
+              {(detailDeck.words || []).map((w, idx) => (
+                <div key={`${w.word}-${idx}`} className="p-3 rounded-lg border border-border/60 bg-muted/20 text-xs space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-bold text-foreground">{w.word}</span>
+                    {w.phonetic && <span className="font-mono text-muted-foreground">{w.phonetic}</span>}
+                    <Badge variant="outline" className="text-[10px] py-0">{w.type || 'noun'}</Badge>
+                  </div>
+                  <p className="text-foreground/90 font-medium">{w.meaningVi}</p>
+                  {w.example && <p className="text-[11px] text-muted-foreground italic">&ldquo;{w.example}&rdquo;</p>}
+                </div>
+              ))}
+              {(!detailDeck.words || detailDeck.words.length === 0) && (
+                <p className="text-xs text-muted-foreground text-center py-6">No words in this deck.</p>
+              )}
+            </div>
+          </div>
+        )}
+      </ReModal>
+
+      <ConfirmModal
+        isOpen={deletingDeck !== null}
+        onClose={() => setDeletingDeck(null)}
+        onConfirm={handleConfirmDelete}
+        title="Delete Curated Deck"
+        description={`Are you sure you want to permanently delete "${deletingDeck?.title || ''}"?`}
+        confirmText="Delete Deck"
+        variant="danger"
+        isLoading={isDeleting}
+      />
 
       {isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading curated decks...</p>
-      ) : (data?.data || []).length === 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <WordCardSkeleton count={6} />
+        </div>
+      ) : decks.length === 0 ? (
         <Card className="border-border/60 bg-card/60 border-dashed">
           <CardContent className="p-12 text-center flex flex-col items-center justify-center">
             <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground mb-3">
               <BookOpen size={20} />
             </div>
-            <h3 className="text-sm font-semibold text-foreground">No Curated Decks Yet</h3>
+            <h3 className="text-sm font-semibold text-foreground">No Curated Decks Found</h3>
             <p className="text-xs text-muted-foreground max-w-sm mt-1 mb-4">
-              Create structured vocabulary decks with curated words to help learners build their vocabulary.
+              {debouncedSearch || categoryFilter !== 'ALL'
+                ? 'Try clearing your search or category filter.'
+                : 'Create structured vocabulary decks with curated words to help learners build their vocabulary.'}
             </p>
-            <Button size="sm" onClick={() => setIsCreatingOpen(true)}>
-              <Plus size={14} className="mr-1.5" /> Create First Deck
+            <Button size="sm" onClick={openCreateForm}>
+              <Plus size={14} className="mr-1.5" /> Create Deck
             </Button>
           </CardContent>
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {(data?.data || []).map((deck) => (
-            <Card key={deck.id} className="border-border/60 bg-card shadow-xs">
-              <CardContent className="p-5">
+          {decks.map((deck) => (
+            <Card key={deck.id} className="border-border/60 bg-card shadow-xs hover:border-primary/40 transition-all">
+              <CardContent className="p-5 flex flex-col h-full">
                 <div className="flex justify-between gap-3">
-                  <div className="flex items-start gap-3">
-                    <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center"><BookOpen size={18} /></div>
-                    <div><h3 className="font-bold text-foreground">{deck.title}</h3><p className="text-xs text-muted-foreground">{deck.category} · {deck.level}</p></div>
+                  <button
+                    type="button"
+                    onClick={() => setInspectDeckId(deck.id)}
+                    className="flex items-start gap-3 text-left min-w-0 flex-1 cursor-pointer group"
+                  >
+                    <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                      <BookOpen size={18} />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="font-bold text-foreground group-hover:text-primary transition-colors truncate">{deck.title}</h3>
+                      <p className="text-xs text-muted-foreground">{deck.category} · {deck.level || 'All'}</p>
+                    </div>
+                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Inspect ${deck.title}`} onClick={() => setInspectDeckId(deck.id)}>
+                      <Eye size={14} />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Edit ${deck.title}`} onClick={() => openEditForm(deck)}>
+                      <Edit2 size={14} />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                      aria-label={`Delete ${deck.title}`}
+                      onClick={() => setDeletingDeck(deck)}
+                    >
+                      <Trash2 size={14} />
+                    </Button>
                   </div>
-                  <Button variant="ghost" size="sm" aria-label={`Delete ${deck.title}`} onClick={() => handleDelete(deck.id)}><Trash2 size={15} /></Button>
                 </div>
-                <p className="text-xs text-muted-foreground mt-4 line-clamp-2">{deck.description || 'No description'}</p>
-                <p className="text-xs font-semibold text-primary mt-3">{deck.wordCount ?? 0} words</p>
+                <p className="text-xs text-muted-foreground mt-4 line-clamp-2 flex-1">{deck.description || 'No description'}</p>
+                <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/40">
+                  <p className="text-xs font-semibold text-primary">{deck.wordCount ?? 0} words</p>
+                  <button
+                    type="button"
+                    onClick={() => setInspectDeckId(deck.id)}
+                    className="text-[11px] font-semibold text-muted-foreground hover:text-primary cursor-pointer"
+                  >
+                    View Words →
+                  </button>
+                </div>
               </CardContent>
             </Card>
           ))}

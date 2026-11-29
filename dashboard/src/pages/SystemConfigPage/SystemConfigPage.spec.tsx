@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import SystemConfigPage from './SystemConfigPage';
 import { ToastProvider } from '@/components/ui/Toast';
@@ -52,5 +52,23 @@ describe('SystemConfigPage', () => {
 
     expect(screen.getByRole('button', { name: 'Purge expired tokens' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Clean orphaned records' })).toBeInTheDocument();
+    expect(screen.getByText('REQ/MIN')).toBeInTheDocument();
+  });
+
+  it('submits PATCH /config without non-whitelisted timestamp field', async () => {
+    updateConfig.mockClear();
+    renderWithProviders(<SystemConfigPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Apply Changes/i }));
+
+    await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(1));
+    const payload = updateConfig.mock.calls[0][0];
+    expect(payload).not.toHaveProperty('timestamp');
+    expect(payload).toMatchObject({
+      rateLimit: 100,
+      corsEnabled: true,
+      isMaintenanceMode: false,
+      isRegistrationOpen: true,
+    });
   });
 });

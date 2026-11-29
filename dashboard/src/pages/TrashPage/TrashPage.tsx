@@ -1,79 +1,195 @@
-import React, { useState } from 'react';
-import { 
-  Trash2, 
-  RotateCcw, 
-  Database, 
-  Eye, 
-  RefreshCw, 
+import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import {
+  Trash2,
+  RotateCcw,
+  Database,
+  Eye,
+  RefreshCw,
   User,
-  BookOpen
+  BookOpen,
+  Search,
+  Download,
+  CheckSquare,
+  Square,
 } from 'lucide-react';
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { TrashTableSkeleton } from '@/components/ui/skeletons';
 import ReModal from '@/components/ui/ReModal';
 import ConfirmModal from '@/components/ui/ConfirmModal';
-import { 
-  useGetArchiveLogsQuery, 
-  useRestoreArchiveRecordMutation, 
-  useDeleteArchiveRecordMutation 
+import {
+  useGetArchiveLogsQuery,
+  useRestoreArchiveRecordMutation,
+  useDeleteArchiveRecordMutation,
+  useLazyExportArchiveLogsQuery,
 } from '@/store/api/auditApi';
 import { useToast } from '@/components/ui/Toast';
 import Tooltip from '@/components/ui/Tooltip';
 import PageHeader from '@/components/common/PageHeader';
 import Pagination from '@/components/common/Pagination';
+import { downloadTextFile } from '@/utils/export';
+import { getErrorMessage } from '@/utils/errors';
 
 export interface ArchiveRecordItem {
   id: number;
   fromModel: string;
-  originalRecordId?: number | string;
+  originalRecordId?: number | string | { id?: number | string };
   originalRecord?: Record<string, unknown>;
   createdAt?: string;
 }
 
+const formatOriginalId = (originalRecordId: ArchiveRecordItem['originalRecordId']): string => {
+  if (originalRecordId == null) return 'N/A';
+  if (typeof originalRecordId === 'object' && 'id' in originalRecordId && originalRecordId.id != null) {
+    return `Record #${originalRecordId.id}`;
+  }
+  return `Record #${String(originalRecordId)}`;
+};
+
 const TrashPage: React.FC = () => {
   const { toast } = useToast();
+  const [searchParams] = useSearchParams();
+  const urlSearch = searchParams.get('search') || '';
+
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const [searchInput, setSearchInput] = useState(urlSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(urlSearch);
+  const [prevUrlSearch, setPrevUrlSearch] = useState(urlSearch);
+  const [modelFilter, setModelFilter] = useState<'ALL' | 'Word' | 'User'>('ALL');
   const [selectedRecord, setSelectedRecord] = useState<ArchiveRecordItem | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
-  const { data, isLoading, refetch } = useGetArchiveLogsQuery({ page });
-  const [restoreRecord, { isLoading: isRestoring }] = useRestoreArchiveRecordMutation();
-  const [deleteRecord, { isLoading: isDeleting }] = useDeleteArchiveRecordMutation();
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [processingId, setProcessingId] = useState<number | null>(null);
+  const [restoreConfirmRecord, setRestoreConfirmRecord] = useState<ArchiveRecordItem | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+  const [bulkAction, setBulkAction] = useState<'restore' | 'delete' | null>(null);
+  const [isBulkRunning, setIsBulkRunning] = useState(false);
 
-  const archives = data?.data || [];
+  if (urlSearch !== prevUrlSearch) {
+    setPrevUrlSearch(urlSearch);
+    setSearchInput(urlSearch);
+    setDebouncedSearch(urlSearch);
+    setPage(1);
+  }
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setPage(1);
+      setSelectedIds([]);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  const { data, isLoading, isFetching, refetch } = useGetArchiveLogsQuery({
+    page,
+    limit,
+    search: debouncedSearch || undefined,
+    model: modelFilter === 'ALL' ? undefined : modelFilter,
+  });
+
+  const [restoreRecord] = useRestoreArchiveRecordMutation();
+  const [deleteRecord] = useDeleteArchiveRecordMutation();
+  const [exportArchiveLogs] = useLazyExportArchiveLogsQuery();
+
+  const archives = (data?.data || []) as ArchiveRecordItem[];
   const meta = data?.meta || { total: 0, totalPages: 1 };
 
-  const handleRestore = async (id: number) => {
-    try {
-      const res = await restoreRecord(id).unwrap();
-      toast({ 
-        type: 'success', 
-        title: 'Record Restored!', 
-        message: `Archived ${res?.restoredModel || 'item'} has been re-inserted into active database.` 
-      });
-      refetch();
-    } catch {
-      toast({ type: 'error', title: 'Restore Failed', message: 'Could not restore archived record.' });
+  const allSelectedOnPage = archives.length > 0 && archives.every((a) => selectedIds.includes(a.id));
+
+  const toggleSelect = (id: number) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const toggleSelectAll = () => {
+    if (allSelectedOnPage) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(archives.map((a) => a.id));
     }
   };
 
-  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
-
-  const handlePermanentDelete = (id: number) => {
-    setDeleteConfirmId(id);
+  const confirmRestore = async () => {
+    if (!restoreConfirmRecord) return;
+    const id = restoreConfirmRecord.id;
+    setProcessingId(id);
+    try {
+      const res = await restoreRecord(id).unwrap();
+      const passwordHint = res?.temporaryPassword
+        ? ` Temporary password: ${res.temporaryPassword}`
+        : '';
+      toast.success(
+        'Record Restored',
+        `Archived ${res?.restoredModel || 'item'} re-inserted into active database.${passwordHint}`
+      );
+      setSelectedIds((prev) => prev.filter((x) => x !== id));
+      setRestoreConfirmRecord(null);
+    } catch (err: unknown) {
+      toast.error('Restore Failed', getErrorMessage(err, 'Could not restore archived record.'));
+    } finally {
+      setProcessingId(null);
+    }
   };
 
   const confirmPermanentDelete = async () => {
     if (!deleteConfirmId) return;
+    const id = deleteConfirmId;
+    setProcessingId(id);
     try {
-      await deleteRecord(deleteConfirmId).unwrap();
+      await deleteRecord(id).unwrap();
+      setSelectedIds((prev) => prev.filter((x) => x !== id));
+      setDeleteConfirmId(null);
       toast.info('Permanently Erased', 'Archive entry purged.');
-      refetch();
-    } catch {
-      toast.error('Purge Failed', 'Could not delete archive entry.');
+    } catch (err: unknown) {
+      toast.error('Purge Failed', getErrorMessage(err, 'Could not delete archive entry.'));
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleConfirmBulkAction = async () => {
+    if (!bulkAction || selectedIds.length === 0) return;
+    setIsBulkRunning(true);
+    let succeeded = 0;
+    let failed = 0;
+    try {
+      for (const id of selectedIds) {
+        try {
+          if (bulkAction === 'restore') {
+            await restoreRecord(id).unwrap();
+          } else {
+            await deleteRecord(id).unwrap();
+          }
+          succeeded += 1;
+        } catch {
+          failed += 1;
+        }
+      }
+      setSelectedIds([]);
+      setBulkAction(null);
+      if (failed > 0) {
+        toast.info('Bulk Operation Partial', `${succeeded} succeeded, ${failed} failed.`);
+      } else {
+        toast.success('Bulk Operation Complete', `Processed ${succeeded} archive record(s).`);
+      }
+    } finally {
+      setIsBulkRunning(false);
+    }
+  };
+
+  const handleExport = async () => {
+    try {
+      const csv = await exportArchiveLogs().unwrap();
+      downloadTextFile(csv, 'lexinote_trash_archives');
+      toast.success('Archives Exported', 'Downloaded archived records CSV.');
+    } catch (err: unknown) {
+      toast.error('Export Failed', getErrorMessage(err, 'Could not export archived records.'));
     }
   };
 
@@ -87,7 +203,7 @@ const TrashPage: React.FC = () => {
       day: 'numeric',
       year: 'numeric',
       hour: '2-digit',
-      minute: '2-digit'
+      minute: '2-digit',
     });
   };
 
@@ -95,12 +211,17 @@ const TrashPage: React.FC = () => {
     <div className="space-y-6">
       <PageHeader
         title="Database Trash & Archive Recovery"
-        description="Safely inspect soft-deleted records from the archive table and restore them to live tables with 1-click."
+        description="Inspect, filter, export, restore, or permanently purge soft-deleted records."
         icon={<Trash2 className="text-rose-500" size={22} />}
         action={
-          <Button variant="outline" size="sm" onClick={() => refetch()} className="h-9 gap-1.5">
-            <RefreshCw size={14} /> Refresh Trash
-          </Button>
+          <>
+            <Button variant="outline" size="sm" onClick={handleExport} className="h-9 gap-1.5">
+              <Download size={14} /> Export CSV
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching} className="h-9 gap-1.5">
+              <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} /> Refresh Trash
+            </Button>
+          </>
         }
       />
 
@@ -134,23 +255,23 @@ const TrashPage: React.FC = () => {
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
-              <Button 
+              <Button
                 size="sm"
                 variant="outline"
                 className="text-rose-600 hover:bg-rose-500/10"
                 onClick={() => {
                   setIsDetailModalOpen(false);
-                  handlePermanentDelete(selectedRecord.id);
+                  setDeleteConfirmId(selectedRecord.id);
                 }}
               >
                 Permanently Delete
               </Button>
-              <Button 
+              <Button
                 size="sm"
                 className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1 font-semibold"
                 onClick={() => {
                   setIsDetailModalOpen(false);
-                  handleRestore(selectedRecord.id);
+                  setRestoreConfirmRecord(selectedRecord);
                 }}
               >
                 <RotateCcw size={14} /> Restore to Database
@@ -162,20 +283,80 @@ const TrashPage: React.FC = () => {
 
       {/* Data Table */}
       <Card className="border-border/60 bg-card shadow-xs overflow-hidden">
-        <div className="p-4 border-b border-border/60 flex items-center justify-between">
-          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-            <Database size={14} className="text-primary" /> Soft-Deleted Records in Archive Table ({meta.total})
-          </span>
+        <div className="p-4 border-b border-border/60 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={14} />
+              <Input
+                placeholder="Search trash by word, email, name, or ID..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                className="pl-9 h-9 text-xs bg-muted/30"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="inline-flex rounded-lg border border-border/80 p-0.5 bg-muted/30">
+                {(['ALL', 'Word', 'User'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      setModelFilter(m);
+                      setPage(1);
+                      setSelectedIds([]);
+                    }}
+                    className={`px-3 py-1 rounded-md text-xs font-medium transition-all cursor-pointer ${
+                      modelFilter === m
+                        ? 'bg-background text-foreground shadow-2xs font-semibold'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {m === 'ALL' ? `All (${meta.total})` : m}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {selectedIds.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-primary/10 border border-primary/20 text-xs">
+              <span className="font-semibold text-primary flex items-center gap-1.5">
+                <Database size={13} /> {selectedIds.length} record(s) selected
+              </span>
+              <div className="flex items-center gap-2">
+                <Button size="xs" variant="outline" onClick={() => setBulkAction('restore')}>
+                  <RotateCcw size={12} className="mr-1" /> Restore Selected
+                </Button>
+                <Button size="xs" variant="destructive" onClick={() => setBulkAction('delete')}>
+                  <Trash2 size={12} className="mr-1" /> Purge Selected
+                </Button>
+                <Button size="xs" variant="ghost" onClick={() => setSelectedIds([])}>
+                  Clear
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="overflow-x-auto">
           <Table>
             <TableHeader className="bg-muted/30">
               <TableRow className="border-border/60">
-                <TableHead className="px-6 py-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Archive ID</TableHead>
-                <TableHead className="px-6 py-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Original Model</TableHead>
-                <TableHead className="px-6 py-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Original Content / Identifier</TableHead>
-                <TableHead className="px-6 py-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Deleted Timestamp</TableHead>
+                <TableHead className="w-10 px-4 py-3.5">
+                  <button
+                    type="button"
+                    aria-label="Select all archived records on page"
+                    onClick={toggleSelectAll}
+                    className="text-muted-foreground hover:text-primary cursor-pointer flex items-center"
+                  >
+                    {allSelectedOnPage ? <CheckSquare size={16} className="text-primary" /> : <Square size={16} />}
+                  </button>
+                </TableHead>
+                <TableHead className="px-4 py-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Archive ID</TableHead>
+                <TableHead className="px-4 py-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Original Model</TableHead>
+                <TableHead className="px-4 py-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Original Content / Identifier</TableHead>
+                <TableHead className="px-4 py-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Deleted Timestamp</TableHead>
                 <TableHead className="px-6 py-3.5 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">Recovery Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -184,26 +365,42 @@ const TrashPage: React.FC = () => {
                 <TrashTableSkeleton rows={4} />
               ) : archives.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="h-36 text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    Trash is empty. No deleted records currently in archive storage.
+                  <TableCell colSpan={6} className="h-36 text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Trash is empty. No deleted records match current filters.
                   </TableCell>
                 </TableRow>
               ) : (
                 archives.map((arch: ArchiveRecordItem) => {
                   const payload = (arch.originalRecord || {}) as Record<string, string>;
-                  const identifier = payload.word || payload.email || payload.fullName || JSON.stringify(arch.originalRecordId);
+                  const identifier =
+                    payload.word ||
+                    payload.email ||
+                    payload.fullName ||
+                    formatOriginalId(arch.originalRecordId);
+                  const isRowBusy = processingId === arch.id;
+                  const isSelected = selectedIds.includes(arch.id);
 
                   return (
                     <TableRow key={arch.id} className="hover:bg-muted/30 transition-colors">
-                      <TableCell className="px-6 py-3.5 font-mono text-xs font-bold text-foreground">
+                      <TableCell className="px-4 py-3.5">
+                        <button
+                          type="button"
+                          aria-label={`Select archive record ${arch.id}`}
+                          onClick={() => toggleSelect(arch.id)}
+                          className="text-muted-foreground hover:text-primary cursor-pointer flex items-center"
+                        >
+                          {isSelected ? <CheckSquare size={16} className="text-primary" /> : <Square size={16} />}
+                        </button>
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5 font-mono text-xs font-bold text-foreground">
                         #{arch.id}
                       </TableCell>
-                      <TableCell className="px-6 py-3.5">
-                        <Badge 
+                      <TableCell className="px-4 py-3.5">
+                        <Badge
                           variant="outline"
                           className={`text-[10px] font-mono ${
-                            arch.fromModel === 'Word' 
-                              ? 'border-blue-500/30 text-blue-500 bg-blue-500/10' 
+                            arch.fromModel === 'Word'
+                              ? 'border-blue-500/30 text-blue-500 bg-blue-500/10'
                               : 'border-purple-500/30 text-purple-500 bg-purple-500/10'
                           }`}
                         >
@@ -211,10 +408,10 @@ const TrashPage: React.FC = () => {
                           {arch.fromModel || 'Record'}
                         </Badge>
                       </TableCell>
-                      <TableCell className="px-6 py-3.5 text-xs font-medium text-foreground">
+                      <TableCell className="px-4 py-3.5 text-xs font-medium text-foreground">
                         {identifier}
                       </TableCell>
-                      <TableCell className="px-6 py-3.5 font-mono text-xs text-muted-foreground">
+                      <TableCell className="px-4 py-3.5 font-mono text-xs text-muted-foreground">
                         {formatDate(arch.createdAt)}
                       </TableCell>
                       <TableCell className="px-6 py-3.5 text-right">
@@ -222,36 +419,38 @@ const TrashPage: React.FC = () => {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => { setSelectedRecord(arch); setIsDetailModalOpen(true); }}
+                            onClick={() => {
+                              setSelectedRecord(arch);
+                              setIsDetailModalOpen(true);
+                            }}
                             className="h-7 text-xs gap-1"
                           >
                             <Eye size={12} /> Inspect
                           </Button>
-                          <div className="flex justify-end gap-1">
-                            <Tooltip content="Restore Record to Database" side="top">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleRestore(arch.id)}
-                                disabled={isRestoring}
-                                className="h-7 text-xs text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10 gap-1 font-semibold"
-                              >
-                                <RotateCcw size={12} /> Restore
-                              </Button>
-                            </Tooltip>
+                          <Tooltip content="Restore Record to Database" side="top">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setRestoreConfirmRecord(arch)}
+                              disabled={isRowBusy}
+                              className="h-7 text-xs text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10 gap-1 font-semibold"
+                            >
+                              <RotateCcw size={12} className={isRowBusy ? 'animate-spin' : ''} /> Restore
+                            </Button>
+                          </Tooltip>
 
-                            <Tooltip content="Permanently Delete Record" side="top">
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => handlePermanentDelete(arch.id)}
-                                disabled={isDeleting}
-                                className="h-7 text-xs text-rose-500 hover:bg-rose-500/10"
-                              >
-                                <Trash2 size={12} />
-                              </Button>
-                            </Tooltip>
-                          </div>
+                          <Tooltip content="Permanently Delete Record" side="top">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              aria-label={`Permanently delete archive record #${arch.id}`}
+                              onClick={() => setDeleteConfirmId(arch.id)}
+                              disabled={isRowBusy}
+                              className="h-7 text-xs text-rose-500 hover:bg-rose-500/10"
+                            >
+                              <Trash2 size={12} />
+                            </Button>
+                          </Tooltip>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -265,10 +464,30 @@ const TrashPage: React.FC = () => {
         <Pagination
           page={page}
           totalPages={meta.totalPages}
-          onPageChange={setPage}
+          onPageChange={(nextPage) => {
+            setPage(nextPage);
+            setSelectedIds([]);
+          }}
           totalItems={meta.total}
+          limit={limit}
+          onLimitChange={(nextLimit) => {
+            setLimit(nextLimit);
+            setPage(1);
+            setSelectedIds([]);
+          }}
         />
       </Card>
+
+      <ConfirmModal
+        isOpen={restoreConfirmRecord !== null}
+        onClose={() => setRestoreConfirmRecord(null)}
+        onConfirm={confirmRestore}
+        title="Restore Archived Record"
+        description={`Re-insert archived ${restoreConfirmRecord?.fromModel || 'record'} #${restoreConfirmRecord?.id || ''} back into the live database?`}
+        confirmText="Restore Record"
+        variant="primary"
+        isLoading={processingId !== null}
+      />
 
       <ConfirmModal
         isOpen={deleteConfirmId !== null}
@@ -278,7 +497,22 @@ const TrashPage: React.FC = () => {
         description="Are you sure you want to permanently delete this archive record? This CANNOT be undone."
         confirmText="Permanently Delete"
         variant="danger"
-        isLoading={isDeleting}
+        isLoading={processingId !== null}
+      />
+
+      <ConfirmModal
+        isOpen={bulkAction !== null}
+        onClose={() => setBulkAction(null)}
+        onConfirm={handleConfirmBulkAction}
+        title={bulkAction === 'restore' ? `Restore ${selectedIds.length} Records` : `Purge ${selectedIds.length} Records`}
+        description={
+          bulkAction === 'restore'
+            ? `Attempt to restore ${selectedIds.length} selected archive record(s) into the live database?`
+            : `Permanently delete ${selectedIds.length} selected archive record(s)? This CANNOT be undone.`
+        }
+        confirmText={bulkAction === 'restore' ? 'Restore Selected' : 'Purge Selected'}
+        variant={bulkAction === 'restore' ? 'primary' : 'danger'}
+        isLoading={isBulkRunning}
       />
     </div>
   );

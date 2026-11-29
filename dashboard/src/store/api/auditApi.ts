@@ -44,13 +44,22 @@ export interface RestoreArchiveResult {
   success: boolean;
   restoredModel?: string;
   restoredId?: number;
+  temporaryPassword?: string;
 }
 
 export const auditApi = dashboardApi.injectEndpoints({
   endpoints: (builder) => ({
     getAuditLogs: builder.query<
       AuditLogsResponse,
-      { page?: number; limit?: number; search?: string; action?: string; targetType?: string }
+      {
+        page?: number;
+        limit?: number;
+        search?: string;
+        action?: string;
+        targetType?: string;
+        startDate?: string;
+        endDate?: string;
+      }
     >({
       query: (params) => ({
         url: '/audit/logs',
@@ -58,7 +67,10 @@ export const auditApi = dashboardApi.injectEndpoints({
       }),
       providesTags: ['AuditLogs'],
     }),
-    getArchiveLogs: builder.query<ArchiveLogsResponse, { page?: number; limit?: number }>({
+    getArchiveLogs: builder.query<
+      ArchiveLogsResponse,
+      { page?: number; limit?: number; search?: string; model?: string }
+    >({
       query: (params) => ({
         url: '/audit/archives',
         params,

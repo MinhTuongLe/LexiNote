@@ -23,8 +23,16 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ExportWordsQueryDto } from './dto/export-words-query.dto';
 import { ImportWordsDto } from './dto/import-words.dto';
 import { TransferOwnershipDto } from './dto/transfer-ownership.dto';
-import { UpdateDashboardWordDto } from './dto/update-word.dto';
+import {
+  CreateDashboardWordDto,
+  UpdateDashboardWordDto,
+} from './dto/update-word.dto';
 import { WordListQueryDto } from './dto/word-list-query.dto';
+
+type AdminRequest = {
+  user?: { id?: number; userId?: number; email?: string };
+  ip?: string;
+};
 
 @ApiTags('Dashboard Words')
 @ApiBearerAuth()
@@ -34,13 +42,30 @@ import { WordListQueryDto } from './dto/word-list-query.dto';
 export class DashboardWordsController {
   constructor(private readonly wordsService: DashboardWordsService) {}
 
+  private extractActor(req?: AdminRequest) {
+    if (!req?.user) return undefined;
+    return {
+      id: req.user.id ?? req.user.userId,
+      email: req.user.email,
+      ipAddress: req.ip,
+    };
+  }
+
+  @Post()
+  @ApiOperation({ summary: 'Create a single curated vocabulary entry' })
+  async createWord(
+    @Req() req: AdminRequest,
+    @Body() body: CreateDashboardWordDto,
+  ) {
+    const actorId = req.user?.id ?? req.user?.userId ?? 0;
+    return this.wordsService.createWord(actorId, body, this.extractActor(req));
+  }
+
   @Post('import')
   @ApiOperation({ summary: 'Import glossary words for moderation' })
-  async importWords(
-    @Req() req: { user: { id: number } },
-    @Body() body: ImportWordsDto,
-  ) {
-    return this.wordsService.importWords(req.user.id, body);
+  async importWords(@Req() req: AdminRequest, @Body() body: ImportWordsDto) {
+    const ownerId = req.user?.id ?? req.user?.userId ?? 0;
+    return this.wordsService.importWords(ownerId, body, this.extractActor(req));
   }
 
   @Get('export')
@@ -112,6 +137,7 @@ export class DashboardWordsController {
       query.search,
       query.type,
       query.ownerId,
+      query.moderationStatus,
     );
   }
 
@@ -120,24 +146,28 @@ export class DashboardWordsController {
   async updateWord(
     @Param('id', ParseIntPipe) id: number,
     @Body() data: UpdateDashboardWordDto,
+    @Req() req: AdminRequest,
   ) {
-    return this.wordsService.updateWord(id, data);
+    return this.wordsService.updateWord(id, data, this.extractActor(req));
   }
 
   @Post(':id/reset-srs')
   @ApiOperation({ summary: 'Reset SRS progress for a word' })
   async resetWordSrs(
     @Param('id', ParseIntPipe) id: number,
-    @Req() req: { user?: { id?: number; userId?: number; email?: string } },
+    @Req() req: AdminRequest,
   ) {
     const actorId = req.user?.id ?? req.user?.userId;
-    return this.wordsService.resetWordSrs(id, actorId, req.user?.email);
+    return this.wordsService.resetWordSrs(id, actorId, req.user?.email, req.ip);
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Remove a word from global registry' })
-  async deleteWord(@Param('id', ParseIntPipe) id: number) {
-    return this.wordsService.deleteWord(id);
+  async deleteWord(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: AdminRequest,
+  ) {
+    return this.wordsService.deleteWord(id, this.extractActor(req));
   }
 
   @Post(':id/relations')
@@ -147,14 +177,23 @@ export class DashboardWordsController {
   async addRelation(
     @Param('id', ParseIntPipe) id: number,
     @Body() body: { type: string; value: string },
+    @Req() req: AdminRequest,
   ) {
-    return this.wordsService.addRelation(id, body.type, body.value);
+    return this.wordsService.addRelation(
+      id,
+      body.type,
+      body.value,
+      this.extractActor(req),
+    );
   }
 
   @Delete('relations/:relationId')
   @ApiOperation({ summary: 'Delete a word relation' })
-  async deleteRelation(@Param('relationId', ParseIntPipe) relationId: number) {
-    return this.wordsService.deleteRelation(relationId);
+  async deleteRelation(
+    @Param('relationId', ParseIntPipe) relationId: number,
+    @Req() req: AdminRequest,
+  ) {
+    return this.wordsService.deleteRelation(relationId, this.extractActor(req));
   }
 
   @Post(':id/transfer-ownership')
@@ -162,7 +201,12 @@ export class DashboardWordsController {
   async transferOwnership(
     @Param('id', ParseIntPipe) id: number,
     @Body() body: TransferOwnershipDto,
+    @Req() req: AdminRequest,
   ) {
-    return this.wordsService.transferOwnership(id, body.newOwnerId);
+    return this.wordsService.transferOwnership(
+      id,
+      body.newOwnerId,
+      this.extractActor(req),
+    );
   }
 }

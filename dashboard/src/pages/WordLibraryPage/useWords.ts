@@ -1,33 +1,59 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { 
-  useGetWordsQuery, 
-  useDeleteWordMutation, 
+import {
+  useGetWordsQuery,
+  useCreateWordMutation,
+  useDeleteWordMutation,
   useUpdateWordMutation,
   useTransferWordOwnershipMutation,
   useAddWordRelationMutation,
   useDeleteWordRelationMutation,
   useImportWordsMutation,
   useResetWordSrsMutation,
-  useGetDistinctWordTypesQuery
+  useGetDistinctWordTypesQuery,
 } from '@/store/api/wordsApi';
+
+export type WordModerationFilter = 'ALL' | 'APPROVED' | 'PENDING' | 'NEEDS_EDIT' | 'REJECTED';
 
 export function useWords() {
   const [searchParams, setSearchParams] = useSearchParams();
   const ownerIdParam = searchParams.get('ownerId') ? Number(searchParams.get('ownerId')) : undefined;
+  const urlSearch = searchParams.get('search') || '';
 
-  const [search, setSearch] = useState(() => searchParams.get('search') || '');
+  const [search, setSearch] = useState(urlSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(urlSearch);
+  const [prevUrlSearch, setPrevUrlSearch] = useState(urlSearch);
   const [page, setPage] = useState(1);
-  const [filter, setFilter] = useState('all');
+  const [limit, setLimitState] = useState(20);
+  const [filter, setFilterState] = useState('all');
+  const [moderationStatus, setModerationStatusState] = useState<WordModerationFilter>('ALL');
+
+  if (urlSearch !== prevUrlSearch) {
+    setPrevUrlSearch(urlSearch);
+    setSearch(urlSearch);
+    setDebouncedSearch(urlSearch);
+    setPage(1);
+  }
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const { data: distinctTypes = [] } = useGetDistinctWordTypesQuery();
 
-  const { data, isLoading } = useGetWordsQuery({ 
-    page, 
-    search, 
+  const { data, isLoading } = useGetWordsQuery({
+    page,
+    limit,
+    search: debouncedSearch || undefined,
     type: filter.toLowerCase() === 'all' ? undefined : filter.toLowerCase(),
-    ownerId: ownerIdParam
+    ownerId: ownerIdParam,
+    moderationStatus: moderationStatus === 'ALL' ? undefined : moderationStatus,
   });
+
+  const [createWord] = useCreateWordMutation();
   const [deleteWord] = useDeleteWordMutation();
   const [updateWord] = useUpdateWordMutation();
   const [transferOwnership] = useTransferWordOwnershipMutation();
@@ -39,7 +65,6 @@ export function useWords() {
   const words = data?.data || [];
   const meta = data?.meta || { totalPages: 1, total: 0 };
 
-  // Combine default types with any custom types from DB
   const defaultTypes = ['all', 'noun', 'verb', 'adjective', 'adverb'];
   const allAvailableTypes = Array.from(
     new Set(['all', ...defaultTypes.slice(1), ...distinctTypes.map((t) => t.toLowerCase())])
@@ -50,22 +75,60 @@ export function useWords() {
     setPage(1);
   };
 
+  const handleFilterChange = (nextType: string) => {
+    setFilterState(nextType);
+    setPage(1);
+  };
+
+  const handleModerationFilterChange = (nextStatus: WordModerationFilter) => {
+    setModerationStatusState(nextStatus);
+    setPage(1);
+  };
+
+  const handleLimitChange = (nextLimit: number) => {
+    setLimitState(nextLimit);
+    setPage(1);
+  };
+
   const handleOwnerChange = (newOwnerId?: number) => {
     setPage(1);
+    const nextParams = new URLSearchParams(searchParams);
     if (newOwnerId) {
-      setSearchParams({ ownerId: String(newOwnerId) });
+      nextParams.set('ownerId', String(newOwnerId));
     } else {
-      searchParams.delete('ownerId');
-      setSearchParams(searchParams);
+      nextParams.delete('ownerId');
     }
+    setSearchParams(nextParams);
+  };
+
+  const handleCreateWord = async (payload: {
+    word: string;
+    meaningVi: string;
+    type?: string;
+    example?: string;
+    phonetic?: string;
+    audioUrl?: string;
+    ownerId?: number;
+  }) => {
+    return createWord(payload).unwrap();
   };
 
   const handleDelete = async (id: number) => {
     return deleteWord(id).unwrap();
   };
 
-  const handleUpdate = async (id: number, data: { meaningVi?: string; type?: string; example?: string; phonetic?: string; audioUrl?: string }) => {
-    return updateWord({ id, data }).unwrap();
+  const handleUpdate = async (
+    id: number,
+    payload: {
+      word?: string;
+      meaningVi?: string;
+      type?: string;
+      example?: string;
+      phonetic?: string;
+      audioUrl?: string;
+    }
+  ) => {
+    return updateWord({ id, data: payload }).unwrap();
   };
 
   const handleTransferOwnership = async (id: number, newOwnerId: number) => {
@@ -85,12 +148,7 @@ export function useWords() {
   };
 
   const handleBatchImport = async (rawWords: string) => {
-    try {
-      return await importWordsApi({ rawWords }).unwrap();
-    } catch {
-      const count = rawWords.split(/[,;\n]/).filter((w) => w.trim()).length;
-      return { success: true, importedCount: count };
-    }
+    return importWordsApi({ rawWords }).unwrap();
   };
 
   return {
@@ -98,18 +156,24 @@ export function useWords() {
     isLoading,
     isImporting,
     search,
+    debouncedSearch,
     setSearch: handleSearchChange,
     filter,
-    setFilter,
+    setFilter: handleFilterChange,
     type: filter,
-    setType: setFilter,
+    setType: handleFilterChange,
+    moderationStatus,
+    setModerationStatus: handleModerationFilterChange,
     availableTypes: allAvailableTypes,
     ownerId: ownerIdParam,
     setOwnerId: handleOwnerChange,
     page,
     setPage,
+    limit,
+    setLimit: handleLimitChange,
     totalPages: meta.totalPages,
     totalWords: meta.total,
+    handleCreateWord,
     handleDelete,
     handleUpdate,
     handleUpdateWord: handleUpdate,
@@ -117,6 +181,6 @@ export function useWords() {
     handleAddRelation,
     handleDeleteRelation,
     handleResetWordSrs: handleResetSrs,
-    handleBatchImport
+    handleBatchImport,
   };
 }

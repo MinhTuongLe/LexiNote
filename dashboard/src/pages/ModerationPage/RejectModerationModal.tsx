@@ -36,8 +36,12 @@ export const RejectModerationModal: React.FC<RejectModerationModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reason.trim()) return;
-    await onConfirm(reason.trim());
-    onClose();
+    try {
+      await onConfirm(reason.trim());
+      onClose();
+    } catch {
+      // Keep modal open so the admin can review the error and retry
+    }
   };
 
   return (

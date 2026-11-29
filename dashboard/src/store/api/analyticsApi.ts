@@ -58,10 +58,12 @@ export interface ServerHealth {
 }
 
 export interface ActivityItem {
-  id: number;
-  description: string;
-  createdAt: string;
-  [key: string]: unknown;
+  id: number | string;
+  type?: 'USER' | 'WORD' | 'AUDIT';
+  message: string;
+  sub?: string;
+  time: string;
+  createdAt?: string;
 }
 
 export interface WordCluster {
@@ -75,7 +77,10 @@ export const analyticsApi = dashboardApi.injectEndpoints({
       query: () => '/analytics/summary',
       providesTags: ['Stats'],
     }),
-    getChartData: builder.query<ChartDataPoint[], { range?: string } | void>({
+    getChartData: builder.query<
+      ChartDataPoint[],
+      { range?: string; startDate?: string; endDate?: string } | void
+    >({
       query: (params) => ({
         url: '/analytics/traffic',
         params: params || undefined,
