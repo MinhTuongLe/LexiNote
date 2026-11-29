@@ -57,4 +57,5 @@ dashboard/src/
 ## 4. Lưu ý cho AI Agent
 
 - Khác với `frontend/` (dùng Plain CSS), `dashboard/` dùng **Tailwind CSS 4 + shadcn/Base UI + RTK Query** và toàn bộ giao diện quản trị sử dụng tiếng Anh.
-- Toàn bộ 13 lỗi E2E Dashboard trước đó (`DASH-BUG-01` → `DASH-BUG-13`) và toàn bộ hạng mục rà soát Dashboard (`dashboard-backlog.md`, P0–P3) đã được xử lý và dọn khỏi `docs/bugs/`.
+- Toàn bộ 13 lỗi E2E Dashboard trước đó (`DASH-BUG-01` → `DASH-BUG-13`) và backlog đợt 1 đã được xử lý ở PR #54 (`7880665`).
+- **Danh sách lỗi & cải thiện đang mở (đợt 2):** Xem chi tiết tại [`docs/bugs/dashboard-backlog.md`](../bugs/dashboard-backlog.md).
