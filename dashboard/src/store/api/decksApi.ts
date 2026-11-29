@@ -26,9 +26,23 @@ export const decksApi = dashboardApi.injectEndpoints({
       query: (params) => ({ url: '/decks/curated', params: params || undefined }),
       providesTags: ['Decks'],
     }),
-    createAdminDeck: builder.mutation<{ success: boolean; data: AdminDeck }, Omit<AdminDeck, 'id' | 'wordCount' | 'words'> & { words: AdminDeckWord[] }>({
+    getAdminDeckById: builder.query<{ success: boolean; data: AdminDeck }, number>({
+      query: (id) => `/decks/${id}`,
+      providesTags: (_result, _error, id) => [{ type: 'Decks', id }],
+    }),
+    createAdminDeck: builder.mutation<
+      { success: boolean; data: AdminDeck },
+      Omit<AdminDeck, 'id' | 'wordCount' | 'words'> & { words: AdminDeckWord[] }
+    >({
       query: (body) => ({ url: '/decks', method: 'POST', body }),
       invalidatesTags: ['Decks'],
+    }),
+    updateAdminDeck: builder.mutation<
+      { success: boolean; data: AdminDeck },
+      { id: number; data: Partial<Omit<AdminDeck, 'id' | 'wordCount'>> }
+    >({
+      query: ({ id, data }) => ({ url: `/decks/${id}`, method: 'PATCH', body: data }),
+      invalidatesTags: (_result, _error, { id }) => ['Decks', { type: 'Decks', id }],
     }),
     deleteAdminDeck: builder.mutation<{ success: boolean; id: number }, number>({
       query: (id) => ({ url: `/decks/${id}`, method: 'DELETE' }),
@@ -37,4 +51,10 @@ export const decksApi = dashboardApi.injectEndpoints({
   }),
 });
 
-export const { useGetAdminDecksQuery, useCreateAdminDeckMutation, useDeleteAdminDeckMutation } = decksApi;
+export const {
+  useGetAdminDecksQuery,
+  useGetAdminDeckByIdQuery,
+  useCreateAdminDeckMutation,
+  useUpdateAdminDeckMutation,
+  useDeleteAdminDeckMutation,
+} = decksApi;

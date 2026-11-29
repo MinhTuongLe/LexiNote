@@ -10,6 +10,14 @@ import { ModerationFlagReason, ModerationStatus, Prisma } from '@prisma/client';
 import { ImportWordsDto } from './dto/import-words.dto';
 import { normalizeWordType } from '../analytics/cluster.utils';
 
+import { CreateDashboardWordDto } from './dto/update-word.dto';
+
+export interface WordActor {
+  id?: number;
+  email?: string;
+  ipAddress?: string;
+}
+
 @Injectable()
 export class DashboardWordsService {
   constructor(
@@ -17,12 +25,78 @@ export class DashboardWordsService {
     private auditService: AuditService,
   ) {}
 
+  private buildActorFields(actor?: WordActor) {
+    if (!actor) return {};
+    return {
+      ...(actor.id !== undefined && { actorId: actor.id }),
+      ...(actor.email && { actorEmail: actor.email }),
+      ...(actor.ipAddress && { ipAddress: actor.ipAddress }),
+    };
+  }
+
+  async createWord(
+    defaultOwnerId: number,
+    dto: CreateDashboardWordDto,
+    actor?: WordActor,
+  ) {
+    const targetOwnerId = dto.ownerId ?? defaultOwnerId;
+    const owner = await this.prisma.user.findUnique({
+      where: { id: targetOwnerId },
+      select: { id: true },
+    });
+    if (!owner) {
+      throw new NotFoundException(`Owner user #${targetOwnerId} not found`);
+    }
+
+    try {
+      const created = await this.prisma.word.create({
+        data: {
+          word: dto.word.trim(),
+          meaningVi: dto.meaningVi.trim(),
+          type: dto.type?.trim() || 'noun',
+          example: dto.example?.trim() || null,
+          phonetic: dto.phonetic?.trim() || null,
+          audioUrl: dto.audioUrl?.trim() || null,
+          ownerId: targetOwnerId,
+          moderationStatus: ModerationStatus.APPROVED,
+        },
+        include: {
+          owner: { select: { id: true, fullName: true, email: true } },
+          relations: true,
+          reviews: true,
+        },
+      });
+
+      await this.auditService.logAction({
+        ...this.buildActorFields(actor),
+        action: 'WORD_CREATE',
+        targetType: 'WORD',
+        targetId: String(created.id),
+        details: { word: created.word, ownerId: targetOwnerId },
+      });
+
+      return {
+        ...created,
+        createdAt: created.createdAt.toString(),
+        updatedAt: created.updatedAt.toString(),
+      };
+    } catch (error) {
+      if (this.isUniqueConstraintError(error)) {
+        throw new ConflictException(
+          `Word "${dto.word.trim()}" already exists for user #${targetOwnerId}.`,
+        );
+      }
+      throw error;
+    }
+  }
+
   async getAllWords(
     page = 1,
     limit = 20,
     search?: string,
     type?: string,
     ownerId?: number,
+    moderationStatus?: ModerationStatus,
   ) {
     const skip = (page - 1) * limit;
     const where: Prisma.WordWhereInput = {};
@@ -31,6 +105,7 @@ export class DashboardWordsService {
       where.OR = [
         { word: { contains: search, mode: 'insensitive' } },
         { meaningVi: { contains: search, mode: 'insensitive' } },
+        { example: { contains: search, mode: 'insensitive' } },
       ];
     }
 
@@ -40,6 +115,10 @@ export class DashboardWordsService {
 
     if (ownerId) {
       where.ownerId = ownerId;
+    }
+
+    if (moderationStatus) {
+      where.moderationStatus = moderationStatus;
     }
 
     const [words, total] = await Promise.all([
@@ -108,7 +187,12 @@ export class DashboardWordsService {
     };
   }
 
-  async resetWordSrs(wordId: number, actorId?: number, actorEmail?: string) {
+  async resetWordSrs(
+    wordId: number,
+    actorId?: number,
+    actorEmail?: string,
+    ipAddress?: string,
+  ) {
     const word = await this.prisma.word.findUnique({
       where: { id: wordId },
       select: { id: true, word: true },
@@ -142,6 +226,7 @@ export class DashboardWordsService {
     await this.auditService.logAction({
       actorId,
       actorEmail,
+      ...(ipAddress && { ipAddress }),
       action: 'WORD_RESET_SRS',
       targetType: 'Word',
       targetId: String(wordId),
@@ -172,11 +257,17 @@ export class DashboardWordsService {
     });
 
     return Array.from(
-      new Set(types.map(({ type }) => normalizeWordType(type)).filter(Boolean)),
+      new Set(
+        types
+          .map(({ type }) => type?.trim())
+          .filter((t): t is string => Boolean(t))
+          .map((t) => normalizeWordType(t))
+          .filter(Boolean),
+      ),
     ).sort((first, second) => first.localeCompare(second));
   }
 
-  async importWords(ownerId: number, dto: ImportWordsDto) {
+  async importWords(ownerId: number, dto: ImportWordsDto, actor?: WordActor) {
     const parsedWords = dto.rawWords
       .split(/[,;\r\n]+/)
       .map((word) => word.trim())
@@ -216,6 +307,7 @@ export class DashboardWordsService {
     }
 
     await this.auditService.logAction({
+      ...this.buildActorFields(actor),
       action: 'WORD_IMPORT',
       targetType: 'WORD',
       details: {
@@ -240,6 +332,7 @@ export class DashboardWordsService {
       where.OR = [
         { word: { contains: search, mode: 'insensitive' } },
         { meaningVi: { contains: search, mode: 'insensitive' } },
+        { example: { contains: search, mode: 'insensitive' } },
       ];
     }
     if (type) where.type = type;
@@ -289,7 +382,7 @@ export class DashboardWordsService {
     );
   }
 
-  async deleteWord(id: number) {
+  async deleteWord(id: number, actor?: WordActor) {
     const word = await this.prisma.word.findUnique({ where: { id } });
     if (word) {
       await this.prisma.archive.create({
@@ -307,6 +400,7 @@ export class DashboardWordsService {
     });
 
     await this.auditService.logAction({
+      ...this.buildActorFields(actor),
       action: 'WORD_DELETE',
       targetType: 'WORD',
       targetId: String(id),
@@ -319,16 +413,19 @@ export class DashboardWordsService {
   async updateWord(
     id: number,
     data: {
+      word?: string;
       meaningVi?: string;
       type?: string;
       example?: string;
       phonetic?: string;
       audioUrl?: string;
     },
+    actor?: WordActor,
   ) {
     const updated = await this.prisma.word.update({
       where: { id },
       data: {
+        ...(data.word !== undefined && { word: data.word.trim() }),
         ...(data.meaningVi !== undefined && { meaningVi: data.meaningVi }),
         ...(data.type !== undefined && { type: data.type }),
         ...(data.example !== undefined && { example: data.example }),
@@ -341,6 +438,7 @@ export class DashboardWordsService {
     });
 
     await this.auditService.logAction({
+      ...this.buildActorFields(actor),
       action: 'WORD_UPDATE',
       targetType: 'WORD',
       targetId: String(id),
@@ -350,7 +448,11 @@ export class DashboardWordsService {
     return updated;
   }
 
-  async transferOwnership(wordId: number, newOwnerId: number) {
+  async transferOwnership(
+    wordId: number,
+    newOwnerId: number,
+    actor?: WordActor,
+  ) {
     const [word, newOwner] = await Promise.all([
       this.prisma.word.findUnique({
         where: { id: wordId },
@@ -385,6 +487,7 @@ export class DashboardWordsService {
     }
 
     await this.auditService.logAction({
+      ...this.buildActorFields(actor),
       action: 'WORD_TRANSFER_OWNERSHIP',
       targetType: 'WORD',
       targetId: String(wordId),
@@ -404,7 +507,12 @@ export class DashboardWordsService {
     };
   }
 
-  async addRelation(wordId: number, type: string, value: string) {
+  async addRelation(
+    wordId: number,
+    type: string,
+    value: string,
+    actor?: WordActor,
+  ) {
     const relation = await this.prisma.wordRelation.create({
       data: {
         wordId,
@@ -414,6 +522,7 @@ export class DashboardWordsService {
     });
 
     await this.auditService.logAction({
+      ...this.buildActorFields(actor),
       action: 'WORD_RELATION_CREATE',
       targetType: 'WORD_RELATION',
       targetId: String(relation.id),
@@ -427,12 +536,13 @@ export class DashboardWordsService {
     };
   }
 
-  async deleteRelation(relationId: number) {
+  async deleteRelation(relationId: number, actor?: WordActor) {
     const relation = await this.prisma.wordRelation.delete({
       where: { id: relationId },
     });
 
     await this.auditService.logAction({
+      ...this.buildActorFields(actor),
       action: 'WORD_RELATION_DELETE',
       targetType: 'WORD_RELATION',
       targetId: String(relationId),

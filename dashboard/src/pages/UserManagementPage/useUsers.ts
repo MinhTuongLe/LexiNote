@@ -1,6 +1,7 @@
-import { 
-  useGetUsersQuery, 
-  useToggleUserStatusMutation, 
+import {
+  useGetUsersQuery,
+  useToggleUserStatusMutation,
+  useToggleEmailVerifiedMutation,
   useCreateUserMutation,
   useUpdateUserMutation,
   useDeleteUserMutation,
@@ -8,7 +9,8 @@ import {
   useBanUserMutation,
   useUnbanUserMutation,
 } from '@/store/api/usersApi';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 export interface CreateUserData {
   fullName: string;
@@ -18,7 +20,8 @@ export interface CreateUserData {
 }
 
 export interface UpdateUserData {
-  fullName: string;
+  fullName?: string;
+  email?: string;
 }
 
 export interface DashboardUserItem {
@@ -35,17 +38,54 @@ export interface DashboardUserItem {
   banReason?: string | null;
 }
 
-export function useUsers() {
-  const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get('search') || '');
-  const [page, setPage] = useState(1);
-  const [status, setStatus] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
+export type UserStatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE' | 'BANNED';
+export type UserRoleFilter = 'ALL' | 'ADMIN' | 'MEMBER';
+export type UserVerifiedFilter = 'ALL' | 'VERIFIED' | 'UNVERIFIED';
+export type UserSortOption = 'createdAt:desc' | 'createdAt:asc' | 'fullName:asc' | 'wordCount:desc';
 
-  const { data, isLoading } = useGetUsersQuery({ 
-    page, 
-    search, 
-    isActive: status === 'ALL' ? undefined : status === 'ACTIVE'
+export function useUsers() {
+  const [searchParams] = useSearchParams();
+  const urlSearch = searchParams.get('search') || '';
+
+  const [search, setSearch] = useState(urlSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(urlSearch);
+  const [prevUrlSearch, setPrevUrlSearch] = useState(urlSearch);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [status, setStatusState] = useState<UserStatusFilter>('ALL');
+  const [role, setRoleState] = useState<UserRoleFilter>('ALL');
+  const [verified, setVerifiedState] = useState<UserVerifiedFilter>('ALL');
+  const [sortOption, setSortOptionState] = useState<UserSortOption>('createdAt:desc');
+
+  if (urlSearch !== prevUrlSearch) {
+    setPrevUrlSearch(urlSearch);
+    setSearch(urlSearch);
+    setDebouncedSearch(urlSearch);
+    setPage(1);
+  }
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const [sortBy, sortOrder] = sortOption.split(':') as ['createdAt' | 'fullName' | 'wordCount', 'asc' | 'desc'];
+
+  const { data, isLoading } = useGetUsersQuery({
+    page,
+    limit,
+    search: debouncedSearch || undefined,
+    status: status === 'ALL' ? undefined : (status.toLowerCase() as 'active' | 'inactive' | 'banned'),
+    role: role === 'ALL' ? undefined : role,
+    isEmailVerified: verified === 'ALL' ? undefined : verified === 'VERIFIED',
+    sortBy,
+    sortOrder,
   });
+
   const [toggleStatus] = useToggleUserStatusMutation();
+  const [toggleVerify] = useToggleEmailVerifiedMutation();
   const [createUser] = useCreateUserMutation();
   const [updateUser] = useUpdateUserMutation();
   const [deleteUser] = useDeleteUserMutation();
@@ -62,8 +102,37 @@ export function useUsers() {
     setPage(1);
   };
 
-  const handleToggleStatus = (id: number) => {
-    toggleStatus(id);
+  const setStatus = (next: UserStatusFilter) => {
+    setStatusState(next);
+    setPage(1);
+  };
+
+  const setRole = (next: UserRoleFilter) => {
+    setRoleState(next);
+    setPage(1);
+  };
+
+  const setVerified = (next: UserVerifiedFilter) => {
+    setVerifiedState(next);
+    setPage(1);
+  };
+
+  const setSortOption = (next: UserSortOption) => {
+    setSortOptionState(next);
+    setPage(1);
+  };
+
+  const handleLimitChange = (nextLimit: number) => {
+    setLimit(nextLimit);
+    setPage(1);
+  };
+
+  const handleToggleStatus = async (id: number) => {
+    return toggleStatus(id).unwrap();
+  };
+
+  const handleToggleVerify = async (id: number) => {
+    return toggleVerify(id).unwrap();
   };
 
   const handleCreateUser = async (userData: CreateUserData) => {
@@ -78,8 +147,8 @@ export function useUsers() {
     return deleteUser(id).unwrap();
   };
 
-  const handleUpdateRole = async (id: number, role: 'ADMIN' | 'MEMBER') => {
-    return updateUserRole({ id, role }).unwrap();
+  const handleUpdateRole = async (id: number, nextRole: 'ADMIN' | 'MEMBER') => {
+    return updateUserRole({ id, role: nextRole }).unwrap();
   };
 
   const handleBanUser = async (id: number, reason: string) => {
@@ -95,7 +164,7 @@ export function useUsers() {
     return new Date(Number(epoch)).toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
-      year: 'numeric'
+      year: 'numeric',
     });
   };
 
@@ -103,20 +172,30 @@ export function useUsers() {
     users,
     isLoading,
     search,
+    debouncedSearch,
     setSearch: handleSearchChange,
     page,
     setPage,
+    limit,
+    setLimit: handleLimitChange,
     status,
     setStatus,
+    role,
+    setRole,
+    verified,
+    setVerified,
+    sortOption,
+    setSortOption,
     totalPages,
     totalUsers,
     handleToggleStatus,
+    handleToggleVerify,
     handleCreateUser,
     handleUpdateUser,
     handleDeleteUser,
     handleUpdateRole,
     handleBanUser,
     handleUnbanUser,
-    formatDate
+    formatDate,
   };
 }

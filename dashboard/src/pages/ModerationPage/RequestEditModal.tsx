@@ -36,8 +36,12 @@ export const RequestEditModal: React.FC<RequestEditModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!note.trim()) return;
-    await onConfirm(note.trim());
-    onClose();
+    try {
+      await onConfirm(note.trim());
+      onClose();
+    } catch {
+      // Keep modal open so the admin can review the error and retry
+    }
   };
 
   return (

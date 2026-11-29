@@ -1,36 +1,42 @@
 import React, { useState } from 'react';
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
 import ReModal from '@/components/ui/ReModal';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import Skeleton from '@/components/ui/Skeleton';
 import { UserDetailModalSkeleton } from '@/components/ui/skeletons';
-import { 
-  useGetUserDetailsQuery, 
-  useToggleUserStatusMutation, 
+import {
+  useGetUserDetailsQuery,
+  useToggleUserStatusMutation,
   useToggleEmailVerifiedMutation,
   useGetUserSessionsQuery,
   useRevokeUserSessionMutation,
   useRevokeAllUserSessionsMutation,
   useResetUserPasswordMutation,
-  useResetUserSrsMutation
+  useResetUserSrsMutation,
 } from '@/store/api/usersApi';
-import { 
-  Mail, 
-  BookOpen, 
-  BrainCircuit, 
-  CheckCircle2, 
-  XCircle, 
-  ShieldCheck, 
+import {
+  Mail,
+  BookOpen,
+  BrainCircuit,
+  CheckCircle2,
+  XCircle,
+  ShieldCheck,
   Sparkles,
   Layers,
   LogOut,
   Globe,
   Key,
-  RotateCcw
+  RotateCcw,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import Tooltip from '@/components/ui/Tooltip';
+import { getErrorMessage } from '@/utils/errors';
+
+const isImageUrl = (avatar?: string | null): boolean =>
+  Boolean(avatar && /^(https?:\/\/|data:image\/|\/)/i.test(avatar.trim()));
 
 export interface UserWordReview {
   correctCount: number;
@@ -71,7 +77,18 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
   onViewUserWords
 }) => {
   const { toast } = useToast();
+  const currentAdminId = useSelector((state: RootState) => state.auth.user?.id);
   const [activeTab, setActiveTab] = useState<'overview' | 'words' | 'sessions'>('overview');
+  const [prevUserId, setPrevUserId] = useState(userId);
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+
+  if (userId !== prevUserId || isOpen !== prevIsOpen) {
+    setPrevUserId(userId);
+    setPrevIsOpen(isOpen);
+    if (isOpen) {
+      setActiveTab('overview');
+    }
+  }
 
   const { data, isLoading, refetch } = useGetUserDetailsQuery(userId || 0, {
     skip: !userId || !isOpen,
@@ -89,50 +106,54 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
   const [resetUserSrs, { isLoading: isResettingSrs }] = useResetUserSrsMutation();
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [isResetSrsConfirmOpen, setIsResetSrsConfirmOpen] = useState(false);
+  const [isForceLogoutConfirmOpen, setIsForceLogoutConfirmOpen] = useState(false);
 
   if (!isOpen || !userId) return null;
 
   const user = data?.user;
   const stats = data?.stats;
   const words = data?.words || [];
+  const isSelf = currentAdminId === userId;
 
   const handleToggleStatus = async () => {
     try {
       await toggleStatus(userId).unwrap();
-      toast({ type: 'success', title: 'Status Updated', message: 'User status toggled successfully.' });
+      toast.success('Status Updated', 'User status toggled successfully.');
       refetch();
-    } catch {
-      toast({ type: 'error', title: 'Action Failed', message: 'Could not update user status.' });
+    } catch (err: unknown) {
+      toast.error('Action Failed', getErrorMessage(err, 'Could not update user status.'));
     }
   };
 
   const handleToggleVerify = async () => {
     try {
       await toggleVerify(userId).unwrap();
-      toast({ type: 'success', title: 'Verification Updated', message: 'User email verification status toggled.' });
+      toast.success('Verification Updated', 'User email verification status toggled.');
       refetch();
-    } catch {
-      toast({ type: 'error', title: 'Action Failed', message: 'Could not toggle email verification.' });
+    } catch (err: unknown) {
+      toast.error('Action Failed', getErrorMessage(err, 'Could not toggle email verification.'));
     }
   };
 
   const handleRevokeSingle = async (sessionId: number) => {
     try {
       await revokeSession({ userId, sessionId }).unwrap();
-      toast({ type: 'success', title: 'Session Terminated', message: 'Active session has been revoked.' });
+      toast.success('Session Terminated', 'Active session has been revoked.');
       refetchSessions();
-    } catch {
-      toast({ type: 'error', title: 'Revoke Failed', message: 'Could not terminate session.' });
+    } catch (err: unknown) {
+      toast.error('Revoke Failed', getErrorMessage(err, 'Could not terminate session.'));
     }
   };
 
   const handleRevokeAll = async () => {
     try {
       await revokeAllSessions(userId).unwrap();
-      toast({ type: 'success', title: 'Force Logout Success', message: 'All active sessions for this user have been terminated.' });
+      toast.success('Force Logout Success', 'All active sessions for this user have been terminated.');
       refetchSessions();
-    } catch {
-      toast({ type: 'error', title: 'Revoke Failed', message: 'Could not terminate user sessions.' });
+    } catch (err: unknown) {
+      toast.error('Revoke Failed', getErrorMessage(err, 'Could not terminate user sessions.'));
+    } finally {
+      setIsForceLogoutConfirmOpen(false);
     }
   };
 
@@ -140,13 +161,15 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
     try {
       await resetPassword(userId).unwrap();
       toast.success(
-        'Đã Reset Mật Khẩu!',
-        'Mật khẩu tạm thời đã được gửi qua email. Tất cả phiên làm việc đã bị hủy.'
+        'Password Reset',
+        'A temporary password was sent via email and all active sessions were revoked.'
       );
       refetch();
       if (activeTab === 'sessions') refetchSessions();
-    } catch {
-      toast.error('Reset Thất Bại', 'Không thể đặt lại mật khẩu người dùng.');
+    } catch (err: unknown) {
+      toast.error('Reset Failed', getErrorMessage(err, 'Could not reset user password.'));
+    } finally {
+      setIsResetConfirmOpen(false);
     }
   };
 
@@ -154,12 +177,12 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
     try {
       const res = await resetUserSrs(userId).unwrap();
       toast.success(
-        'Đã Reset Tiến Độ SRS!',
-        `Đã đặt lại toàn bộ tiến độ ôn tập của ${res.resetCount ?? 'tất cả'} từ vựng về trạng thái Từ mới.`
+        'SRS Progress Reset',
+        `Reset review progress for ${res.resetCount ?? 0} vocabulary items back to New.`
       );
       refetch();
-    } catch {
-      toast.error('Reset SRS Thất Bại', 'Không thể đặt lại tiến độ học của người dùng.');
+    } catch (err: unknown) {
+      toast.error('SRS Reset Failed', getErrorMessage(err, 'Could not reset SRS progress for this user.'));
     } finally {
       setIsResetSrsConfirmOpen(false);
     }
@@ -194,8 +217,12 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
             {/* Header Profile Card */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 rounded-xl border border-border/60 bg-muted/30 gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xl font-bold border border-primary/20">
-                  {user.avatar || user.fullName?.[0]?.toUpperCase() || '👤'}
+                <div className="w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xl font-bold border border-primary/20 overflow-hidden shrink-0">
+                  {isImageUrl(user.avatar) ? (
+                    <img src={user.avatar!} alt={user.fullName} className="w-full h-full object-cover" />
+                  ) : (
+                    <span>{user.avatar || user.fullName?.[0]?.toUpperCase() || '👤'}</span>
+                  )}
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
@@ -217,7 +244,8 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
                   variant={user.isActive ? 'outline' : 'destructive'}
                   className="h-7 text-xs gap-1"
                   onClick={handleToggleStatus}
-                  disabled={isTogglingStatus}
+                  disabled={isTogglingStatus || isSelf}
+                  title={isSelf ? 'You cannot deactivate your own admin account' : undefined}
                 >
                   {user.isActive ? (
                     <><CheckCircle2 size={12} className="text-emerald-500" /> Active</>
@@ -434,7 +462,7 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
                   <Button
                     size="xs"
                     variant="destructive"
-                    onClick={handleRevokeAll}
+                    onClick={() => setIsForceLogoutConfirmOpen(true)}
                     disabled={isRevokingAll || !sessions || sessions.length === 0}
                     className="gap-1 text-xs"
                   >
@@ -490,9 +518,9 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
         isOpen={isResetConfirmOpen}
         onClose={() => setIsResetConfirmOpen(false)}
         onConfirm={handleConfirmResetPassword}
-        title="Reset Mật Khẩu Người Dùng"
-        description={`Bạn có chắc chắn muốn tạo mật khẩu tạm thời mới cho ${user?.fullName || 'người dùng này'}? Mật khẩu sẽ được gửi qua email và tất cả phiên đăng nhập hiện tại sẽ bị hủy.`}
-        confirmText="Tạo mật khẩu tạm thời"
+        title="Reset User Password"
+        description={`Generate a new temporary password for ${user?.fullName || 'this user'}? It will be sent via email and all active sessions will be revoked.`}
+        confirmText="Generate Temporary Password"
         variant="warning"
         isLoading={isResettingPassword}
       />
@@ -501,11 +529,22 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
         isOpen={isResetSrsConfirmOpen}
         onClose={() => setIsResetSrsConfirmOpen(false)}
         onConfirm={handleConfirmResetSrs}
-        title="Reset Toàn Bộ Tiến Độ SRS"
-        description={`Bạn có chắc chắn muốn đặt lại toàn bộ tiến độ ôn tập SRS của ${user?.fullName || 'người dùng này'} về trạng thái Từ mới không? Hành động này sẽ đưa toàn bộ số lượt đúng/sai về 0.`}
-        confirmText="Reset Toàn Bộ SRS"
+        title="Reset All SRS Progress"
+        description={`Reset all spaced-repetition review progress for ${user?.fullName || 'this user'} back to New? All correct and wrong counts will be cleared to 0.`}
+        confirmText="Reset All SRS"
         variant="warning"
         isLoading={isResettingSrs}
+      />
+
+      <ConfirmModal
+        isOpen={isForceLogoutConfirmOpen}
+        onClose={() => setIsForceLogoutConfirmOpen(false)}
+        onConfirm={handleRevokeAll}
+        title="Force Logout All Devices"
+        description={`Terminate all ${sessions?.length || 0} active refresh token sessions for ${user?.fullName || 'this user'}? They will be signed out immediately.`}
+        confirmText="Revoke All Sessions"
+        variant="danger"
+        isLoading={isRevokingAll}
       />
     </ReModal>
   );

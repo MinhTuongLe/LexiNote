@@ -24,6 +24,20 @@ const SAFE_USER_SELECT = {
   updatedAt: true,
 } satisfies Prisma.UserSelect;
 
+export interface ManagementActor {
+  id?: number;
+  email?: string;
+  ipAddress?: string;
+}
+
+export interface UserListOptions {
+  role?: Role;
+  status?: 'active' | 'inactive' | 'banned';
+  isEmailVerified?: boolean;
+  sortBy?: 'createdAt' | 'fullName' | 'wordCount';
+  sortOrder?: 'asc' | 'desc';
+}
+
 @Injectable()
 export class ManagementService {
   constructor(
@@ -32,7 +46,30 @@ export class ManagementService {
     private mailService: MailService,
   ) {}
 
-  async getAllUsers(page = 1, limit = 10, search?: string, isActive?: boolean) {
+  private buildActorFields(actor?: ManagementActor) {
+    if (!actor) return {};
+    return {
+      ...(actor.id !== undefined && { actorId: actor.id }),
+      ...(actor.email && { actorEmail: actor.email }),
+      ...(actor.ipAddress && { ipAddress: actor.ipAddress }),
+    };
+  }
+
+  private assertNotSelf(targetUserId: number, actor?: ManagementActor) {
+    if (actor?.id !== undefined && actor.id === targetUserId) {
+      throw new BadRequestException(
+        'You cannot perform this action on your own administrator account.',
+      );
+    }
+  }
+
+  async getAllUsers(
+    page = 1,
+    limit = 10,
+    search?: string,
+    isActive?: boolean,
+    options?: UserListOptions,
+  ) {
     const skip = (page - 1) * limit;
     const where: Prisma.UserWhereInput = {};
 
@@ -43,8 +80,32 @@ export class ManagementService {
       ];
     }
 
-    if (isActive !== undefined) {
+    if (options?.status === 'banned') {
+      where.status = 'banned';
+    } else if (options?.status === 'active') {
+      where.isActive = true;
+      where.NOT = { status: 'banned' };
+    } else if (options?.status === 'inactive') {
+      where.isActive = false;
+      where.NOT = { status: 'banned' };
+    } else if (isActive !== undefined) {
       where.isActive = isActive;
+    }
+
+    if (options?.role) {
+      where.role = options.role;
+    }
+
+    if (options?.isEmailVerified !== undefined) {
+      where.isEmailVerified = options.isEmailVerified;
+    }
+
+    const orderDir = options?.sortOrder === 'asc' ? 'asc' : 'desc';
+    let orderBy: Prisma.UserOrderByWithRelationInput = { createdAt: orderDir };
+    if (options?.sortBy === 'fullName') {
+      orderBy = { fullName: orderDir };
+    } else if (options?.sortBy === 'wordCount') {
+      orderBy = { words: { _count: orderDir } };
     }
 
     const [users, total] = await Promise.all([
@@ -67,7 +128,7 @@ export class ManagementService {
             select: { words: true },
           },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy,
       }),
       this.prisma.user.count({ where }),
     ]);
@@ -181,14 +242,29 @@ export class ManagementService {
     const user = await this.findOne(id);
     if (!user) return null;
 
-    const words = await this.prisma.word.findMany({
-      where: { ownerId: id },
-      include: {
-        reviews: true,
-        relations: true,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    const [words, totalWords, reviewAggregate, reviewedCount] =
+      await Promise.all([
+        this.prisma.word.findMany({
+          where: { ownerId: id },
+          take: 100,
+          include: {
+            reviews: true,
+          },
+          orderBy: { createdAt: 'desc' },
+        }),
+        this.prisma.word.count({ where: { ownerId: id } }),
+        this.prisma.review.aggregate({
+          where: { word: { ownerId: id } },
+          _sum: { correctCount: true, wrongCount: true },
+          _avg: { easeFactor: true },
+        }),
+        this.prisma.review.count({
+          where: {
+            word: { ownerId: id },
+            OR: [{ correctCount: { gt: 0 } }, { wrongCount: { gt: 0 } }],
+          },
+        }),
+      ]);
 
     const formattedWords = words.map((w) => ({
       ...w,
@@ -203,35 +279,20 @@ export class ManagementService {
       })),
     }));
 
-    // SRS analytics summary for this user
-    let totalCorrect = 0;
-    let totalWrong = 0;
-    let totalEase = 0;
-    let reviewedCount = 0;
-
-    words.forEach((w) => {
-      w.reviews.forEach((r) => {
-        totalCorrect += r.correctCount;
-        totalWrong += r.wrongCount;
-        if (r.correctCount + r.wrongCount > 0) {
-          reviewedCount += 1;
-          totalEase += r.easeFactor;
-        }
-      });
-    });
-
+    const totalCorrect = reviewAggregate._sum.correctCount || 0;
+    const totalWrong = reviewAggregate._sum.wrongCount || 0;
     const totalAnswers = totalCorrect + totalWrong;
     const retentionRate =
       totalAnswers > 0 ? Math.round((totalCorrect / totalAnswers) * 100) : 0;
     const avgEaseFactor =
-      reviewedCount > 0
-        ? parseFloat((totalEase / reviewedCount).toFixed(2))
+      reviewedCount > 0 && reviewAggregate._avg.easeFactor
+        ? parseFloat(reviewAggregate._avg.easeFactor.toFixed(2))
         : 2.5;
 
     return {
       user,
       stats: {
-        totalWords: words.length,
+        totalWords,
         totalReviewed: reviewedCount,
         totalCorrect,
         totalWrong,
@@ -242,7 +303,12 @@ export class ManagementService {
     };
   }
 
-  async resetUserSrs(userId: number, actorId?: number, actorEmail?: string) {
+  async resetUserSrs(
+    userId: number,
+    actorId?: number,
+    actorEmail?: string,
+    ipAddress?: string,
+  ) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { id: true },
@@ -303,6 +369,7 @@ export class ManagementService {
     await this.auditService.logAction({
       actorId,
       actorEmail,
+      ...(ipAddress && { ipAddress }),
       action: 'USER_RESET_SRS',
       targetType: 'User',
       targetId: String(userId),
@@ -330,7 +397,7 @@ export class ManagementService {
     }));
   }
 
-  async revokeSession(sessionId: number) {
+  async revokeSession(sessionId: number, actor?: ManagementActor) {
     const token = await this.prisma.refreshToken.findUnique({
       where: { id: sessionId },
     });
@@ -340,6 +407,7 @@ export class ManagementService {
       where: { id: sessionId },
     });
     await this.auditService.logAction({
+      ...this.buildActorFields(actor),
       action: 'SESSION_REVOKE',
       targetType: 'USER_SESSION',
       targetId: String(token.userId),
@@ -352,12 +420,13 @@ export class ManagementService {
     return result;
   }
 
-  async revokeAllUserSessions(userId: number) {
+  async revokeAllUserSessions(userId: number, actor?: ManagementActor) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     const result = await this.prisma.refreshToken.deleteMany({
       where: { userId },
     });
     await this.auditService.logAction({
+      ...this.buildActorFields(actor),
       action: 'USER_REVOKE_ALL_SESSIONS',
       targetType: 'USER',
       targetId: String(userId),
@@ -372,13 +441,18 @@ export class ManagementService {
     return result;
   }
 
-  async update(id: number, data: Prisma.UserUpdateInput) {
+  async update(
+    id: number,
+    data: Prisma.UserUpdateInput,
+    actor?: ManagementActor,
+  ) {
     const updated = await this.prisma.user.update({
       where: { id },
       data,
       select: SAFE_USER_SELECT,
     });
     await this.auditService.logAction({
+      ...this.buildActorFields(actor),
       action: 'USER_UPDATE',
       targetType: 'USER',
       targetId: String(id),
@@ -387,12 +461,15 @@ export class ManagementService {
     return updated;
   }
 
-  async createUser(data: {
-    fullName: string;
-    email: string;
-    password?: string;
-    role?: Role;
-  }) {
+  async createUser(
+    data: {
+      fullName: string;
+      email: string;
+      password?: string;
+      role?: Role;
+    },
+    actor?: ManagementActor,
+  ) {
     const rawPassword =
       data.password || crypto.randomBytes(18).toString('base64url');
     const salt = await bcrypt.genSalt(10);
@@ -411,6 +488,7 @@ export class ManagementService {
     });
 
     await this.auditService.logAction({
+      ...this.buildActorFields(actor),
       action: 'USER_CREATE',
       targetType: 'USER',
       targetId: String(user.id),
@@ -427,7 +505,7 @@ export class ManagementService {
     return user;
   }
 
-  async resetPassword(id: number) {
+  async resetPassword(id: number, actor?: ManagementActor) {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {
       throw new NotFoundException(`User with ID ${id} not found`);
@@ -437,18 +515,17 @@ export class ManagementService {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(temporaryPassword, salt);
 
-    // Update password
     await this.prisma.user.update({
       where: { id },
       data: { password: hashedPassword },
     });
 
-    // Revoke all active sessions / refresh tokens
     const revoked = await this.prisma.refreshToken.deleteMany({
       where: { userId: id },
     });
 
     await this.auditService.logAction({
+      ...this.buildActorFields(actor),
       action: 'USER_RESET_PASSWORD',
       targetType: 'USER',
       targetId: String(id),
@@ -459,7 +536,6 @@ export class ManagementService {
       },
     });
 
-    // Send email notification to user
     await this.mailService.sendAdminPasswordResetNotification(
       user.email,
       user.fullName,
@@ -473,7 +549,8 @@ export class ManagementService {
     };
   }
 
-  async banUser(id: number, reason: string) {
+  async banUser(id: number, reason: string, actor?: ManagementActor) {
+    this.assertNotSelf(id, actor);
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {
       throw new NotFoundException(`User with ID ${id} not found`);
@@ -510,6 +587,7 @@ export class ManagementService {
     });
 
     await this.auditService.logAction({
+      ...this.buildActorFields(actor),
       action: 'USER_BAN',
       targetType: 'USER',
       targetId: String(id),
@@ -534,7 +612,7 @@ export class ManagementService {
     };
   }
 
-  async unbanUser(id: number) {
+  async unbanUser(id: number, actor?: ManagementActor) {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {
       throw new NotFoundException(`User with ID ${id} not found`);
@@ -563,6 +641,7 @@ export class ManagementService {
     });
 
     await this.auditService.logAction({
+      ...this.buildActorFields(actor),
       action: 'USER_UNBAN',
       targetType: 'USER',
       targetId: String(id),
@@ -583,7 +662,8 @@ export class ManagementService {
     };
   }
 
-  async toggleStatus(id: number) {
+  async toggleStatus(id: number, actor?: ManagementActor) {
+    this.assertNotSelf(id, actor);
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) return null;
 
@@ -594,6 +674,7 @@ export class ManagementService {
     });
 
     await this.auditService.logAction({
+      ...this.buildActorFields(actor),
       action: 'USER_TOGGLE_STATUS',
       targetType: 'USER',
       targetId: String(id),
@@ -604,7 +685,6 @@ export class ManagementService {
       },
     });
 
-    // Send status change email notification
     await this.mailService.sendAccountStatusChangedNotification(
       updated.email,
       updated.fullName,
@@ -614,7 +694,7 @@ export class ManagementService {
     return updated;
   }
 
-  async toggleEmailVerified(id: number) {
+  async toggleEmailVerified(id: number, actor?: ManagementActor) {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) return null;
 
@@ -625,6 +705,7 @@ export class ManagementService {
     });
 
     await this.auditService.logAction({
+      ...this.buildActorFields(actor),
       action: 'USER_TOGGLE_VERIFY',
       targetType: 'USER',
       targetId: String(id),
@@ -638,7 +719,8 @@ export class ManagementService {
     return updated;
   }
 
-  async deleteUser(id: number) {
+  async deleteUser(id: number, actor?: ManagementActor) {
+    this.assertNotSelf(id, actor);
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (user) {
       await this.prisma.archive.create({
@@ -669,6 +751,7 @@ export class ManagementService {
     });
 
     await this.auditService.logAction({
+      ...this.buildActorFields(actor),
       action: 'USER_DELETE',
       targetType: 'USER',
       targetId: String(id),
@@ -685,7 +768,8 @@ export class ManagementService {
     return deleted;
   }
 
-  async updateUserRole(id: number, role: Role) {
+  async updateUserRole(id: number, role: Role, actor?: ManagementActor) {
+    this.assertNotSelf(id, actor);
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) return null;
 
@@ -696,6 +780,7 @@ export class ManagementService {
     });
 
     await this.auditService.logAction({
+      ...this.buildActorFields(actor),
       action: 'USER_UPDATE_ROLE',
       targetType: 'USER',
       targetId: String(id),

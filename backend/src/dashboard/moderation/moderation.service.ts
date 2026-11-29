@@ -9,6 +9,12 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { ModerationQueryDto } from './dto/moderation-query.dto';
 
+export interface ModerationActor {
+  id?: number;
+  email?: string;
+  ipAddress?: string;
+}
+
 @Injectable()
 export class ModerationService {
   constructor(
@@ -17,11 +23,20 @@ export class ModerationService {
     private readonly mailService: MailService,
   ) {}
 
+  private buildActorFields(actor?: ModerationActor) {
+    if (!actor) return {};
+    return {
+      ...(actor.id !== undefined && { actorId: actor.id }),
+      ...(actor.email && { actorEmail: actor.email }),
+      ...(actor.ipAddress && { ipAddress: actor.ipAddress }),
+    };
+  }
+
   async getPending(query: ModerationQueryDto) {
     const page = query.page || 1;
     const limit = query.limit || 20;
     const where: Prisma.WordWhereInput = {
-      moderationStatus: ModerationStatus.PENDING,
+      moderationStatus: query.status || ModerationStatus.PENDING,
     };
 
     if (query.reason && query.reason !== 'ALL') {
@@ -52,6 +67,7 @@ export class ModerationService {
           example: true,
           phonetic: true,
           audioUrl: true,
+          ownerId: true,
           moderationStatus: true,
           flagReason: true,
           rejectReason: true,
@@ -71,7 +87,7 @@ export class ModerationService {
     };
   }
 
-  async approve(id: number) {
+  async approve(id: number, actor?: ModerationActor) {
     const word = await this.prisma.word.findUnique({ where: { id } });
     if (!word) throw new NotFoundException(`Word with ID ${id} not found`);
 
@@ -84,6 +100,7 @@ export class ModerationService {
       },
     });
     await this.auditService.logAction({
+      ...this.buildActorFields(actor),
       action: 'WORD_APPROVE',
       targetType: 'WORD',
       targetId: String(id),
@@ -93,11 +110,17 @@ export class ModerationService {
     return { success: true, message: 'Word approved successfully', wordId: id };
   }
 
-  async batchApprove(wordIds: number[]) {
+  async batchApprove(wordIds: number[], actor?: ModerationActor) {
     const result = await this.prisma.word.updateMany({
       where: {
         id: { in: wordIds },
-        moderationStatus: ModerationStatus.PENDING,
+        moderationStatus: {
+          in: [
+            ModerationStatus.PENDING,
+            ModerationStatus.NEEDS_EDIT,
+            ModerationStatus.REJECTED,
+          ],
+        },
       },
       data: {
         moderationStatus: ModerationStatus.APPROVED,
@@ -107,6 +130,7 @@ export class ModerationService {
     });
 
     await this.auditService.logAction({
+      ...this.buildActorFields(actor),
       action: 'WORD_BATCH_APPROVE',
       targetType: 'WORD',
       details: { wordIds, approvedCount: result.count },
@@ -115,7 +139,44 @@ export class ModerationService {
     return { success: true, approvedCount: result.count };
   }
 
-  async reject(id: number, reason: string) {
+  async batchReject(
+    wordIds: number[],
+    reason: string,
+    actor?: ModerationActor,
+  ) {
+    const normalizedReason = reason.trim();
+    if (!normalizedReason) {
+      throw new BadRequestException('reason must not be empty');
+    }
+
+    const result = await this.prisma.word.updateMany({
+      where: {
+        id: { in: wordIds },
+        moderationStatus: {
+          in: [ModerationStatus.PENDING, ModerationStatus.NEEDS_EDIT],
+        },
+      },
+      data: {
+        moderationStatus: ModerationStatus.REJECTED,
+        rejectReason: normalizedReason,
+      },
+    });
+
+    await this.auditService.logAction({
+      ...this.buildActorFields(actor),
+      action: 'WORD_MODERATION_REJECT',
+      targetType: 'WORD',
+      details: {
+        wordIds,
+        rejectedCount: result.count,
+        reason: normalizedReason,
+      },
+    });
+
+    return { success: true, rejectedCount: result.count };
+  }
+
+  async reject(id: number, reason: string, actor?: ModerationActor) {
     const normalizedReason = reason.trim();
     if (!normalizedReason) {
       throw new BadRequestException('reason must not be empty');
@@ -135,6 +196,7 @@ export class ModerationService {
       },
     });
     await this.auditService.logAction({
+      ...this.buildActorFields(actor),
       action: 'WORD_MODERATION_REJECT',
       targetType: 'WORD',
       targetId: String(id),
@@ -156,7 +218,7 @@ export class ModerationService {
     };
   }
 
-  async requestEdit(id: number, note: string) {
+  async requestEdit(id: number, note: string, actor?: ModerationActor) {
     const normalizedNote = note.trim();
     if (!normalizedNote) {
       throw new BadRequestException('note must not be empty');
@@ -176,6 +238,7 @@ export class ModerationService {
       },
     });
     await this.auditService.logAction({
+      ...this.buildActorFields(actor),
       action: 'WORD_MODERATION_REQUEST_EDIT',
       targetType: 'WORD',
       targetId: String(id),

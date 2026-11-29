@@ -64,13 +64,39 @@ export const wordsApi = dashboardApi.injectEndpoints({
   endpoints: (builder) => ({
     getWords: builder.query<
       WordListResponse,
-      { page?: number; limit?: number; search?: string; type?: string; ownerId?: number }
+      {
+        page?: number;
+        limit?: number;
+        search?: string;
+        type?: string;
+        ownerId?: number;
+        moderationStatus?: 'APPROVED' | 'PENDING' | 'REJECTED' | 'NEEDS_EDIT';
+      }
     >({
       query: (params) => ({
         url: '/words',
         params,
       }),
       providesTags: ['Words'],
+    }),
+    createWord: builder.mutation<
+      WordItem,
+      {
+        word: string;
+        meaningVi: string;
+        type?: string;
+        example?: string;
+        phonetic?: string;
+        audioUrl?: string;
+        ownerId?: number;
+      }
+    >({
+      query: (data) => ({
+        url: '/words',
+        method: 'POST',
+        body: data,
+      }),
+      invalidatesTags: ['Words', 'Stats'],
     }),
     deleteWord: builder.mutation<{ success: boolean }, number>({
       query: (id) => ({
@@ -110,7 +136,10 @@ export const wordsApi = dashboardApi.injectEndpoints({
       }),
       invalidatesTags: ['Words'],
     }),
-    importWords: builder.mutation<{ success: boolean; importedCount: number }, { rawWords: string; type?: string; autoEnrich?: boolean }>({
+    importWords: builder.mutation<
+      { success: boolean; importedCount: number; skippedCount?: number; importedWords?: { id: number; word: string }[] },
+      { rawWords: string; type?: string; autoEnrich?: boolean }
+    >({
       query: (data) => ({
         url: '/words/import',
         method: 'POST',
@@ -120,7 +149,7 @@ export const wordsApi = dashboardApi.injectEndpoints({
     }),
     getPendingModerationWords: builder.query<
       WordListResponse,
-      { page?: number; limit?: number; search?: string; reason?: string }
+      { page?: number; limit?: number; search?: string; reason?: string; status?: 'PENDING' | 'NEEDS_EDIT' | 'REJECTED' }
     >({
       query: (params) => ({
         url: '/moderation/pending',
@@ -159,6 +188,14 @@ export const wordsApi = dashboardApi.injectEndpoints({
       }),
       invalidatesTags: ['Words', 'Stats'],
     }),
+    batchRejectWords: builder.mutation<{ success: boolean; rejectedCount: number }, { wordIds: number[]; reason: string }>({
+      query: (body) => ({
+        url: '/moderation/batch-reject',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Words', 'Stats'],
+    }),
     resetWordSrs: builder.mutation<{ success: boolean; message: string; review: unknown }, number>({
       query: (id) => ({
         url: `/words/${id}/reset-srs`,
@@ -170,14 +207,18 @@ export const wordsApi = dashboardApi.injectEndpoints({
       query: () => '/words/types',
       providesTags: ['Words'],
     }),
-    exportWords: builder.query<string, { search?: string; type?: string; ownerId?: number } | void>({
+    exportWords: builder.query<
+      string,
+      { search?: string; type?: string; ownerId?: number; format?: 'csv' | 'json' } | void
+    >({
       query: (params) => ({ url: '/words/export', params: params || undefined, responseHandler: 'text' }),
     }),
   }),
 });
 
-export const { 
-  useGetWordsQuery, 
+export const {
+  useGetWordsQuery,
+  useCreateWordMutation,
   useDeleteWordMutation,
   useUpdateWordMutation,
   useTransferWordOwnershipMutation,
@@ -189,6 +230,7 @@ export const {
   useRejectWordMutation,
   useRequestEditWordMutation,
   useBatchApproveWordsMutation,
+  useBatchRejectWordsMutation,
   useResetWordSrsMutation,
   useGetDistinctWordTypesQuery,
   useLazyExportWordsQuery,

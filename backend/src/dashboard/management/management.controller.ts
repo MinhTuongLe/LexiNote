@@ -27,6 +27,11 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto';
 import { UserListQueryDto } from './dto/user-list-query.dto';
 
+type AdminRequest = {
+  user?: { id?: number; userId?: number; email?: string };
+  ip?: string;
+};
+
 @ApiTags('Dashboard Management')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -34,6 +39,15 @@ import { UserListQueryDto } from './dto/user-list-query.dto';
 @Controller('management')
 export class ManagementController {
   constructor(private readonly managementService: ManagementService) {}
+
+  private extractActor(req?: AdminRequest) {
+    if (!req?.user) return undefined;
+    return {
+      id: req.user.id ?? req.user.userId,
+      email: req.user.email,
+      ipAddress: req.ip,
+    };
+  }
 
   @Get('users')
   @ApiOperation({ summary: 'Get all users with pagination and search' })
@@ -43,6 +57,13 @@ export class ManagementController {
       query.limit,
       query.search,
       query.isActive,
+      {
+        role: query.role,
+        status: query.status,
+        isEmailVerified: query.isEmailVerified,
+        sortBy: query.sortBy,
+        sortOrder: query.sortOrder,
+      },
     );
   }
 
@@ -80,8 +101,8 @@ export class ManagementController {
 
   @Post('users')
   @ApiOperation({ summary: 'Create new user' })
-  async createUser(@Body() body: CreateUserDto) {
-    return this.managementService.createUser(body);
+  async createUser(@Body() body: CreateUserDto, @Req() req: AdminRequest) {
+    return this.managementService.createUser(body, this.extractActor(req));
   }
 
   @Post('users/:id/ban')
@@ -89,32 +110,48 @@ export class ManagementController {
   async banUser(
     @Param('id', ParseIntPipe) id: number,
     @Body() body: BanUserDto,
+    @Req() req: AdminRequest,
   ) {
-    return this.managementService.banUser(id, body.reason);
+    return this.managementService.banUser(
+      id,
+      body.reason,
+      this.extractActor(req),
+    );
   }
 
   @Post('users/:id/unban')
   @ApiOperation({ summary: 'Unban a user and restore account access' })
-  async unbanUser(@Param('id', ParseIntPipe) id: number) {
-    return this.managementService.unbanUser(id);
+  async unbanUser(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: AdminRequest,
+  ) {
+    return this.managementService.unbanUser(id, this.extractActor(req));
   }
 
   @Post('users/:id/reset-srs')
   @ApiOperation({ summary: 'Reset all SRS progress for a user' })
   async resetUserSrs(
     @Param('id', ParseIntPipe) id: number,
-    @Req() req: { user?: { id?: number; userId?: number; email?: string } },
+    @Req() req: AdminRequest,
   ) {
     const actorId = req.user?.id ?? req.user?.userId;
-    return this.managementService.resetUserSrs(id, actorId, req.user?.email);
+    return this.managementService.resetUserSrs(
+      id,
+      actorId,
+      req.user?.email,
+      req.ip,
+    );
   }
 
   @Post('users/:id/reset-password')
   @ApiOperation({
     summary: 'Generate a temporary user password and revoke active sessions',
   })
-  async resetPassword(@Param('id', ParseIntPipe) id: number) {
-    return this.managementService.resetPassword(id);
+  async resetPassword(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: AdminRequest,
+  ) {
+    return this.managementService.resetPassword(id, this.extractActor(req));
   }
 
   @Get('users/:id')
@@ -136,26 +173,39 @@ export class ManagementController {
   async updateUser(
     @Param('id', ParseIntPipe) id: number,
     @Body() body: UpdateUserDto,
+    @Req() req: AdminRequest,
   ) {
-    return this.managementService.update(id, body);
+    return this.managementService.update(id, body, this.extractActor(req));
   }
 
   @Post('users/:id/toggle-status')
   @ApiOperation({ summary: 'Toggle user active/inactive status' })
-  async toggleStatus(@Param('id', ParseIntPipe) id: number) {
-    return this.managementService.toggleStatus(id);
+  async toggleStatus(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: AdminRequest,
+  ) {
+    return this.managementService.toggleStatus(id, this.extractActor(req));
   }
 
   @Post('users/:id/toggle-verify')
   @ApiOperation({ summary: 'Toggle user email verification status' })
-  async toggleVerify(@Param('id', ParseIntPipe) id: number) {
-    return this.managementService.toggleEmailVerified(id);
+  async toggleVerify(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: AdminRequest,
+  ) {
+    return this.managementService.toggleEmailVerified(
+      id,
+      this.extractActor(req),
+    );
   }
 
   @Delete('users/:id')
   @ApiOperation({ summary: 'Delete user account and related records' })
-  async deleteUser(@Param('id', ParseIntPipe) id: number) {
-    return this.managementService.deleteUser(id);
+  async deleteUser(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: AdminRequest,
+  ) {
+    return this.managementService.deleteUser(id, this.extractActor(req));
   }
 
   @Get('users/:id/sessions')
@@ -166,14 +216,26 @@ export class ManagementController {
 
   @Delete('users/:id/sessions')
   @ApiOperation({ summary: 'Revoke all sessions for user (Force logout)' })
-  async revokeAllUserSessions(@Param('id', ParseIntPipe) id: number) {
-    return this.managementService.revokeAllUserSessions(id);
+  async revokeAllUserSessions(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: AdminRequest,
+  ) {
+    return this.managementService.revokeAllUserSessions(
+      id,
+      this.extractActor(req),
+    );
   }
 
   @Delete('users/sessions/:sessionId')
   @ApiOperation({ summary: 'Revoke specific refresh token session' })
-  async revokeSession(@Param('sessionId', ParseIntPipe) sessionId: number) {
-    return this.managementService.revokeSession(sessionId);
+  async revokeSession(
+    @Param('sessionId', ParseIntPipe) sessionId: number,
+    @Req() req: AdminRequest,
+  ) {
+    return this.managementService.revokeSession(
+      sessionId,
+      this.extractActor(req),
+    );
   }
 
   @Patch('users/:id/role')
@@ -181,8 +243,13 @@ export class ManagementController {
   async updateUserRole(
     @Param('id', ParseIntPipe) id: number,
     @Body() body: UpdateUserRoleDto,
+    @Req() req: AdminRequest,
   ) {
-    return this.managementService.updateUserRole(id, body.role);
+    return this.managementService.updateUserRole(
+      id,
+      body.role,
+      this.extractActor(req),
+    );
   }
 
   @Get('mail-preview')

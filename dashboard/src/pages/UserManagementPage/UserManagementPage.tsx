@@ -1,27 +1,38 @@
 import React, { useState } from 'react';
-import { 
-  Search, 
-  Eye, 
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
+import {
+  Search,
+  Eye,
   Download,
   Plus,
-  Trash2, 
+  Trash2,
   Edit2,
   BadgeCheck,
   Key,
   Mail,
   Ban,
-  Unlock
+  Unlock,
+  CheckSquare,
+  Square,
 } from 'lucide-react';
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { UserTableSkeleton } from '@/components/ui/skeletons';
-import { useUsers } from './useUsers';
-import type { DashboardUserItem } from './useUsers';
+import {
+  useUsers,
+  type DashboardUserItem,
+  type UserRoleFilter,
+  type UserSortOption,
+  type UserStatusFilter,
+  type UserVerifiedFilter,
+} from './useUsers';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import { useToast } from '@/components/ui/Toast';
 import { downloadTextFile } from '@/utils/export';
+import { getErrorMessage } from '@/utils/errors';
 import { UserDetailModal } from './UserDetailModal';
 import { UserFormModal } from './UserFormModal';
 import { BanUserModal } from './BanUserModal';
@@ -36,29 +47,44 @@ import { EmailPreviewModal } from '@/components/common/EmailPreviewModal';
 
 const UserManagementPage: React.FC = () => {
   const navigate = useNavigate();
+  const currentAdminId = useSelector((state: RootState) => state.auth.user?.id);
   const {
     users,
     isLoading,
     search,
+    debouncedSearch,
     setSearch,
     page,
     setPage,
+    limit,
+    setLimit,
     status,
     setStatus,
+    role,
+    setRole,
+    verified,
+    setVerified,
+    sortOption,
+    setSortOption,
     totalPages,
     totalUsers,
     handleToggleStatus,
+    handleToggleVerify,
     handleCreateUser,
     handleUpdateUser,
     handleDeleteUser,
     handleUpdateRole,
     handleBanUser,
     handleUnbanUser,
-    formatDate
+    formatDate,
   } = useUsers();
 
   const { toast } = useToast();
   const [exportUsers] = useLazyExportUsersQuery();
+
+  const [selectedUserIds, setSelectedUserIds] = useState<number[]>([]);
+  const [bulkAction, setBulkAction] = useState<'verify' | 'delete' | null>(null);
+  const [isBulkRunning, setIsBulkRunning] = useState(false);
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -75,20 +101,76 @@ const UserManagementPage: React.FC = () => {
   const [resetPassword, { isLoading: isResettingPassword }] = useResetUserPasswordMutation();
   const [isActionLoading, setIsActionLoading] = useState(false);
 
+  const selectableUsers = users.filter((u) => u.id !== currentAdminId);
+  const allSelectableSelected =
+    selectableUsers.length > 0 && selectableUsers.every((u) => selectedUserIds.includes(u.id));
+
+  const toggleSelectUser = (id: number) => {
+    if (id === currentAdminId) return;
+    setSelectedUserIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const toggleSelectAll = () => {
+    if (allSelectableSelected) {
+      setSelectedUserIds([]);
+    } else {
+      setSelectedUserIds(selectableUsers.map((u) => u.id));
+    }
+  };
+
+  const handleConfirmBulkAction = async () => {
+    if (!bulkAction || selectedUserIds.length === 0) return;
+    setIsBulkRunning(true);
+    let succeeded = 0;
+    let failed = 0;
+    try {
+      for (const id of selectedUserIds) {
+        if (id === currentAdminId) continue;
+        try {
+          if (bulkAction === 'delete') {
+            await handleDeleteUser(id);
+          } else if (bulkAction === 'verify') {
+            const target = users.find((u) => u.id === id);
+            if (target && !target.isEmailVerified) {
+              await handleToggleVerify(id);
+            }
+          }
+          succeeded += 1;
+        } catch {
+          failed += 1;
+        }
+      }
+      setSelectedUserIds([]);
+      setBulkAction(null);
+      if (failed > 0) {
+        toast.info('Bulk Action Completed with Warnings', `${succeeded} succeeded, ${failed} failed.`);
+      } else {
+        toast.success('Bulk Action Complete', `Processed ${succeeded} selected user account(s).`);
+      }
+    } finally {
+      setIsBulkRunning(false);
+    }
+  };
+
   const handleConfirmResetPassword = async () => {
     if (!resetConfirmUser) return;
     try {
       await resetPassword(resetConfirmUser.id).unwrap();
       toast.success(
-        'Đã Reset Mật Khẩu!',
-        `Mật khẩu tạm thời của ${resetConfirmUser.fullName} đã được gửi qua email. Các phiên làm việc hiện tại đã bị thu hồi.`
+        'Password Reset',
+        `A temporary password for ${resetConfirmUser.fullName} was emailed and all active sessions were revoked.`
       );
-    } catch {
-      toast.error('Reset Thất Bại', 'Không thể đặt lại mật khẩu người dùng.');
+      setResetConfirmUser(null);
+    } catch (err: unknown) {
+      toast.error('Reset Failed', getErrorMessage(err, 'Could not reset user password.'));
     }
   };
 
   const onToggleRole = (user: DashboardUserItem) => {
+    if (user.id === currentAdminId) {
+      toast.error('Self-Protection', 'You cannot change the role of your own admin account.');
+      return;
+    }
     setRoleConfirmUser(user);
   };
 
@@ -97,37 +179,43 @@ const UserManagementPage: React.FC = () => {
     const targetRole = roleConfirmUser.role === 'ADMIN' ? 'MEMBER' : 'ADMIN';
     try {
       await handleUpdateRole(roleConfirmUser.id, targetRole);
-      toast.success('Role Updated', `${roleConfirmUser.fullName} is now an ${targetRole}.`);
-    } catch {
-      toast.error('Action Failed', 'Could not update user role.');
+      toast.success('Role Updated', `${roleConfirmUser.fullName} is now a ${targetRole}.`);
+      setRoleConfirmUser(null);
+    } catch (err: unknown) {
+      toast.error('Action Failed', getErrorMessage(err, 'Could not update user role.'));
     }
   };
 
   const handleAddSubmit = async (data: { fullName: string; email?: string; password?: string; role?: 'ADMIN' | 'MEMBER' }) => {
     setIsActionLoading(true);
     try {
-      await handleCreateUser({ 
-        fullName: data.fullName, 
-        email: data.email || '', 
-        password: data.password, 
-        role: data.role 
+      await handleCreateUser({
+        fullName: data.fullName,
+        email: data.email || '',
+        password: data.password,
+        role: data.role,
       });
       toast.success('Account Created', `Created account for ${data.fullName} as ${data.role || 'MEMBER'}.`);
-    } catch {
-      toast.error('Creation Failed', 'Could not create new user account.');
+    } catch (err: unknown) {
+      toast.error('Creation Failed', getErrorMessage(err, 'Could not create new user account.'));
+      throw err;
     } finally {
       setIsActionLoading(false);
     }
   };
 
-  const handleEditSubmit = async (data: { fullName: string }) => {
+  const handleEditSubmit = async (data: { fullName: string; email?: string }) => {
     if (!selectedUser) return;
     setIsActionLoading(true);
     try {
-      await handleUpdateUser(selectedUser.id, { fullName: data.fullName });
+      await handleUpdateUser(selectedUser.id, {
+        fullName: data.fullName,
+        ...(data.email ? { email: data.email } : {}),
+      });
       toast.success('Profile Updated', 'User information saved.');
-    } catch {
-      toast.error('Update Failed', 'Could not update user information.');
+    } catch (err: unknown) {
+      toast.error('Update Failed', getErrorMessage(err, 'Could not update user information.'));
+      throw err;
     } finally {
       setIsActionLoading(false);
     }
@@ -140,8 +228,9 @@ const UserManagementPage: React.FC = () => {
       await handleBanUser(banConfirmUser.id, reason);
       toast.success('Account Banned', `${banConfirmUser.fullName} has been suspended.`);
       setBanConfirmUser(null);
-    } catch {
-      toast.error('Ban Failed', 'Could not suspend user account.');
+    } catch (err: unknown) {
+      toast.error('Ban Failed', getErrorMessage(err, 'Could not suspend user account.'));
+      throw err;
     } finally {
       setIsActionLoading(false);
     }
@@ -154,8 +243,8 @@ const UserManagementPage: React.FC = () => {
       await handleUnbanUser(unbanConfirmUser.id);
       toast.success('Account Restored', `${unbanConfirmUser.fullName} is now active.`);
       setUnbanConfirmUser(null);
-    } catch {
-      toast.error('Unban Failed', 'Could not restore user account.');
+    } catch (err: unknown) {
+      toast.error('Unban Failed', getErrorMessage(err, 'Could not restore user account.'));
     } finally {
       setIsActionLoading(false);
     }
@@ -166,10 +255,11 @@ const UserManagementPage: React.FC = () => {
     setIsActionLoading(true);
     try {
       await handleDeleteUser(selectedUser.id);
+      setSelectedUserIds((prev) => prev.filter((id) => id !== selectedUser.id));
       toast.success('User Purged', 'User record archived safely.');
       setIsDeleteModalOpen(false);
-    } catch {
-      toast.error('Delete Failed', 'Security constraint prevented deletion.');
+    } catch (err: unknown) {
+      toast.error('Delete Failed', getErrorMessage(err, 'Security constraint prevented deletion.'));
     } finally {
       setIsActionLoading(false);
     }
@@ -177,23 +267,27 @@ const UserManagementPage: React.FC = () => {
 
   const handleExport = async () => {
     try {
-      const csv = await exportUsers({ search, isActive: status === 'ALL' ? undefined : status === 'ACTIVE' }).unwrap();
+      const csv = await exportUsers({
+        search: debouncedSearch || undefined,
+        isActive: status === 'ACTIVE' ? true : status === 'INACTIVE' || status === 'BANNED' ? false : undefined,
+        role: role === 'ALL' ? undefined : role,
+      }).unwrap();
       downloadTextFile(csv, 'lexinote-users');
       toast.info('CSV Exported', 'Downloaded all users matching the current filters.');
-    } catch {
-      toast.error('Export Failed', 'Could not download users export.');
+    } catch (err: unknown) {
+      toast.error('Export Failed', getErrorMessage(err, 'Could not download users export.'));
     }
   };
 
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
   const [previewType, setPreviewType] = useState<'verification' | 'forgot_password' | 'admin_reset'>('admin_reset');
-  const [previewRecipientName, setPreviewRecipientName] = useState('Nguyễn Văn A');
+  const [previewRecipientName, setPreviewRecipientName] = useState('Sample User');
   const [previewRecipientEmail, setPreviewRecipientEmail] = useState('user@example.com');
   const [previewCode, setPreviewCode] = useState('000000');
 
   const openMailPreview = (
     type: 'verification' | 'forgot_password' | 'admin_reset' = 'admin_reset',
-    name = 'Nguyễn Văn A',
+    name = 'Sample User',
     email = 'user@example.com',
     code = '000000'
   ) => {
@@ -206,31 +300,30 @@ const UserManagementPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Page Header Component */}
       <PageHeader
         title="User Management"
         description="Control access tiers, learner progress, and accounts."
         action={
           <>
-            <Button 
-              variant="outline" 
+            <Button
+              variant="outline"
               size="sm"
               className="h-9 border-border/80 text-muted-foreground hover:text-foreground"
               onClick={() => openMailPreview('admin_reset')}
             >
               <Mail size={14} className="mr-1.5 text-primary" /> Preview Email
             </Button>
-            <Button 
-              variant="outline" 
+            <Button
+              variant="outline"
               size="sm"
               className="h-9 border-border/80 text-muted-foreground hover:text-foreground"
               onClick={handleExport}
             >
               <Download size={14} className="mr-1.5" /> Export CSV
             </Button>
-            <Button 
+            <Button
               size="sm"
-              className="h-9 font-medium shadow-xs" 
+              className="h-9 font-medium shadow-xs"
               onClick={() => setIsAddModalOpen(true)}
             >
               <Plus size={16} className="mr-1.5" /> Add Member
@@ -239,7 +332,6 @@ const UserManagementPage: React.FC = () => {
         }
       />
 
-      {/* Add User Modal Component */}
       <UserFormModal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
@@ -247,7 +339,6 @@ const UserManagementPage: React.FC = () => {
         isLoading={isActionLoading}
       />
 
-      {/* Edit User Modal Component */}
       <UserFormModal
         isOpen={isEditModalOpen}
         onClose={() => setIsEditModalOpen(false)}
@@ -256,7 +347,6 @@ const UserManagementPage: React.FC = () => {
         isLoading={isActionLoading}
       />
 
-      {/* Ban User Modal */}
       <BanUserModal
         isOpen={!!banConfirmUser}
         onClose={() => setBanConfirmUser(null)}
@@ -265,7 +355,6 @@ const UserManagementPage: React.FC = () => {
         isLoading={isActionLoading}
       />
 
-      {/* Unban User Confirmation Modal */}
       <ConfirmModal
         isOpen={!!unbanConfirmUser}
         onClose={() => setUnbanConfirmUser(null)}
@@ -277,48 +366,127 @@ const UserManagementPage: React.FC = () => {
         isLoading={isActionLoading}
       />
 
-      {/* Delete User Confirmation Modal */}
       <ConfirmModal
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
         onConfirm={onDeleteMember}
         title="Confirm User Removal"
-        description={`This action will permanently delete ${selectedUser?.fullName || 'the user'} and associate progress records.`}
+        description={`This action will archive and remove ${selectedUser?.fullName || 'the user'} and associated progress records.`}
         confirmText="Delete Account"
         variant="danger"
         isLoading={isActionLoading}
       />
 
+      <ConfirmModal
+        isOpen={bulkAction !== null}
+        onClose={() => setBulkAction(null)}
+        onConfirm={handleConfirmBulkAction}
+        title={bulkAction === 'delete' ? `Delete ${selectedUserIds.length} Selected Users` : `Verify ${selectedUserIds.length} Selected Users`}
+        description={
+          bulkAction === 'delete'
+            ? `Are you sure you want to archive and delete ${selectedUserIds.length} selected user account(s)?`
+            : `Mark all unverified selected accounts (${selectedUserIds.length}) as email-verified?`
+        }
+        confirmText={bulkAction === 'delete' ? 'Delete Selected' : 'Verify Selected'}
+        variant={bulkAction === 'delete' ? 'danger' : 'primary'}
+        isLoading={isBulkRunning}
+      />
+
       <Card className="border-border/60 bg-card shadow-xs overflow-hidden rounded-xl">
-        {/* Search & Status Filter Toolbar */}
-        <div className="p-4 border-b border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-muted/20">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={15} />
-            <Input 
-              placeholder="Search by name or email..." 
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 h-9 bg-background border-border/80 text-xs font-medium text-foreground focus-visible:ring-1 focus-visible:ring-primary"
-            />
-          </div>
-          
-          <div className="flex items-center gap-2">
-            <div className="inline-flex rounded-lg border border-border/80 p-0.5 bg-muted/30">
-              {(['ALL', 'ACTIVE', 'INACTIVE'] as const).map((st) => (
-                <button 
-                  key={st}
-                  onClick={() => setStatus(st)}
-                  className={`text-xs font-medium px-3 py-1.5 rounded-md transition-all ${
-                    status === st 
-                      ? 'bg-background text-foreground shadow-2xs font-semibold' 
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {st.charAt(0) + st.slice(1).toLowerCase()}
-                </button>
-              ))}
+        {/* Search & Multi-Filter Toolbar */}
+        <div className="p-4 border-b border-border/60 space-y-3 bg-muted/20">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={15} />
+              <Input
+                placeholder="Search by name or email..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-9 h-9 bg-background border-border/80 text-xs font-medium text-foreground focus-visible:ring-1 focus-visible:ring-primary"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg border border-border/80 p-0.5 bg-muted/30">
+                {(['ALL', 'ACTIVE', 'INACTIVE', 'BANNED'] as UserStatusFilter[]).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => {
+                      setStatus(st);
+                      setSelectedUserIds([]);
+                    }}
+                    className={`text-xs font-medium px-2.5 py-1 rounded-md transition-all cursor-pointer ${
+                      status === st
+                        ? 'bg-background text-foreground shadow-2xs font-semibold'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {st.charAt(0) + st.slice(1).toLowerCase()}
+                  </button>
+                ))}
+              </div>
+
+              <select
+                aria-label="Filter by role"
+                value={role}
+                onChange={(e) => {
+                  setRole(e.target.value as UserRoleFilter);
+                  setSelectedUserIds([]);
+                }}
+                className="bg-background border border-border/80 rounded-lg h-9 px-2.5 text-xs font-medium text-foreground focus:outline-none"
+              >
+                <option value="ALL">All Roles</option>
+                <option value="ADMIN">Admin</option>
+                <option value="MEMBER">Member</option>
+              </select>
+
+              <select
+                aria-label="Filter by email verification"
+                value={verified}
+                onChange={(e) => {
+                  setVerified(e.target.value as UserVerifiedFilter);
+                  setSelectedUserIds([]);
+                }}
+                className="bg-background border border-border/80 rounded-lg h-9 px-2.5 text-xs font-medium text-foreground focus:outline-none"
+              >
+                <option value="ALL">All Verification</option>
+                <option value="VERIFIED">Verified</option>
+                <option value="UNVERIFIED">Unverified</option>
+              </select>
+
+              <select
+                aria-label="Sort users"
+                value={sortOption}
+                onChange={(e) => setSortOption(e.target.value as UserSortOption)}
+                className="bg-background border border-border/80 rounded-lg h-9 px-2.5 text-xs font-medium text-foreground focus:outline-none"
+              >
+                <option value="createdAt:desc">Newest First</option>
+                <option value="createdAt:asc">Oldest First</option>
+                <option value="fullName:asc">Name (A-Z)</option>
+                <option value="wordCount:desc">Most Words</option>
+              </select>
             </div>
           </div>
+
+          {selectedUserIds.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-primary/10 border border-primary/20 text-xs">
+              <span className="font-semibold text-primary">
+                {selectedUserIds.length} user(s) selected
+              </span>
+              <div className="flex items-center gap-2">
+                <Button size="xs" variant="outline" onClick={() => setBulkAction('verify')}>
+                  <BadgeCheck size={13} className="mr-1" /> Verify Email
+                </Button>
+                <Button size="xs" variant="destructive" onClick={() => setBulkAction('delete')}>
+                  <Trash2 size={13} className="mr-1" /> Delete Selected
+                </Button>
+                <Button size="xs" variant="ghost" onClick={() => setSelectedUserIds([])}>
+                  Clear
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Data Table */}
@@ -326,19 +494,29 @@ const UserManagementPage: React.FC = () => {
           <Table>
             <TableHeader className="bg-muted/30">
               <TableRow className="border-border/60 hover:bg-transparent">
-                <TableHead className="px-6 py-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                <TableHead className="w-10 px-4 py-3.5">
+                  <button
+                    type="button"
+                    aria-label="Select all users on page"
+                    onClick={toggleSelectAll}
+                    className="text-muted-foreground hover:text-primary cursor-pointer flex items-center"
+                  >
+                    {allSelectableSelected ? <CheckSquare size={16} className="text-primary" /> : <Square size={16} />}
+                  </button>
+                </TableHead>
+                <TableHead className="px-4 py-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                   User Identity
                 </TableHead>
-                <TableHead className="px-6 py-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                <TableHead className="px-4 py-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                   Role
                 </TableHead>
-                <TableHead className="px-6 py-3.5 text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                <TableHead className="px-4 py-3.5 text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                   Status
                 </TableHead>
-                <TableHead className="px-6 py-3.5 text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                <TableHead className="px-4 py-3.5 text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                   Word Count
                 </TableHead>
-                <TableHead className="px-6 py-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                <TableHead className="px-4 py-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                   Joined Date
                 </TableHead>
                 <TableHead className="px-6 py-3.5 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -351,21 +529,35 @@ const UserManagementPage: React.FC = () => {
                 <UserTableSkeleton rows={5} />
               ) : users.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-32 text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  <TableCell colSpan={7} className="h-32 text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                     No matching users found.
                   </TableCell>
                 </TableRow>
               ) : (
                 users.map((user) => {
                   const isBanned = user.status === 'banned' || (!user.isActive && !!user.banReason);
+                  const isSelf = user.id === currentAdminId;
+                  const isSelected = selectedUserIds.includes(user.id);
 
                   return (
                     <TableRow key={user.id} className="hover:bg-muted/30 transition-colors group">
-                      <TableCell className="px-6 py-3.5">
+                      <TableCell className="px-4 py-3.5">
+                        <button
+                          type="button"
+                          disabled={isSelf}
+                          aria-label={`Select ${user.fullName}`}
+                          onClick={() => toggleSelectUser(user.id)}
+                          className={`flex items-center ${isSelf ? 'opacity-30 cursor-not-allowed' : 'text-muted-foreground hover:text-primary cursor-pointer'}`}
+                        >
+                          {isSelected ? <CheckSquare size={16} className="text-primary" /> : <Square size={16} />}
+                        </button>
+                      </TableCell>
+
+                      <TableCell className="px-4 py-3.5">
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center font-bold text-primary text-xs shrink-0 overflow-hidden">
                             {user.avatar ? (
-                              user.avatar.startsWith('http') ? (
+                              /^(https?:\/\/|data:image\/|\/)/i.test(user.avatar) ? (
                                 <img src={user.avatar} alt={user.fullName} className="w-full h-full object-cover" />
                               ) : (
                                 <span className="text-base">{user.avatar}</span>
@@ -379,6 +571,9 @@ const UserManagementPage: React.FC = () => {
                               <span className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors truncate">
                                 {user.fullName}
                               </span>
+                              {isSelf && (
+                                <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-primary/15 text-primary">You</span>
+                              )}
                               {user.isEmailVerified && (
                                 <Tooltip content="Verified Email Account" side="top">
                                   <span className="inline-flex items-center">
@@ -392,15 +587,19 @@ const UserManagementPage: React.FC = () => {
                         </div>
                       </TableCell>
 
-                      <TableCell className="px-6 py-3.5">
+                      <TableCell className="px-4 py-3.5">
                         <UserRoleBadge
                           role={user.role || 'MEMBER'}
-                          onClick={() => onToggleRole(user)}
-                          tooltipContent={`Toggle role (${user.role === 'ADMIN' ? 'Demote to MEMBER' : 'Promote to ADMIN'})`}
+                          onClick={isSelf ? undefined : () => onToggleRole(user)}
+                          tooltipContent={
+                            isSelf
+                              ? 'Cannot change your own role'
+                              : `Toggle role (${user.role === 'ADMIN' ? 'Demote to MEMBER' : 'Promote to ADMIN'})`
+                          }
                         />
                       </TableCell>
 
-                      <TableCell className="px-6 py-3.5 text-center">
+                      <TableCell className="px-4 py-3.5 text-center">
                         {isBanned ? (
                           <Tooltip content={`Banned: ${user.banReason || 'Violation'}`} side="top">
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-500/10 text-rose-500 border border-rose-500/20 cursor-help">
@@ -410,29 +609,43 @@ const UserManagementPage: React.FC = () => {
                         ) : (
                           <StatusBadge
                             isActive={user.isActive}
-                            onClick={async () => {
-                              await handleToggleStatus(user.id);
-                              toast.success('Status Updated', `${user.fullName} is now ${!user.isActive ? 'Active' : 'Inactive'}.`);
-                            }}
-                            tooltipContent={user.isActive ? "Click to deactivate user" : "Click to activate user"}
+                            onClick={
+                              isSelf
+                                ? undefined
+                                : async () => {
+                                    try {
+                                      await handleToggleStatus(user.id);
+                                      toast.success('Status Updated', `${user.fullName} is now ${!user.isActive ? 'Active' : 'Inactive'}.`);
+                                    } catch (err: unknown) {
+                                      toast.error('Status Update Failed', getErrorMessage(err, 'Could not toggle user status.'));
+                                    }
+                                  }
+                            }
+                            tooltipContent={
+                              isSelf
+                                ? 'Cannot deactivate your own account'
+                                : user.isActive
+                                ? 'Click to deactivate user'
+                                : 'Click to activate user'
+                            }
                           />
                         )}
                       </TableCell>
 
-                      <TableCell className="px-6 py-3.5 text-center font-mono text-xs font-medium text-foreground">
+                      <TableCell className="px-4 py-3.5 text-center font-mono text-xs font-medium text-foreground">
                         {(user.wordCount ?? 0).toLocaleString()}
                       </TableCell>
 
-                      <TableCell className="px-6 py-3.5 text-xs text-muted-foreground">
+                      <TableCell className="px-4 py-3.5 text-xs text-muted-foreground">
                         {formatDate(user.createdAt)}
                       </TableCell>
 
                       <TableCell className="px-6 py-3.5 text-right">
                         <div className="flex justify-end gap-1">
                           <Tooltip content="Inspect Details & SRS Progress" side="top">
-                            <Button 
-                              variant="ghost" 
-                              size="icon" 
+                            <Button
+                              variant="ghost"
+                              size="icon"
                               aria-label="Inspect user details"
                               onClick={() => {
                                 setInspectUserId(user.id);
@@ -445,9 +658,9 @@ const UserManagementPage: React.FC = () => {
                           </Tooltip>
 
                           <Tooltip content="Generate a temporary password and force logout" side="top">
-                            <Button 
-                              variant="ghost" 
-                              size="icon" 
+                            <Button
+                              variant="ghost"
+                              size="icon"
                               aria-label="Reset user password"
                               onClick={() => setResetConfirmUser(user)}
                               className="h-7 w-7 text-amber-500 hover:text-amber-600 hover:bg-amber-500/10"
@@ -457,9 +670,9 @@ const UserManagementPage: React.FC = () => {
                           </Tooltip>
 
                           <Tooltip content="Edit User Profile" side="top">
-                            <Button 
-                              variant="ghost" 
-                              size="icon" 
+                            <Button
+                              variant="ghost"
+                              size="icon"
                               aria-label="Edit user profile"
                               onClick={() => {
                                 setSelectedUser(user);
@@ -473,9 +686,9 @@ const UserManagementPage: React.FC = () => {
 
                           {isBanned ? (
                             <Tooltip content="Restore Banned User Account" side="top">
-                              <Button 
-                                variant="ghost" 
-                                size="icon" 
+                              <Button
+                                variant="ghost"
+                                size="icon"
                                 aria-label="Restore banned user account"
                                 onClick={() => setUnbanConfirmUser(user)}
                                 className="h-7 w-7 text-emerald-500 hover:text-emerald-600 hover:bg-emerald-500/10"
@@ -484,10 +697,11 @@ const UserManagementPage: React.FC = () => {
                               </Button>
                             </Tooltip>
                           ) : (
-                            <Tooltip content="Ban User & Revoke Sessions" side="top">
-                              <Button 
-                                variant="ghost" 
-                                size="icon" 
+                            <Tooltip content={isSelf ? 'Cannot ban your own account' : 'Ban User & Revoke Sessions'} side="top">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                disabled={isSelf}
                                 aria-label="Ban user account"
                                 onClick={() => setBanConfirmUser(user)}
                                 className="h-7 w-7 text-rose-500 hover:text-rose-600 hover:bg-rose-500/10"
@@ -497,16 +711,17 @@ const UserManagementPage: React.FC = () => {
                             </Tooltip>
                           )}
 
-                          <Tooltip content="Delete User" side="top">
-                            <Button 
-                              variant="ghost" 
-                              size="icon" 
+                          <Tooltip content={isSelf ? 'Cannot delete your own account' : 'Delete User'} side="top">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              disabled={isSelf}
                               aria-label="Delete user account"
+                              className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                               onClick={() => {
                                 setSelectedUser(user);
                                 setIsDeleteModalOpen(true);
                               }}
-                              className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                             >
                               <Trash2 size={14} />
                             </Button>
@@ -521,12 +736,19 @@ const UserManagementPage: React.FC = () => {
           </Table>
         </div>
 
-        {/* Reusable Pagination Component */}
         <Pagination
           page={page}
           totalPages={totalPages}
-          onPageChange={setPage}
+          onPageChange={(nextPage) => {
+            setPage(nextPage);
+            setSelectedUserIds([]);
+          }}
           totalItems={totalUsers}
+          limit={limit}
+          onLimitChange={(nextLimit) => {
+            setLimit(nextLimit);
+            setSelectedUserIds([]);
+          }}
         />
       </Card>
 
@@ -554,9 +776,9 @@ const UserManagementPage: React.FC = () => {
         isOpen={!!resetConfirmUser}
         onClose={() => setResetConfirmUser(null)}
         onConfirm={handleConfirmResetPassword}
-        title="Reset Mật Khẩu Người Dùng"
-        description={`Bạn có chắc chắn muốn tạo mật khẩu tạm thời mới cho ${resetConfirmUser?.fullName || 'người dùng này'}? Mật khẩu sẽ được gửi qua email và tất cả phiên đăng nhập hiện tại sẽ bị hủy.`}
-        confirmText="Tạo mật khẩu tạm thời"
+        title="Reset User Password"
+        description={`Generate a new temporary password for ${resetConfirmUser?.fullName || 'this user'}? The password will be sent by email and all active login sessions will be revoked.`}
+        confirmText="Generate Temporary Password"
         variant="warning"
         isLoading={isResettingPassword}
       />
