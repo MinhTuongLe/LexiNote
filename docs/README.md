@@ -21,7 +21,8 @@ docs/
 ├── bugs/
 │   ├── README.md                        # Quy ước log bug, độ ưu tiên (P0-P3) & quy trình dọn task
 │   ├── frontend-backlog.md              # Backlog chi tiết theo cấu trúc thư mục frontend/
-│   └── frontend-functionality-audit.md  # Các hạng mục tồn đọng từ đợt audit chức năng
+│   ├── frontend-functionality-audit.md  # Các hạng mục tồn đọng từ đợt audit chức năng frontend
+│   └── dashboard-backlog.md             # Backlog rà soát chi tiết Admin Dashboard (dashboard/)
 └── postman/
     ├── README.md                        # Hướng dẫn import & test API qua Postman
     └── LexiNote.postman_collection.json # Collection đầy đủ Client + Dashboard APIs

@@ -8,8 +8,9 @@ Thư mục này lưu toàn bộ danh sách lỗi, thiếu sót API mapping, vấ
 
 | File | Phạm vi | Mô tả |
 | --- | --- | --- |
-| [frontend-backlog.md](frontend-backlog.md) | `frontend/` (Client Web) | Danh sách rà soát đầy đủ theo đúng cấu trúc thư mục hiện tại (API mapping, bug logic, UI/overflow, CSS, performance, i18n) kèm lộ trình 3 giai đoạn. |
+| [frontend-backlog.md](frontend-backlog.md) | `frontend/` (Client Web) | Danh sách rà soát theo cấu trúc thư mục `frontend/` (các task đã xong đã được dọn gọn). |
 | [frontend-functionality-audit.md](frontend-functionality-audit.md) | `frontend/` ↔ `backend/src/client/` | Các hạng mục còn tồn đọng từ đợt kiểm toán chức năng trước (các task đã xong đã được dọn sạch). |
+| [dashboard-backlog.md](dashboard-backlog.md) | `dashboard/` ↔ `backend/src/dashboard/` | Danh sách rà soát toàn diện Admin Dashboard (UI-only/hardcode, lỗi logic & contract API, thiếu chức năng quản trị cơ bản, overflow/i18n/tooling) kèm lộ trình 3 giai đoạn. |
 
 > Các báo cáo đã hoàn thành 100% (`frontend-e2e-bug-report.md` 12/12 bug, `dashboard-e2e-bug-report.md` 13/13 bug) đã được xóa khỏi repo để tránh nhiễu ngữ cảnh.
 
@@ -22,7 +23,7 @@ Thư mục này lưu toàn bộ danh sách lỗi, thiếu sót API mapping, vấ
    - `P1` — High: Sai/thiếu API mapping, lỗi logic đáng kể, lag/performance rõ rệt, tràn layout mobile.
    - `P2` — Medium: Không đồng nhất UI/CSS, thiếu i18n, thiếu accessibility cơ bản.
    - `P3` — Low: Dọn nợ kỹ thuật, refactor, tối ưu bổ sung.
-2. **Nhãn phân loại:** `[API/Mapping]` · `[Logic/Bug]` · `[UI/Overflow]` · `[CSS/Consistency]` · `[Performance]` · `[Hardcode/i18n]` · `[A11y/UX]` · `[Tooling]`.
+2. **Nhãn phân loại:** `[API/Mapping]` · `[Logic/Bug]` · `[UI-Only/Hardcode]` · `[Missing-Feature]` · `[UI/Overflow]` · `[CSS/Consistency]` · `[Performance]` · `[Hardcode/i18n]` · `[A11y/UX]` · `[Tooling]`.
 3. **Khi fix xong một task:**
    - Đánh dấu `[x]` hoặc xóa trực tiếp khỏi backlog sau khi đã verify.
    - Nếu toàn bộ mục trong một file backlog đã hoàn thành, xóa file đó và cập nhật lại bảng ở file này.

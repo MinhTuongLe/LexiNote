@@ -9,7 +9,7 @@
 
 - **Core:** React 19, TypeScript `~6.0.2`, Vite 8
 - **UI & Styling:** Tailwind CSS 4 (`@tailwindcss/postcss`), `shadcn` + `@base-ui/react`, `lucide-react`, `recharts`
-- **State & Data Fetching:** Redux Toolkit (`src/store/`) + `@tanstack/react-query` + `axios`
+- **State & Data Fetching:** Redux Toolkit + **RTK Query** (`src/store/api/dashboardApi.ts`). *(Lưu ý: `axios`, `@tanstack/react-query`, `src/services/api.ts` và `src/context/AuthContext.tsx` là mã legacy còn sót, không còn dùng trong runtime)*
 - **Testing:** Vitest 4 + `@testing-library/react` + `jsdom` (`npm test`)
 
 ---
@@ -57,5 +57,5 @@ dashboard/src/
 
 ## 4. Lưu ý cho AI Agent
 
-- Khác với `frontend/` (dùng Plain CSS + RTK Query), `dashboard/` dùng **Tailwind CSS 4 + shadcn/Base UI + React Query + Axios** và giao diện hoàn toàn bằng tiếng Anh.
-- Toàn bộ 13 lỗi từ đợt kiểm thử E2E Dashboard trước đó (`DASH-BUG-01` → `DASH-BUG-13`) đã được khắc phục và dọn sạch. Nếu phát sinh lỗi mới thuộc phạm vi Dashboard, hãy ghi log tại `docs/bugs/dashboard-backlog.md`.
+- Khác với `frontend/` (dùng Plain CSS), `dashboard/` dùng **Tailwind CSS 4 + shadcn/Base UI + RTK Query** và giao diện chính bằng tiếng Anh (hiện còn một số chuỗi tiếng Việt lẫn lộn đã được log).
+- Toàn bộ 13 lỗi từ đợt kiểm thử E2E Dashboard trước đó (`DASH-BUG-01` → `DASH-BUG-13`) đã được khắc phục. Danh sách rà soát chi tiết các lỗi logic, UI-only và tính năng quản trị còn thiếu hiện được theo dõi tại [docs/bugs/dashboard-backlog.md](../bugs/dashboard-backlog.md).
