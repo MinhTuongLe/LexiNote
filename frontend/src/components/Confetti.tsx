@@ -1,4 +1,5 @@
 import React from 'react';
+import './Confetti.css';
 
 interface Particle {
   id: number;
@@ -20,30 +21,22 @@ const particles: Particle[] = Array.from({ length: 40 }).map((_, i) => ({
 }));
 
 export const Confetti: React.FC = () => {
-
   return (
-    <div className="confetti-container" style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 999, overflow: 'hidden' }}>
+    <div className="confetti-container" aria-hidden="true">
       {particles.map((p) => (
         <div
           key={p.id}
+          className="confetti-particle"
           style={{
-            position: 'absolute',
             left: `${p.x}%`,
-            top: '-20px',
             width: `${p.size}px`,
             height: `${p.size}px`,
             backgroundColor: p.color,
             borderRadius: p.id % 2 === 0 ? '50%' : '3px',
-            animation: `confettiFall ${p.duration}s ease-in ${p.delay}s forwards`
+            animation: `confetti-fall ${p.duration}s ease-in ${p.delay}s forwards`,
           }}
         />
       ))}
-      <style>{`
-        @keyframes confettiFall {
-          0% { transform: translateY(0) rotate(0deg); opacity: 1; }
-          100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
-        }
-      `}</style>
     </div>
   );
 };

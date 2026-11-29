@@ -40,7 +40,7 @@ const Dialog: React.FC<DialogProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="">
+    <Modal isOpen={isOpen} onClose={onClose}>
       <div className="cute-dialog">
         <div className="dialog-icon">{getIcon()}</div>
         <h2 className="dialog-title">{title}</h2>
@@ -52,11 +52,11 @@ const Dialog: React.FC<DialogProps> = ({
               {actualCancelText}
             </Button>
           )}
-          <Button 
-            variant={type === 'error' ? 'primary' : 'primary'} 
+          <Button
+            variant="primary"
             onClick={() => {
-              if (onConfirm) onConfirm();
               onClose();
+              if (onConfirm) onConfirm();
             }}
           >
             {actualConfirmText}

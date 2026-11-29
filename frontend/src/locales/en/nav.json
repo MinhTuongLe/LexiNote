@@ -1,6 +1,7 @@
 {
   "dashboard": "Dashboard",
   "library": "Library",
+  "decks": "Decks",
   "profile": "Profile",
   "stats": "Stats"
 }

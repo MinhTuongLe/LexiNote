@@ -6,8 +6,33 @@ import { PrismaService } from '../../prisma/prisma.service';
 export class ReviewService {
   constructor(private prisma: PrismaService) {}
 
-  async getDueWords(userId: number) {
+  async getDueWords(userId: number, mode?: string, wordId?: number) {
     const now = BigInt(Date.now());
+
+    if (wordId) {
+      const reviews = await this.prisma.review.findMany({
+        where: {
+          wordId,
+          word: { ownerId: userId },
+        },
+        include: { word: true },
+        take: 1,
+      });
+      return reviews.map((r: any) => this.formatReview(r));
+    }
+
+    if (mode === 'weak') {
+      const reviews = await this.prisma.review.findMany({
+        where: {
+          wrongCount: { gt: 0 },
+          word: { ownerId: userId },
+        },
+        include: { word: true },
+        orderBy: [{ wrongCount: 'desc' }, { easeFactor: 'asc' }],
+        take: 50,
+      });
+      return reviews.map((r: any) => this.formatReview(r));
+    }
 
     const reviews = await this.prisma.review.findMany({
       where: {
@@ -170,13 +195,14 @@ export class ReviewService {
     const reviews = await this.prisma.review.findMany({
       where: { word: { ownerId: userId } },
       select: {
+        wordId: true,
         interval: true,
         easeFactor: true,
         correctCount: true,
         wrongCount: true,
         lastReviewed: true,
         word: {
-          select: { type: true, word: true, meaningVi: true },
+          select: { id: true, type: true, word: true, meaningVi: true },
         },
       },
     });
@@ -312,9 +338,12 @@ export class ReviewService {
       .sort((a, b) => b.wrongCount - a.wrongCount)
       .slice(0, 5)
       .map((r: any) => ({
+        wordId: Number(r.word?.id ?? r.wordId),
         word: r.word.word,
         meaning: r.word.meaningVi,
         wrongCount: r.wrongCount,
+        correctCount: r.correctCount,
+        easeFactor: r.easeFactor,
       }));
 
     return {

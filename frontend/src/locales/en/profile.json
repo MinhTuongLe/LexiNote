@@ -38,5 +38,10 @@
   "flashcard_vi": "Vietnamese Meaning",
   "delete_confirm_title": "Delete Account? 😿",
   "delete_confirm_msg": "Are you sure? This action is permanent and cannot be undone!",
-  "delete_success_msg": "Your account and data have been wiped. You are now logged out! 👋"
+  "delete_success_msg": "Your account and data have been wiped. You are now logged out! 👋",
+  "delete_error": "Failed to delete account data.",
+  "update_success": "Your profile has been updated!",
+  "update_error": "Failed to update profile.",
+  "password_changed_success": "Your password has been changed!",
+  "password_change_error": "Failed to change password."
 }

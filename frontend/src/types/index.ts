@@ -23,13 +23,15 @@ export interface UserProfile {
   timezone?: string;
 }
 
+export interface UserPreferences {
+  darkTheme?: boolean;
+  soundEnabled?: boolean;
+  flashcardFront?: 'en' | 'vi';
+  hasSeenGuide?: boolean;
+}
+
 export interface UserSettings {
-  preferences?: {
-    darkTheme?: boolean;
-    soundEnabled?: boolean;
-    flashcardFront?: 'en' | 'vi';
-    hasSeenGuide?: boolean;
-  };
+  preferences?: UserPreferences;
   wordTypes?: {
     system?: string[];
     custom?: CustomWordType[];
@@ -44,10 +46,16 @@ export interface UserSettings {
     monthlyGoalDays?: number;
   };
   profile?: UserProfile;
+  language?: string;
+}
+
+export type UpdateSettingsPayload = Partial<Omit<UserSettings, 'wordTypes' | 'preferences'>> & {
+  darkTheme?: boolean;
   soundEnabled?: boolean;
   flashcardFront?: 'en' | 'vi';
   hasSeenGuide?: boolean;
-}
+  wordTypes?: UserSettings['wordTypes'] | CustomWordType[];
+};
 
 export interface ImportedWord {
   word: string;
@@ -59,7 +67,7 @@ export interface ImportedWord {
 }
 
 export interface SettingsData {
-  preferences?: UserSettings['preferences'];
+  preferences?: UserPreferences;
   wordTypes?: {
     system: string[];
     custom: CustomWordType[];
@@ -69,6 +77,7 @@ export interface SettingsData {
   };
   audio?: NonNullable<UserSettings['audio']>;
   profile?: UserProfile;
+  language?: string;
 }
 
 export interface WordRelation {
@@ -121,7 +130,14 @@ export interface StudyStats {
   averageEaseFactor: number;
   accuracy: number;
   totalTimeSpentMinutes: number;
-  weakestWords: { word: string; meaning: string; wrongCount: number }[];
+  weakestWords: {
+    wordId?: number;
+    word: string;
+    meaning: string;
+    wrongCount: number;
+    correctCount?: number;
+    easeFactor?: number;
+  }[];
   totalWords?: number;
   totalSessions?: number;
   masteryBreakdown?: { mastered: number; learning: number; new: number };

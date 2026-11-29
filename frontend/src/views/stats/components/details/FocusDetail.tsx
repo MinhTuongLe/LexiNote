@@ -38,13 +38,20 @@ const FocusDetail: React.FC<FocusDetailProps> = ({ stats }) => {
       <div className="weak-words-expanded-list">
          {weakWordsCount > 0 ? (
            stats.weakestWords.map((w, i: number) => {
-             const confidence = Math.max(100 - (w.wrongCount * 10), 10);
+             const totalAttempts = (w.correctCount ?? 0) + w.wrongCount;
+             const accuracyRatio = totalAttempts > 0 ? (w.correctCount ?? 0) / totalAttempts : 0;
+             const easeBonus = w.easeFactor ? Math.min(25, Math.max(0, ((w.easeFactor - 1.3) / 1.2) * 25)) : 0;
+             const confidence = totalAttempts > 0
+               ? Math.round(Math.min(95, Math.max(10, accuracyRatio * 75 + easeBonus)))
+               : Math.max(100 - w.wrongCount * 10, 10);
              let priority = 'mild';
-             if (w.wrongCount > 5) priority = 'critical';
-             else if (w.wrongCount >= 3) priority = 'warning';
+             if (w.wrongCount > 5 || confidence < 35) priority = 'critical';
+             else if (w.wrongCount >= 3 || confidence < 60) priority = 'warning';
+
+             const targetUrl = w.wordId ? `/study?mode=weak&wordId=${w.wordId}` : '/study?mode=weak';
 
              return (
-               <Card key={i} className={`weak-word-card-v2 animate-pop-in ${priority}`} style={{ animationDelay: `${i * 0.1}s` }} onClick={() => navigate('/study')}>
+               <Card key={w.wordId ?? `${w.word}-${i}`} className={`weak-word-card-v2 animate-pop-in ${priority}`} style={{ animationDelay: `${i * 0.1}s` }} onClick={() => navigate(targetUrl)}>
                   <div className="word-main-info">
                      <div className="word-title-row">
                         <strong>{w.word}</strong>
@@ -77,7 +84,7 @@ const FocusDetail: React.FC<FocusDetailProps> = ({ stats }) => {
       </div>
 
       <div className="focus-actions">
-         <Button className="focus-practice-btn" disabled={weakWordsCount === 0} onClick={() => navigate('/study')}>
+         <Button className="focus-practice-btn" disabled={weakWordsCount === 0} onClick={() => navigate('/study?mode=weak')}>
             {t('stats.action_practice_weak')}
          </Button>
          <p className="focus-tip-text">💡 {t('stats.focus_tip')}</p>

@@ -4,6 +4,9 @@
   "next": "Next",
   "start": "Start Now",
   "processing": "Loading...",
+  "slide": "Slide",
+  "error_title": "Could not save your setup",
+  "error_desc": "Please try again.",
   "slide1": {
     "tag": "👋 Hello there!",
     "title": "Welcome to LexiNote",

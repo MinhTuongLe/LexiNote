@@ -12,6 +12,8 @@ interface MasteryDetailProps {
 const MasteryDetail: React.FC<MasteryDetailProps> = ({ stats }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const totalWords = Math.max(stats.masteredCount + stats.learningCount + stats.newCount, 1);
+  const masteredPercent = Math.min(100, Math.max(0, (stats.masteredCount / totalWords) * 100));
 
   return (
     <div className="detail-view animate-slide-up mastery-garden-view">
@@ -23,10 +25,10 @@ const MasteryDetail: React.FC<MasteryDetailProps> = ({ stats }) => {
          <div className="garden-health-meter">
             <div className="meter-label">
                <span>{t('stats.garden_health')}</span>
-               <span>{Math.round((stats.masteredCount / (stats.totalReviewed || 1)) * 100)}%</span>
+               <span>{Math.round(masteredPercent)}%</span>
             </div>
             <div className="meter-track">
-               <div className="meter-fill" style={{ width: `${(stats.masteredCount / (stats.totalReviewed || 1)) * 100}%` }}></div>
+               <div className="meter-fill" style={{ width: `${masteredPercent}%` }}></div>
             </div>
          </div>
       </Card>

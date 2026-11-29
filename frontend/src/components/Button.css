@@ -21,8 +21,37 @@
   }
 }
 
-.btn:active {
+.btn:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.03);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(2px) scale(0.97);
   box-shadow: var(--shadow-active);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.btn-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2.5px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+  animation: btn-spin 0.7s linear infinite;
+}
+
+@keyframes btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .btn-primary {

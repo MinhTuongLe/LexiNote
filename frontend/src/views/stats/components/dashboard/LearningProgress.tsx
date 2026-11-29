@@ -12,7 +12,7 @@ interface LearningProgressProps {
 
 const LearningProgress: React.FC<LearningProgressProps> = ({ stats, mounted, onClick }) => {
   const { t } = useTranslation();
-  const total = stats.totalReviewed || 1;
+  const total = Math.max(stats.masteredCount + stats.learningCount + stats.newCount, 1);
 
   return (
     <Card className="mastery-section clickable" onClick={onClick}>

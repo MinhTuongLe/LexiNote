@@ -1,0 +1,32 @@
+{
+  "title": "Bộ Từ Vựng Chủ Đề (Curated Decks)",
+  "subtitle": "Tuyển tập bộ từ vựng luyện thi IELTS, TOEIC, IT Chuyên ngành & Giao tiếp được biên soạn sẵn. 1-click import vào thư viện cá nhân!",
+  "search_placeholder": "Tìm kiếm bộ từ vựng...",
+  "loading": "Đang tải danh sách bộ từ vựng...",
+  "load_error": "Không thể tải bộ từ vựng.",
+  "empty_title": "Chưa có bộ từ vựng nào",
+  "empty_desc": "Không tìm thấy bộ từ vựng phù hợp với bộ lọc hiện tại.",
+  "default_description": "Bộ từ vựng chất lượng cao được tuyển chọn.",
+  "word_count": "{{count}} Từ Vựng",
+  "view_and_import": "Xem & Import",
+  "modal_default_title": "Bộ Từ Vựng",
+  "detail_loading": "Đang tải nội dung bộ từ...",
+  "detail_load_error": "Không thể tải nội dung bộ từ vựng.",
+  "word_list_heading": "Đã chọn {{selected}} / {{count}} từ vựng:",
+  "select_all": "Chọn tất cả",
+  "deselect_all": "Bỏ chọn tất cả",
+  "select_word_aria": "Chọn {{word}}",
+  "pronounce_word_aria": "Nghe phát âm {{word}}",
+  "import_all_btn": "1-Click Import Tất Cả ({{count}})",
+  "import_selected_btn": "Import {{count}} từ đã chọn",
+  "import_success": "Đã import thành công {{count}} từ vựng vào Thư viện cá nhân của bạn!",
+  "import_error": "Không thể import Bộ từ vựng. Vui lòng thử lại!",
+  "categories": {
+    "all": "Tất cả chủ đề",
+    "ielts": "IELTS Academic",
+    "toeic": "TOEIC 800+",
+    "it_tech": "IT Tech & Software",
+    "travel": "Giao tiếp & Du lịch",
+    "general": "Cơ bản & Hàng ngày"
+  }
+}

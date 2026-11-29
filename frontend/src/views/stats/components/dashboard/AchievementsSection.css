@@ -1,0 +1,137 @@
+.achievements-section-card {
+  margin-top: 20px;
+}
+
+.achievements-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.achievements-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.achievements-title-icon {
+  color: var(--primary);
+}
+
+.achievements-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.achievements-count-pill {
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: var(--secondary);
+  padding: 4px 12px;
+  border-radius: 20px;
+  border: 1.5px solid var(--border);
+}
+
+.achievements-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+
+.achievement-badge-card {
+  background: var(--background);
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  padding: 14px;
+  position: relative;
+  opacity: 0.75;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.achievement-badge-card.unlocked {
+  box-shadow: 3px 3px 0px var(--border);
+  opacity: 1;
+}
+
+.achievement-badge-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.achievement-badge-icon {
+  font-size: 2rem;
+}
+
+.achievement-badge-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.achievement-badge-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.achievement-badge-name {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.achievement-status-unlocked {
+  color: #00b894;
+  flex-shrink: 0;
+}
+
+.achievement-status-locked {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.achievement-badge-desc {
+  margin: 2px 0 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  line-height: 1.25;
+}
+
+.achievement-progress-wrap {
+  margin-top: 8px;
+}
+
+.achievement-progress-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.achievement-progress-track {
+  height: 6px;
+  background: rgba(0, 0, 0, 0.08);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.achievement-progress-fill {
+  height: 100%;
+  background: var(--primary);
+  border-radius: 10px;
+  transition: width 0.4s ease;
+}
+
+.achievement-badge-card.unlocked .achievement-progress-fill {
+  background: #00b894;
+}

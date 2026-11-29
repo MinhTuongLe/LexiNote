@@ -74,7 +74,10 @@ const WeeklyActivityChart: React.FC<WeeklyActivityChartProps> = ({ weeklyActivit
                       style={{ height: mounted ? `${targetHeight}%` : '0%' }}
                     />
                   </div>
-                  <div className="bar-tooltip" style={{ bottom: mounted ? `calc(${targetHeight}% + 14px)` : '14px' }}>
+                  <div
+                    className={`bar-tooltip ${i === 0 ? 'align-start' : i === weeklyActivity.length - 1 ? 'align-end' : ''}`}
+                    style={{ bottom: mounted ? `calc(${Math.min(targetHeight, 78)}% + 14px)` : '14px' }}
+                  >
                     <span className="tt-date">{fullDateStr}{isToday ? ` (${t('stats.legend_today', 'Hôm nay')})` : ''}</span>
                     <span className="tt-count">{t('stats.reviewed_label', 'Đã học:')} <strong>{day.count}</strong> {t('stats.words', 'từ')}</span>
                   </div>

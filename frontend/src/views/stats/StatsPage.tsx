@@ -35,7 +35,10 @@ interface StatsPageProps {
 const StatsPage: React.FC<StatsPageProps> = ({ onBack, detail }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { data: stats, isLoading, isError, refetch } = useGetStudyStatsQuery();
+  const isActivityDetail = detail === 'activity';
+  const { data: stats, isLoading, isError, refetch } = useGetStudyStatsQuery(undefined, {
+    skip: isActivityDetail,
+  });
   const [mounted, setMounted] = React.useState(false);
 
   React.useEffect(() => {
@@ -45,6 +48,20 @@ const StatsPage: React.FC<StatsPageProps> = ({ onBack, detail }) => {
       return () => clearTimeout(timer);
     }
   }, [stats]);
+
+  if (isActivityDetail) {
+    return (
+      <div className="stats-page detail-mode">
+        <div className="page-back-wrapper" style={{ display: 'flex', alignItems: 'center', marginBottom: '16px' }}>
+          <BackButton onClick={onBack} />
+        </div>
+        <header className="stats-header">
+          <h1>{t('stats.activity_diary')}</h1>
+        </header>
+        <ActivityDetail />
+      </div>
+    );
+  }
 
   if (isLoading) {
     return <StatsSkeleton />;
@@ -81,10 +98,6 @@ const StatsPage: React.FC<StatsPageProps> = ({ onBack, detail }) => {
     let title = "";
 
     switch (detail) {
-      case 'activity':
-        title = t('stats.activity_diary');
-        content = <ActivityDetail stats={stats} />;
-        break;
       case 'performance':
         title = t('stats.performance_title');
         content = <PerformanceDetail stats={stats} />;

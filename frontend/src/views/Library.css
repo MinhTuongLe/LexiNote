@@ -244,15 +244,83 @@
   margin-bottom: 12px;
 }
 
+.bulk-delete-btn {
+  border-color: var(--danger) !important;
+  color: var(--danger) !important;
+}
+
+.bulk-delete-btn:hover:not(:disabled) {
+  background-color: var(--danger-soft) !important;
+}
+
+.word-heading-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
 .word-heading {
   font-size: 1.45rem;
   font-weight: 800;
-  margin: 0 0 8px 0;
+  margin: 0;
   color: var(--text);
   line-height: 1.25;
   word-break: normal;
   overflow-wrap: break-word;
   white-space: normal;
+}
+
+.word-phonetic {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  font-family: monospace;
+  font-weight: 600;
+}
+
+.word-relations-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 10px;
+  padding: 8px 10px;
+  background: var(--background);
+  border-radius: var(--radius-sm);
+  border: 1.5px dashed var(--border);
+  font-size: 0.8rem;
+}
+
+.relation-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+}
+
+.relation-label {
+  font-weight: 800;
+}
+
+.relation-label.syn {
+  color: #059669;
+}
+
+.relation-label.ant {
+  color: var(--danger);
+}
+
+.relation-values {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.icon-btn.audio {
+  color: var(--primary);
+}
+
+.icon-btn.audio:hover {
+  transform: scale(1.1);
 }
 
 .word-badges-row {

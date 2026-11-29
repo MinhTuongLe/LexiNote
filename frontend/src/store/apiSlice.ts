@@ -1,15 +1,10 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from '@reduxjs/toolkit/query';
-import type { Word, CreateWordDTO, Review, PaginatedResponse, DashboardStats, StudyStats, SettingsData, UserSettings, ImportedWord, LeaderboardEntry, GameType, LeaderboardQuery, AiExtractedWord, VocabularyDeck, VocabularyDeckSummary, UserProfile, CustomWordType } from '../types';
+import type { Word, CreateWordDTO, Review, PaginatedResponse, DashboardStats, StudyStats, SettingsData, UserSettings, UpdateSettingsPayload, ImportedWord, LeaderboardEntry, GameType, LeaderboardQuery, AiExtractedWord, VocabularyDeck, VocabularyDeckSummary, UserProfile } from '../types';
 import { logout, updateTokens, updateUser } from './authSlice';
 import type { User } from './authSlice';
 import type { RootState } from './index';
 import i18n from '../i18n';
-
-type UpdateSettingsPayload = Partial<Omit<UserSettings, 'wordTypes'>> & {
-  wordTypes?: UserSettings['wordTypes'] | CustomWordType[];
-  [key: string]: unknown;
-};
 
 // Base query with auth header
 const rawBaseQuery = fetchBaseQuery({
@@ -25,7 +20,10 @@ const rawBaseQuery = fetchBaseQuery({
   },
 });
 
-// Wrapper: intercept 401 → try refresh → retry original request or handle system errors
+// Mutex to prevent concurrent 401 responses from triggering parallel /auth/refresh calls
+let refreshPromise: Promise<boolean> | null = null;
+
+// Wrapper: intercept 401 → try refresh (mutex-locked) → retry original request or handle system errors
 const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (
   args,
   api,
@@ -34,38 +32,53 @@ const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQue
   let result = await rawBaseQuery(args, api, extraOptions);
 
   if (result.error) {
-    // Handle 401 Unauthorized -> Refresh Token Flow
+    // Handle 401 Unauthorized -> Refresh Token Flow (with single-flight mutex)
     if (result.error.status === 401) {
       const refreshToken = (api.getState() as RootState).auth.refreshToken;
 
       if (refreshToken) {
-        // Try to get a new access token
-        const refreshResult = await rawBaseQuery(
-          {
-            url: '/auth/refresh',
-            method: 'POST',
-            body: { refreshToken },
-          },
-          api,
-          extraOptions
-        );
+        if (!refreshPromise) {
+          refreshPromise = (async () => {
+            try {
+              const refreshResult = await rawBaseQuery(
+                {
+                  url: '/auth/refresh',
+                  method: 'POST',
+                  body: { refreshToken },
+                },
+                api,
+                extraOptions
+              );
 
-        if (refreshResult.data) {
-          const data = refreshResult.data as { user: User; token: string; refreshToken: string };
-          // Store the new tokens
-          api.dispatch(updateTokens({ token: data.token, refreshToken: data.refreshToken }));
+              if (refreshResult.data) {
+                const data = refreshResult.data as { user: User; token: string; refreshToken: string };
+                api.dispatch(updateTokens({ token: data.token, refreshToken: data.refreshToken }));
+                return true;
+              }
+              return false;
+            } catch {
+              return false;
+            } finally {
+              refreshPromise = null;
+            }
+          })();
+        }
 
-          // Retry the original request with the new token
+        const refreshed = await refreshPromise;
+        if (refreshed) {
+          // Retry the original request with the newly stored token
           result = await rawBaseQuery(args, api, extraOptions);
         } else {
           // Refresh failed — force logout
           api.dispatch(logout());
-          window.dispatchEvent(new CustomEvent('system-error', { detail: 'Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại!' }));
+          api.dispatch(apiSlice.util.resetApiState());
+          window.dispatchEvent(new CustomEvent('system-error', { detail: i18n.t('common.session_expired', 'Your session has expired. Please log in again.') }));
         }
       } else {
         // No refresh token available — force logout
         api.dispatch(logout());
-        window.dispatchEvent(new CustomEvent('system-error', { detail: 'Phiên đăng nhập không hợp lệ!' }));
+        api.dispatch(apiSlice.util.resetApiState());
+        window.dispatchEvent(new CustomEvent('system-error', { detail: i18n.t('common.session_expired', 'Your session has expired. Please log in again.') }));
       }
     } 
     // Handle 503 Service Unavailable -> Maintenance Mode
@@ -73,7 +86,7 @@ const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQue
       const errorData = result.error.data as { message?: string } | undefined;
       const maintenanceDetail =
         errorData?.message ||
-        'Hệ thống đang trong thời gian bảo trì nâng cấp. Vui lòng quay lại sau ít phút!';
+        i18n.t('common.maintenance_notice', 'The system is under scheduled maintenance. Please try again later.');
       window.dispatchEvent(
         new CustomEvent('system-maintenance', { detail: maintenanceDetail })
       );
@@ -85,7 +98,7 @@ const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQue
       (typeof result.error.status === 'number' && result.error.status >= 500)
     ) {
       window.dispatchEvent(new CustomEvent('system-error', { 
-        detail: 'Máy chủ phản hồi lỗi hoặc mất kết nối mạng. Vui lòng kiểm tra và thử lại sau!' 
+        detail: i18n.t('common.server_error', 'Server returned an error or network is unavailable. Please try again later.')
       }));
     }
   }
@@ -96,7 +109,7 @@ const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQue
 export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery: baseQueryWithReauth,
-  tagTypes: ['Words', 'Reviews', 'User', 'Leaderboard'],
+  tagTypes: ['Words', 'Reviews', 'User', 'Leaderboard', 'Decks', 'Achievements'],
   endpoints: (builder) => ({
     // Auth
     login: builder.mutation<{ user: User; token: string; refreshToken: string }, { email: string; password: string }>({
@@ -201,7 +214,7 @@ export const apiSlice = createApi({
       query: (params) => {
         const queryParams = params ? { ...params } : {};
         if (queryParams.limit === 'all') {
-          queryParams.limit = 100;
+          queryParams.limit = 200;
         }
         return {
           url: '/words',
@@ -216,7 +229,7 @@ export const apiSlice = createApi({
         method: 'POST',
         body: newWord,
       }),
-      invalidatesTags: ['Words', 'Reviews'],
+      invalidatesTags: ['Words', 'Reviews', 'Achievements'],
     }),
     updateWord: builder.mutation<Word, { id: number; data: Partial<CreateWordDTO> }>({
       query: ({ id, data }) => ({
@@ -248,7 +261,7 @@ export const apiSlice = createApi({
         method: 'POST',
         body: { words },
       }),
-      invalidatesTags: ['Words', 'Reviews'],
+      invalidatesTags: ['Words', 'Reviews', 'Achievements'],
     }),
     aiExtractWords: builder.mutation<{ success: boolean; words: AiExtractedWord[] }, { text: string; maxWords?: number }>({
       query: (body) => ({
@@ -259,10 +272,11 @@ export const apiSlice = createApi({
     }),
     getCuratedDecks: builder.query<{ success: boolean; data: VocabularyDeckSummary[] }, { category?: string; search?: string } | void>({
       query: (params) => ({ url: '/decks/curated', params: params || undefined }),
-      providesTags: ['Words'],
+      providesTags: ['Decks'],
     }),
     getDeck: builder.query<{ success: boolean; data: VocabularyDeck }, number>({
       query: (id) => `/decks/${id}`,
+      providesTags: ['Decks'],
     }),
     importDeck: builder.mutation<{ success: boolean; importedCount: number; skippedCount: number; message: string }, { id: number; words?: string[] }>({
       query: ({ id, words }) => ({
@@ -270,12 +284,15 @@ export const apiSlice = createApi({
           method: 'POST',
           body: words ? { words } : {},
       }),
-      invalidatesTags: ['Words', 'Reviews'],
+      invalidatesTags: ['Words', 'Reviews', 'Achievements'],
     }),
 
     // Reviews
-    getDueReviews: builder.query<Review[], void>({
-      query: () => '/reviews/due',
+    getDueReviews: builder.query<Review[], { mode?: 'weak'; wordId?: number } | void>({
+      query: (params) => ({
+        url: '/reviews/due',
+        params: params || undefined,
+      }),
       providesTags: ['Reviews'],
     }),
     updateSRS: builder.mutation<Review, { reviewId: number; quality: number }>({
@@ -284,7 +301,7 @@ export const apiSlice = createApi({
         method: 'POST',
         body: data,
       }),
-      invalidatesTags: ['Reviews', 'Words'],
+      invalidatesTags: ['Reviews', 'Words', 'Achievements'],
     }),
     resetProgress: builder.mutation<{ success: boolean; count: number }, number[]>({
       query: (wordIds) => ({
@@ -336,14 +353,14 @@ export const apiSlice = createApi({
       }>;
     }, void>({
       query: () => '/user/achievements',
-      providesTags: ['User'],
+      providesTags: ['User', 'Achievements'],
     }),
     unlockAchievement: builder.mutation<{ success: boolean; achievementId: string }, string>({
       query: (achievementId) => ({
         url: `/user/achievements/${achievementId}/unlock`,
         method: 'POST',
       }),
-      invalidatesTags: ['User'],
+      invalidatesTags: ['User', 'Achievements'],
     }),
     recordGameSessionFull: builder.mutation<{ success: boolean; sessionId: number; newPersonalBest: boolean }, { gameType?: GameType; score: number; timeSpentSeconds: number; wordIds: number[] }>({
       query: (data) => ({
@@ -351,7 +368,7 @@ export const apiSlice = createApi({
         method: 'POST',
         body: data,
       }),
-      invalidatesTags: ['User', 'Reviews', 'Leaderboard'],
+      invalidatesTags: ['User', 'Reviews', 'Leaderboard', 'Achievements'],
     }),
     getGameLeaderboard: builder.query<LeaderboardEntry[], LeaderboardQuery | void>({
       query: (params) => ({

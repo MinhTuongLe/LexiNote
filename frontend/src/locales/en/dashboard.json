@@ -21,5 +21,9 @@
   "import_error": "Failed to import words. 😿",
   "day_streak": "Day Streak 🔥",
   "keep_going": "Keep up the great work!",
-  "word_match": "Word Match ✨"
+  "stats_load_error": "Could not load dashboard statistics.",
+  "ai_extract_title": "AI Extract",
+  "ai_extract_subtitle": "Smart AI vocabulary extraction",
+  "decks_title": "Curated Decks",
+  "decks_subtitle": "IELTS, TOEIC, IT Tech"
 }

@@ -1,0 +1,21 @@
+{
+  "modal_title": "✨ AI Smart Word Extraction",
+  "heading": "Smart Vocabulary Extraction with AI",
+  "description": "Paste an English paragraph, article, or essay below. AI will automatically analyze and extract key vocabulary with contextual meanings.",
+  "input_label": "Input Passage (English Text):",
+  "input_placeholder": "Paste an English article, passage, or essay here (e.g. Resilience is the capacity to withstand or recover quickly from difficulties...)",
+  "max_words": "Max words:",
+  "words_option": "{{count}} words",
+  "extract_btn": "Extract Vocabulary",
+  "analyzing": "AI is analyzing context and extracting vocabulary...",
+  "extracted_count": "Extracted {{count}} key words:",
+  "select_all": "Select all",
+  "deselect_all": "Deselect all",
+  "try_another": "Enter another text",
+  "import_selected": "Add {{count}} words to Library",
+  "empty_input": "Please enter or paste an English passage to extract vocabulary!",
+  "extract_error": "Could not extract vocabulary from the text. Please try again!",
+  "no_selection": "Please select at least 1 word to add to your library!",
+  "import_success": "Successfully added {{count}} new words to your personal library!",
+  "import_error": "Could not import words into your library. Please try again!"
+}

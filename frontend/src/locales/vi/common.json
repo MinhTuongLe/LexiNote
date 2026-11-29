@@ -19,5 +19,14 @@
   "logout_confirm_title": "Đăng xuất? 🐰",
   "logout_confirm_msg": "Hẹn gặp lại bạn sớm nhé!",
   "more": "thêm",
-  "info": "Thông tin"
+  "info": "Thông tin",
+  "retry": "Thử lại",
+  "close": "Đóng",
+  "close_dialog": "Đóng hộp thoại",
+  "scroll_to_top": "Lên đầu trang",
+  "select_option": "Chọn một tùy chọn",
+  "session_expired": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+  "maintenance_title": "🚧 Đang Bảo Trì Hệ Thống",
+  "maintenance_notice": "Hệ thống đang trong thời gian bảo trì định kỳ. Vui lòng thử lại sau.",
+  "server_error": "Máy chủ phản hồi lỗi. Vui lòng thử lại sau."
 }

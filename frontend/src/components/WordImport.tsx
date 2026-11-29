@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Button from './Button';
 import { Upload, AlertCircle, FileText, ClipboardPaste } from 'lucide-react';
-import * as XLSX from 'xlsx';
 import type { ImportedWord } from '../types';
 import { normalizeWordType } from '../utils/wordTypeUtils';
+import { useDebounce } from '../hooks/useDebounce';
 import './WordImport.css';
 
 interface WordImportProps {
@@ -82,16 +82,19 @@ const WordImport: React.FC<WordImportProps> = ({ onImport, onCancel, isLoading }
   const [error, setError] = useState('');
   const [isDragging, setIsDragging] = useState(false);
 
+  const debouncedPasteText = useDebounce(pasteText, 200);
+
   const processFile = (selectedFile: File) => {
-    const isExcel = selectedFile.name.endsWith('.xlsx') || selectedFile.name.endsWith('.xls');
-    const isCSV = selectedFile.name.endsWith('.csv');
-    
+    const lowerName = selectedFile.name.toLowerCase();
+    const isExcel = lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls');
+    const isCSV = lowerName.endsWith('.csv');
+
     if (isExcel || isCSV) {
       setFile(selectedFile);
       setError('');
       parseFile(selectedFile, isExcel);
     } else {
-      setError('Please select a valid CSV or Excel file! 📄');
+      setError(t('words.invalid_file_type', 'Please select a valid CSV or Excel file!'));
     }
   };
 
@@ -116,38 +119,37 @@ const WordImport: React.FC<WordImportProps> = ({ onImport, onCancel, isLoading }
     if (selectedFile) processFile(selectedFile);
   };
 
-  const parseFile = (file: File, isExcel: boolean) => {
+  const parseFile = (selectedFile: File, isExcel: boolean) => {
     const reader = new FileReader();
-    reader.onerror = () => setError('Could not read this file. Please try another CSV or Excel file.');
-    reader.onload = (e) => {
+    reader.onerror = () => setError(t('words.file_read_error', 'Could not read this file. Please try another CSV or Excel file.'));
+    reader.onload = async (e) => {
       try {
         const data = e.target?.result;
-        let jsonData: Record<string, unknown>[] = [];
-
-        if (isExcel) {
-          const workbook = XLSX.read(data, { type: 'binary' });
+        if (isExcel && data instanceof ArrayBuffer) {
+          const XLSX = await import('xlsx');
+          const workbook = XLSX.read(data, { type: 'array' });
           const sheetName = workbook.SheetNames[0];
           const worksheet = workbook.Sheets[sheetName];
-          jsonData = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet);
+          const jsonData = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet);
           setFilePreview(normalizeData(jsonData));
-        } else if (typeof data === 'string') {
+        } else if (!isExcel && typeof data === 'string') {
           setFilePreview(parsePastedText(data));
         }
       } catch {
-        setError('This file could not be parsed. Check its format and try again.');
+        setError(t('words.file_parse_error', 'This file could not be parsed. Check its format and try again.'));
       }
     };
 
     if (isExcel) {
-      reader.readAsBinaryString(file);
+      reader.readAsArrayBuffer(selectedFile);
     } else {
-      reader.readAsText(file);
+      reader.readAsText(selectedFile);
     }
   };
 
   const preview = useMemo(
-    () => activeTab === 'paste' ? parsePastedText(pasteText) : filePreview,
-    [activeTab, filePreview, pasteText]
+    () => activeTab === 'paste' ? parsePastedText(debouncedPasteText) : filePreview,
+    [activeTab, filePreview, debouncedPasteText]
   );
 
   return (
@@ -156,14 +158,14 @@ const WordImport: React.FC<WordImportProps> = ({ onImport, onCancel, isLoading }
         <button 
           type="button"
           className={`import-tab ${activeTab === 'upload' ? 'active' : ''}`}
-          onClick={() => { setActiveTab('upload'); setFilePreview([]); setError(''); }}
+          onClick={() => { setActiveTab('upload'); setFile(null); setFilePreview([]); setError(''); }}
         >
           <Upload size={18} /> {t('words.tab_upload')}
         </button>
         <button 
           type="button"
           className={`import-tab ${activeTab === 'paste' ? 'active' : ''}`}
-          onClick={() => { setActiveTab('paste'); setFilePreview([]); setError(''); }}
+          onClick={() => { setActiveTab('paste'); setFile(null); setFilePreview([]); setError(''); }}
         >
           <ClipboardPaste size={18} /> {t('words.tab_paste')}
         </button>
@@ -186,7 +188,7 @@ const WordImport: React.FC<WordImportProps> = ({ onImport, onCancel, isLoading }
           <label htmlFor="word-upload" className={`upload-label ${isDragging ? 'dragging' : ''}`}>
             {file ? <FileText size={40} className="file-icon" /> : <Upload size={32} />}
             <span>{file ? file.name : t('words.upload_click_drag')}</span>
-            <p>Format: word, meaning_vi, type, example</p>
+            <p>{t('words.format_hint', 'Format: word, meaning_vi, type, example')}</p>
           </label>
         </div>
       ) : (

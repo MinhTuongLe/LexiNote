@@ -81,7 +81,8 @@
   font-weight: 700;
   font-size: 1.1rem;
   cursor: pointer;
-  background: white;
+  background: var(--card-bg);
+  color: var(--text);
   transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
   user-select: none;
 }
@@ -96,19 +97,19 @@
 .match-item.selected {
   background: var(--secondary);
   border-color: var(--primary);
-  color: var(--primary);
+  color: var(--text);
   transform: translateY(-4px) scale(1.05);
   box-shadow: 6px 6px 0px var(--primary);
 }
 
-/* Matched state (green disabled state) */
+/* Matched state (WCAG AA high-contrast green disabled state) */
 .match-item.matched {
-  background: #55efc4;
-  color: white;
-  border-color: #00b894;
-  opacity: 0.6;
+  background: #d1fae5;
+  color: #065f46;
+  border-color: #059669;
+  opacity: 0.85;
   pointer-events: none;
-  transform: scale(0.95);
+  transform: scale(0.96);
   box-shadow: none;
 }
 

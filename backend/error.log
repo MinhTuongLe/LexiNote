@@ -662,3 +662,29 @@ ThrottlerException: ThrottlerException: Too Many Requests
     at async canActivateFn (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/core/router/router-execution-context.js:135:33)
     at async /mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/core/router/router-execution-context.js:42:31
     at async Object.<anonymous> (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/core/router/router-proxy.js:9:17)
+
+[2026-11-29T05:44:53.208Z] /api/v1/client/auth/me
+UnauthorizedException: Unauthorized
+    at JwtAuthGuard.handleRequest (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/passport/dist/auth.guard.js:60:30)
+    at /mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/passport/dist/auth.guard.js:44:124
+    at /mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/passport/dist/auth.guard.js:83:24
+    at allFailed (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/passport/lib/middleware/authenticate.js:110:18)
+    at attempt (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/passport/lib/middleware/authenticate.js:183:28)
+    at strategy.fail (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/passport/lib/middleware/authenticate.js:314:9)
+    at /mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/passport-jwt/lib/strategy.js:106:33
+    at /mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/jsonwebtoken/verify.js:190:16
+    at getSecret (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/jsonwebtoken/verify.js:97:14)
+    at module.exports [as verify] (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/jsonwebtoken/verify.js:101:10)
+
+[2026-11-29T05:44:53.247Z] /api/v1/client/settings
+UnauthorizedException: Unauthorized
+    at JwtAuthGuard.handleRequest (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/passport/dist/auth.guard.js:60:30)
+    at /mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/passport/dist/auth.guard.js:44:124
+    at /mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/@nestjs/passport/dist/auth.guard.js:83:24
+    at allFailed (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/passport/lib/middleware/authenticate.js:110:18)
+    at attempt (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/passport/lib/middleware/authenticate.js:183:28)
+    at strategy.fail (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/passport/lib/middleware/authenticate.js:314:9)
+    at /mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/passport-jwt/lib/strategy.js:106:33
+    at /mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/jsonwebtoken/verify.js:190:16
+    at getSecret (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/jsonwebtoken/verify.js:97:14)
+    at module.exports [as verify] (/mnt/data/Workspace/Personal/Lexi_Note/client/LexiNote/backend/node_modules/jsonwebtoken/verify.js:101:10)

@@ -11,7 +11,9 @@ export const checkHasSeenGuide = (user: User | null, totalWords?: number): boole
   const storageKey = `hasSeenGuide_${userIdKey}`;
   const locallySeen = localStorage.getItem(storageKey) === 'true';
 
-  const rawSettings = user.settings || {};
+  const rawSettings = (user.settings || {}) as Record<string, unknown> & {
+    preferences?: { hasSeenGuide?: boolean };
+  };
   const remotelySeen = rawSettings.preferences?.hasSeenGuide === true || rawSettings.hasSeenGuide === true;
 
   const hasExistingWords = typeof totalWords === 'number' && totalWords > 0;

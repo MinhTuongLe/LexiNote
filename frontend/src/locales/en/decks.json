@@ -1,0 +1,32 @@
+{
+  "title": "Curated Vocabulary Decks",
+  "subtitle": "Explore curated vocabulary collections for IELTS, TOEIC, IT Tech & Daily Conversation. Import into your personal library in one click!",
+  "search_placeholder": "Search decks...",
+  "loading": "Loading curated decks...",
+  "load_error": "Unable to load vocabulary decks.",
+  "empty_title": "No decks found",
+  "empty_desc": "No vocabulary decks match your current filter.",
+  "default_description": "A high-quality curated vocabulary deck.",
+  "word_count": "{{count}} Words",
+  "view_and_import": "View & Import",
+  "modal_default_title": "Vocabulary Deck",
+  "detail_loading": "Loading deck words...",
+  "detail_load_error": "Unable to load deck details.",
+  "word_list_heading": "{{selected}} / {{count}} words selected:",
+  "select_all": "Select all",
+  "deselect_all": "Deselect all",
+  "select_word_aria": "Select {{word}}",
+  "pronounce_word_aria": "Pronounce {{word}}",
+  "import_all_btn": "1-Click Import All ({{count}})",
+  "import_selected_btn": "Import {{count}} Selected Words",
+  "import_success": "Successfully imported {{count}} words into your personal library!",
+  "import_error": "Could not import the vocabulary deck. Please try again!",
+  "categories": {
+    "all": "All Categories",
+    "ielts": "IELTS Academic",
+    "toeic": "TOEIC 800+",
+    "it_tech": "IT Tech & Software",
+    "travel": "Communication & Travel",
+    "general": "Daily & General"
+  }
+}

@@ -15,6 +15,10 @@
   transform: translateY(0) scale(1);
 }
 
+.scroll-to-top.visible .scroll-btn {
+  animation: scroll-top-bounce 2s infinite;
+}
+
 .scroll-btn {
   width: 56px;
   height: 56px;
@@ -28,7 +32,6 @@
   cursor: pointer;
   box-shadow: 4px 4px 0px var(--border);
   transition: all 0.2s;
-  animation: bounce 2s infinite;
 }
 
 .scroll-btn:hover {
@@ -42,7 +45,7 @@
   box-shadow: 0px 0px 0px var(--border);
 }
 
-@keyframes bounce {
+@keyframes scroll-top-bounce {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-6px); }
 }

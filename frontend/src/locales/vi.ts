@@ -10,6 +10,8 @@ import games from './vi/games.json';
 import words from './vi/words.json';
 import settings from './vi/settings.json';
 import welcome from './vi/welcome.json';
+import decks from './vi/decks.json';
+import ai_extract from './vi/ai_extract.json';
 
 const vi = {
   common,
@@ -23,7 +25,9 @@ const vi = {
   study,
   games,
   words,
-  settings
+  settings,
+  decks,
+  ai_extract
 };
 
 export default vi;

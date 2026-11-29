@@ -22,9 +22,18 @@ export class ReviewController {
   constructor(private readonly reviewService: ReviewService) {}
 
   @Get('due')
-  @ApiOperation({ summary: 'Get due words for review' })
-  async getDueWords(@Request() req: any) {
-    return this.reviewService.getDueWords(req.user.userId);
+  @ApiOperation({ summary: 'Get due words (or weak/specific words) for review' })
+  async getDueWords(
+    @Request() req: any,
+    @Query('mode') mode?: string,
+    @Query('wordId') wordId?: string,
+  ) {
+    const parsedWordId = wordId ? Number(wordId) : undefined;
+    return this.reviewService.getDueWords(
+      req.user.userId,
+      mode,
+      Number.isFinite(parsedWordId) ? parsedWordId : undefined,
+    );
   }
 
   @Post('update')

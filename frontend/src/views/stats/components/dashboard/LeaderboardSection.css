@@ -31,12 +31,6 @@
   margin-top: 10px;
 }
 
-@media (max-width: 600px) {
-  .podium-container {
-    grid-template-columns: 1fr;
-  }
-}
-
 .podium-card {
   background: var(--card-bg, #ffffff);
   border: 2px solid var(--border, #ffeaa7);
@@ -77,6 +71,18 @@
   order: 3;
 }
 
+@media (max-width: 600px) {
+  .podium-container {
+    grid-template-columns: 1fr;
+  }
+
+  .podium-card.first,
+  .podium-card.second,
+  .podium-card.third {
+    order: unset;
+  }
+}
+
 .podium-card.is-me {
   box-shadow: 0 0 0 3px var(--primary, #FF8BA7);
 }
@@ -105,8 +111,8 @@
   margin-bottom: 8px;
 }
 
-.avatar-wrapper .user-avatar, 
-.avatar-wrapper .user-avatar-initials {
+.avatar-wrapper .leaderboard-user-avatar, 
+.avatar-wrapper .leaderboard-user-avatar-initials {
   width: 100%;
   height: 100%;
   border-radius: 50%;
@@ -115,7 +121,7 @@
   box-shadow: 0 2px 8px rgba(0,0,0,0.1);
 }
 
-.avatar-wrapper .user-avatar-initials {
+.avatar-wrapper .leaderboard-user-avatar-initials {
   background: var(--primary, #FF8BA7);
   color: #ffffff;
   font-weight: 800;
@@ -142,7 +148,7 @@
   border: 2px solid #ffffff;
 }
 
-.user-name {
+.leaderboard-user-name {
   font-weight: 700;
   font-size: 0.9rem;
   color: var(--text, #2d3436);

@@ -5,7 +5,19 @@
   padding: 24px;
   box-shadow: var(--shadow);
   position: relative;
-  overflow: hidden;
+  overflow: visible;
+  animation: card-enter 0.35s ease both;
+}
+
+@keyframes card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .cute-card::after {
@@ -13,10 +25,16 @@
   position: absolute;
   top: 10px;
   right: 10px;
-  width: 20px;
-  height: 20px;
-  background: rgba(0, 0, 0, 0.05);
+  width: 16px;
+  height: 16px;
+  background: rgba(0, 0, 0, 0.04);
   border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.modal-content.cute-card::after {
+  display: none;
 }
 .cute-card.clickable {
   cursor: pointer;

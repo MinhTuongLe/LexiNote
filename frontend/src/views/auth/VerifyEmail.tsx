@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useVerifyEmailMutation, useResendVerificationMutation } from '../../store/apiSlice';
 import { useDispatch } from 'react-redux';
 import { setCredentials } from '../../store/authSlice';
+import type { User } from '../../store/authSlice';
 import { useCuteDialog } from '../../context/useCuteDialog';
 import { useTranslation } from 'react-i18next';
 import { Trans } from 'react-i18next';
@@ -23,10 +24,14 @@ const VerifyEmail: React.FC = () => {
   const queryParams = new URLSearchParams(location.search);
   const initialEmail = queryParams.get('email') || '';
 
-  const [email] = useState(initialEmail);
+  const [email, setEmail] = useState(initialEmail);
   const [token, setToken] = useState('');
   const [countdown, setCountdown] = useState(0);
-  const [isVerified, setIsVerified] = useState(false);
+  const [verifiedAuth, setVerifiedAuth] = useState<{
+    token: string;
+    refreshToken: string;
+    user: User;
+  } | null>(null);
 
   const masterCode = import.meta.env.VITE_MASTER_VERIFY_CODE;
 
@@ -42,33 +47,49 @@ const VerifyEmail: React.FC = () => {
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      showAlert(t('common.error'), t('auth.email_required', 'Please enter your email address.'), 'error');
+      return;
+    }
     if (!token || token.length < 6) {
-      showAlert(t('common.error'), t('auth.verify_code_label'), 'error');
+      showAlert(t('common.error'), t('auth.verify_code_invalid', 'Please enter the 6-digit verification code.'), 'error');
       return;
     }
 
     try {
-      const result = await verifyEmail({ email, token }).unwrap();
-      dispatch(setCredentials(result));
-      setIsVerified(true);
+      const result = await verifyEmail({ email: trimmedEmail, token }).unwrap();
+      setVerifiedAuth(result);
       showAlert(t('common.success'), t('auth.verify_success_desc'), 'success');
     } catch (error: unknown) {
-      showAlert(t('common.error'), getApiErrorMessage(error, t('common.error')), 'error');
+      showAlert(t('common.error'), getApiErrorMessage(error, t('auth.invalid_reset_code', 'Invalid or expired code.')), 'error');
     }
   };
 
   const handleResend = async () => {
     if (countdown > 0) return;
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      showAlert(t('common.error'), t('auth.email_required', 'Please enter your email address.'), 'error');
+      return;
+    }
     try {
-      await resendVerification({ email }).unwrap();
+      await resendVerification({ email: trimmedEmail }).unwrap();
       setCountdown(60);
-      showAlert(t('common.success'), t('common.success'), 'success');
+      showAlert(t('common.success'), t('auth.resend_success', 'A new verification code has been sent to your email.'), 'success');
     } catch (error: unknown) {
       showAlert(t('common.error'), getApiErrorMessage(error, t('common.error')), 'error');
     }
   };
 
-  if (isVerified) {
+  const handleContinueToDashboard = () => {
+    if (verifiedAuth) {
+      dispatch(setCredentials(verifiedAuth));
+    }
+    navigate('/dashboard', { replace: true });
+  };
+
+  if (verifiedAuth) {
     return (
       <div className="auth-container">
         <Card className="auth-card">
@@ -79,7 +100,7 @@ const VerifyEmail: React.FC = () => {
             <h2>{t('auth.verify_success_title')}</h2>
             <p>{t('auth.verify_success_desc')}</p>
           </div>
-          <Button variant="primary" onClick={() => navigate('/dashboard')} className="auth-submit">
+          <Button variant="primary" onClick={handleContinueToDashboard} className="auth-submit">
             {t('auth.go_to_dashboard')}
           </Button>
         </Card>
@@ -95,17 +116,34 @@ const VerifyEmail: React.FC = () => {
             <Mail size={32} />
           </div>
           <h2>{t('auth.verify_email_title')}</h2>
-          {masterCode 
-            ? <p><Trans i18nKey="auth.verify_email_master_desc" values={{ email }}>Nhập mã xác thực bên dưới để kích hoạt tài khoản <b>{email}</b> 🔑</Trans></p>
-            : <p><Trans i18nKey="auth.verify_email_desc" values={{ email }}>Chúng mình đã gửi mã xác thực tới <b>{email}</b> 📧</Trans></p>
-          }
+          {email ? (
+            masterCode
+              ? <p><Trans i18nKey="auth.verify_email_master_desc" values={{ email }}>Enter the verification code below to activate <b>{email}</b> 🔑</Trans></p>
+              : <p><Trans i18nKey="auth.verify_email_desc" values={{ email }}>We sent a verification code to <b>{email}</b> 📧</Trans></p>
+          ) : (
+            <p>{t('auth.verify_enter_email_desc', 'Enter your email address and the 6-digit verification code.')}</p>
+          )}
         </div>
 
         <form onSubmit={handleVerify} className="auth-form">
+          {!initialEmail && (
+            <div className="form-group">
+              <label>{t('auth.email')}</label>
+              <input
+                type="email"
+                placeholder="bunny@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </div>
+          )}
+
           <div className="form-group">
             <label>{t('auth.verify_code_label')}</label>
             <input
               type="text"
+              inputMode="numeric"
               placeholder="123456"
               value={token}
               onChange={(e) => setToken(e.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -115,7 +153,7 @@ const VerifyEmail: React.FC = () => {
             />
           </div>
 
-          <Button variant="primary" type="submit" disabled={isVerifying} className="auth-submit">
+          <Button variant="primary" type="submit" isLoading={isVerifying} disabled={isVerifying} className="auth-submit">
             {isVerifying ? t('common.loading') : t('auth.verify_now')}
           </Button>
         </form>
