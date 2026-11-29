@@ -52,3 +52,4 @@ Yêu cầu đăng nhập admin (`role = ADMIN`):
 3. **CORS:** `backend/src/main.ts` kiểm soát `ALLOWED_ORIGINS` dựa theo `SystemConfig.security.corsEnabled`; đã bật đầy đủ `GET, HEAD, PUT, POST, PATCH, DELETE, OPTIONS` và header `Accept-Language`.
 4. **An toàn DB Live:** File `backend/.env` local có thể trỏ trực tiếp Supabase live. Không chạy các lệnh reset/wipe DB; ưu tiên đọc schema tại `backend/prisma/schema.prisma`.
 5. **Knowledge Graph:** Có sẵn tại `backend/graphify-out/`. Chạy `npm run graphify:update` (hoặc `graphify update .`) sau khi sửa mã nguồn backend.
+6. **Danh sách lỗi & cải thiện đang mở:** Xem chi tiết tại [`docs/bugs/backend-backlog.md`](../bugs/backend-backlog.md).
