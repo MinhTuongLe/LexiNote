@@ -10,6 +10,13 @@ import Button from '../../components/Button';
 import './WelcomePage.css';
 import type { RootState } from '../../store';
 
+const WELCOME_SLIDE_META = [
+  { id: 'welcome', key: 'slide1', src: '/images/welcome_cover.png', alt: 'Welcome to LexiNote' },
+  { id: 'library', key: 'slide2', src: '/images/library_cover.png', alt: 'Library Setup' },
+  { id: 'study', key: 'slide3', src: '/images/study_cover.png', alt: 'Smart Study' },
+  { id: 'game', key: 'slide4', src: '/images/game_cover.png', alt: 'Mini Games' },
+] as const;
+
 const WelcomePage: React.FC = () => {
   const navigate = useNavigate();
   const { t } = useTranslation('welcome');
@@ -29,7 +36,9 @@ const WelcomePage: React.FC = () => {
     setIsFinishing(true);
 
     try {
-      const rawSettings = user?.settings || {};
+      const rawSettings = (user?.settings || {}) as Record<string, unknown> & {
+        preferences?: { hasSeenGuide?: boolean };
+      };
       const hasSeenRemotely = rawSettings.preferences?.hasSeenGuide === true || rawSettings.hasSeenGuide === true;
       if (!hasSeenRemotely) await updateSettings({ hasSeenGuide: true }).unwrap();
       markGuideAsSeenLocal(user);
@@ -41,7 +50,7 @@ const WelcomePage: React.FC = () => {
   };
 
   const handleNext = () => {
-    if (currentSlide < slides.length - 1) {
+    if (currentSlide < WELCOME_SLIDE_META.length - 1) {
       setCurrentSlide(prev => prev + 1);
     } else {
       handleFinish();
@@ -54,36 +63,7 @@ const WelcomePage: React.FC = () => {
     }
   };
 
-  const slides = [
-    {
-      id: 'welcome',
-      tag: t('slide1.tag'),
-      title: t('slide1.title'),
-      description: t('slide1.description'),
-      graphic: <img src="/images/welcome_cover.png" alt="Welcome to LexiNote" className="welcome-image" />
-    },
-    {
-      id: 'library',
-      tag: t('slide2.tag'),
-      title: t('slide2.title'),
-      description: t('slide2.description'),
-      graphic: <img src="/images/library_cover.png" alt="Library Setup" className="welcome-image" />
-    },
-    {
-      id: 'study',
-      tag: t('slide3.tag'),
-      title: t('slide3.title'),
-      description: t('slide3.description'),
-      graphic: <img src="/images/study_cover.png" alt="Smart Study" className="welcome-image" />
-    },
-    {
-      id: 'game',
-      tag: t('slide4.tag'),
-      title: t('slide4.title'),
-      description: t('slide4.description'),
-      graphic: <img src="/images/game_cover.png" alt="Mini Games" className="welcome-image" />
-    }
-  ];
+  const activeSlide = WELCOME_SLIDE_META[currentSlide];
 
   return (
     <div className="welcome-page-container">
@@ -95,9 +75,9 @@ const WelcomePage: React.FC = () => {
 
         {/* Left Side: Dynamic Visual Pane */}
         <div className="welcome-visual-pane">
-          {slides.map((s, idx) => (
+          {WELCOME_SLIDE_META.map((s, idx) => (
             <div key={s.id} className={`visual-scene-wrapper ${idx === currentSlide ? 'active' : ''} ${idx < currentSlide ? 'exit-left' : ''} ${idx > currentSlide ? 'exit-right' : ''}`}>
-              {s.graphic}
+              <img src={s.src} alt={s.alt} className="welcome-image" />
             </div>
           ))}
         </div>
@@ -105,19 +85,19 @@ const WelcomePage: React.FC = () => {
         {/* Right Side: Content Pane */}
         <div className="welcome-content-pane">
           <div className="welcome-text-area">
-            <div className="welcome-tag animate-fade-in-up">{slides[currentSlide].tag}</div>
-            <h1 className="welcome-title animate-fade-in-up delay-1">{slides[currentSlide].title}</h1>
-            <p className="welcome-desc animate-fade-in-up delay-2">{slides[currentSlide].description}</p>
+            <div className="welcome-tag animate-fade-in-up">{t(`${activeSlide.key}.tag`)}</div>
+            <h1 className="welcome-title animate-fade-in-up delay-1">{t(`${activeSlide.key}.title`)}</h1>
+            <p className="welcome-desc animate-fade-in-up delay-2">{t(`${activeSlide.key}.description`)}</p>
           </div>
 
           <div className="welcome-footer animate-fade-in-up delay-3">
             <div className="welcome-dots">
-              {slides.map((_, index) => (
+              {WELCOME_SLIDE_META.map((s, index) => (
                 <button
                   type="button"
-                  key={index} 
+                  key={s.id} 
                   className={`dot ${index === currentSlide ? 'active' : ''}`}
-                  aria-label={`${t('slide')} ${index + 1}`}
+                  aria-label={`${t('slide', 'Slide')} ${index + 1}`}
                   aria-current={index === currentSlide ? 'step' : undefined}
                   onClick={() => !isFinishing && setCurrentSlide(index)}
                 />
@@ -140,7 +120,7 @@ const WelcomePage: React.FC = () => {
                 disabled={isFinishing} 
                 className="w-btn-next"
               >
-                {currentSlide === slides.length - 1 ? (
+                {currentSlide === WELCOME_SLIDE_META.length - 1 ? (
                   <>{isFinishing ? t('processing') : t('start')} <Sparkles size={18} style={{ marginLeft: '6px' }}/></>
                 ) : (
                   <>{t('next')} <ChevronRight size={18} style={{ marginLeft: '6px' }}/></>

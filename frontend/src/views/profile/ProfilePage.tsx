@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { updateUser, logout } from '../../store/authSlice';
-import { useUpdateProfileMutation, useChangePasswordMutation, useDeactivateAccountMutation } from '../../store/apiSlice';
+import { apiSlice, useUpdateProfileMutation, useChangePasswordMutation, useDeactivateAccountMutation } from '../../store/apiSlice';
 import { useCuteDialog } from '../../context/useCuteDialog';
 import Button from '../../components/Button';
 import Card from '../../components/Card';
@@ -46,6 +46,13 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ onBack }) => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [changePassword, { isLoading: isChangingPassword }] = useChangePasswordMutation();
 
+  const openEditProfile = () => {
+    setFullName(user?.fullName || '');
+    setSelectedAvatar(user?.avatar || '🐰');
+    setProfile(user?.settings?.profile || {});
+    setIsEditingProfile(true);
+  };
+
   const handleSaveProfile = async () => {
     if (fullName.trim().length < 2) {
       showAlert(t('common.error'), t('profile.display_name_required', 'Please enter a display name.'), 'error');
@@ -64,9 +71,9 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ onBack }) => {
       }).unwrap();
       dispatch(updateUser(result.user));
       setIsEditingProfile(false);
-      showAlert('Updated! ✨', 'Your profile has been updated!', 'success');
+      showAlert(t('common.success'), t('profile.update_success', 'Your profile has been updated!'), 'success');
     } catch (error: unknown) {
-      showAlert('Error! 😿', getApiErrorMessage(error, 'Failed to update profile.'), 'error');
+      showAlert(t('common.error'), getApiErrorMessage(error, t('profile.update_error', 'Failed to update profile.')), 'error');
     }
   };
 
@@ -74,28 +81,32 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ onBack }) => {
     e.preventDefault();
 
     if (newPassword.length < 6) {
-      showAlert('Too Short! 🔑', 'Password must be at least 6 characters.', 'error');
+      showAlert(t('common.error'), t('auth.password_too_short', 'Password must be at least 6 characters.'), 'error');
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      showAlert('Mismatch! 🔑', 'New passwords do not match.', 'error');
+      showAlert(t('common.error'), t('auth.passwords_do_not_match', 'Passwords do not match.'), 'error');
       return;
     }
 
     try {
       await changePassword({ currentPassword, newPassword }).unwrap();
       
-      showAlert('Success! 🎉', 'Your password has been changed!', 'success');
+      showAlert(t('common.success'), t('profile.password_changed_success', 'Your password has been changed!'), 'success');
       setIsPasswordModalOpen(false);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
     } catch (error: unknown) {
-      showAlert('Error! 😿', getApiErrorMessage(error, 'Failed to change password.'), 'error');
+      showAlert(t('common.error'), getApiErrorMessage(error, t('profile.password_change_error', 'Failed to change password.')), 'error');
     }
   };
 
+  const savedProfile = user?.settings?.profile;
+  const hasSavedProfileFields = Boolean(
+    savedProfile?.bio || savedProfile?.phone || savedProfile?.location || savedProfile?.timezone,
+  );
 
   return (
     <div className="profile-page">
@@ -122,7 +133,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ onBack }) => {
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Your name"
+                placeholder={t('auth.fullname_placeholder', 'Your Name')}
               />
             </div>
 
@@ -170,64 +181,88 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ onBack }) => {
             </div>
 
             <div className="profile-edit-actions">
-              <Button variant="primary" onClick={handleSaveProfile} disabled={isUpdatingProfile}>
+              <Button variant="primary" onClick={handleSaveProfile} isLoading={isUpdatingProfile} disabled={isUpdatingProfile}>
                 <Check size={18} /> {isUpdatingProfile ? t('common.loading') : t('common.save')}
               </Button>
-              <Button variant="outline" onClick={() => {
-                setIsEditingProfile(false);
-                setFullName(user?.fullName || '');
-                setProfile(user?.settings?.profile || {});
-                setSelectedAvatar(user?.avatar || '🐰');
-              }}>
+              <Button variant="outline" onClick={() => setIsEditingProfile(false)}>
                 {t('common.cancel')}
               </Button>
             </div>
           </div>
         ) : (
-          <div className="profile-actions">
-            <Button variant="primary" onClick={() => setIsEditingProfile(true)}>
-              <Pencil size={18} /> {t('profile.edit_profile')}
-            </Button>
-            <Button variant="outline" onClick={() => setIsPasswordModalOpen(true)}>
-              <Lock size={18} /> {t('profile.change_password')}
-            </Button>
-          </div>
+          <>
+            {hasSavedProfileFields && (
+              <div className="profile-details-grid">
+                {savedProfile?.bio && (
+                  <div className="profile-detail-item full-width">
+                    <span className="profile-detail-label">{t('profile.bio', 'Bio')}</span>
+                    <span className="profile-detail-value">{savedProfile.bio}</span>
+                  </div>
+                )}
+                {savedProfile?.phone && (
+                  <div className="profile-detail-item">
+                    <span className="profile-detail-label">{t('profile.phone', 'Phone')}</span>
+                    <span className="profile-detail-value">{savedProfile.phone}</span>
+                  </div>
+                )}
+                {savedProfile?.location && (
+                  <div className="profile-detail-item">
+                    <span className="profile-detail-label">{t('profile.location', 'Location')}</span>
+                    <span className="profile-detail-value">{savedProfile.location}</span>
+                  </div>
+                )}
+                {savedProfile?.timezone && (
+                  <div className="profile-detail-item">
+                    <span className="profile-detail-label">{t('profile.timezone', 'Timezone')}</span>
+                    <span className="profile-detail-value">{savedProfile.timezone}</span>
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="profile-actions">
+              <Button variant="primary" onClick={openEditProfile}>
+                <Pencil size={18} /> {t('profile.edit_profile')}
+              </Button>
+              <Button variant="outline" onClick={() => setIsPasswordModalOpen(true)}>
+                <Lock size={18} /> {t('profile.change_password')}
+              </Button>
+            </div>
+          </>
         )}
       </Card>
 
       <Card className="profile-card danger-zone-card" style={{ marginTop: '20px', borderColor: '#ffeaa7' }}>
-        <div className="settings-group account-danger-group">
-          <div className="settings-header">
-            <ShieldAlert className="settings-icon" size={20} color="#ff7675" />
+        <div className="profile-danger-group">
+          <div className="profile-danger-header">
+            <ShieldAlert size={20} color="#ff7675" />
             <h4 style={{ color: '#ff7675', margin: 0 }}>{t('profile.danger_zone')}</h4>
           </div>
-          <div className="settings-content">
-            <div className="setting-item delete-data-item">
-              <div className="setting-label">
-                <span style={{ color: '#d63031', fontWeight: 'bold' }}>{t('profile.delete_all_data')}</span>
-                <p style={{ margin: 0, fontSize: '0.9rem', color: '#636e72' }}>{t('profile.delete_all_data_desc')}</p>
-              </div>
-              <Button 
-                variant="outline" 
-                onClick={() => showConfirm(
-                  t('profile.delete_confirm_title'),
-                  t('profile.delete_confirm_msg'),
-                  async () => {
-                    try {
-                      await deactivateAccount().unwrap();
-                      showAlert(t('common.success'), t('profile.delete_success_msg') || 'Tài khoản của bạn đã được xóa và đăng xuất!', 'success');
-                      dispatch(logout());
-                      navigate('/login');
-                    } catch (error: unknown) {
-                      showAlert(t('common.error'), getApiErrorMessage(error, 'Failed to delete data'), 'error');
-                    }
-                  }
-                )} 
-                style={{ borderColor: '#ff7675', color: '#ff7675' }}
-              >
-                <Trash2 size={16} /> {t('common.delete')}
-              </Button>
+          <div className="profile-danger-item">
+            <div className="profile-danger-label">
+              <span style={{ color: '#d63031', fontWeight: 'bold' }}>{t('profile.delete_all_data')}</span>
+              <p>{t('profile.delete_all_data_desc')}</p>
             </div>
+            <Button
+              variant="outline"
+              onClick={() => showConfirm(
+                t('profile.delete_confirm_title'),
+                t('profile.delete_confirm_msg'),
+                async () => {
+                  try {
+                    await deactivateAccount().unwrap();
+                    showAlert(t('common.success'), t('profile.delete_success_msg', 'Your account has been deleted and logged out.'), 'success');
+                    dispatch(logout());
+                    dispatch(apiSlice.util.resetApiState());
+                    navigate('/login');
+                  } catch (error: unknown) {
+                    showAlert(t('common.error'), getApiErrorMessage(error, t('profile.delete_error', 'Failed to delete data.')), 'error');
+                  }
+                }
+              )}
+              style={{ borderColor: 'var(--danger)', color: 'var(--danger)' }}
+            >
+              <Trash2 size={16} /> {t('common.delete')}
+            </Button>
           </div>
         </div>
       </Card>
@@ -264,7 +299,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ onBack }) => {
             <div className="password-input-wrapper">
               <input
                 type={showNewPassword ? 'text' : 'password'}
-                placeholder="At least 6 characters"
+                placeholder={t('auth.password_min_placeholder', 'At least 6 characters')}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 required

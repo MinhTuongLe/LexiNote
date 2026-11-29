@@ -47,6 +47,7 @@ export class SettingsService {
       profile: currentSettings.profile && typeof currentSettings.profile === 'object'
         ? currentSettings.profile
         : {},
+      language: typeof currentSettings.language === 'string' ? currentSettings.language : undefined,
     };
   }
 

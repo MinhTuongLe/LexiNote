@@ -1,16 +1,20 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import Card from '../../../../components/Card';
 import { Award, Lock, CheckCircle2 } from 'lucide-react';
 import { useGetUserAchievementsQuery, useUnlockAchievementMutation } from '../../../../store/apiSlice';
 import { mapAchievement } from '../../achievementUtils';
+import './AchievementsSection.css';
 
 interface AchievementsSectionProps {
   mounted?: boolean;
 }
 
 export const AchievementsSection: React.FC<AchievementsSectionProps> = ({ mounted }) => {
+  const { t } = useTranslation();
   const { data: userAchievementsData, isLoading, isError } = useGetUserAchievementsQuery();
   const [unlockAchievementApi] = useUnlockAchievementMutation();
+  const attemptedUnlockIdsRef = React.useRef<Set<string>>(new Set());
 
   const achievements = React.useMemo(
     () => (userAchievementsData?.achievements || []).map(mapAchievement),
@@ -18,91 +22,86 @@ export const AchievementsSection: React.FC<AchievementsSectionProps> = ({ mounte
   );
 
   React.useEffect(() => {
-    achievements.forEach(a => {
-      if (!a.unlocked && a.progress >= a.target) {
-        void unlockAchievementApi(a.id).unwrap().catch(() => undefined);
+    achievements.forEach((a) => {
+      if (!a.unlocked && a.progress >= a.target && !attemptedUnlockIdsRef.current.has(a.id)) {
+        attemptedUnlockIdsRef.current.add(a.id);
+        void unlockAchievementApi(a.id).unwrap().catch(() => {
+          attemptedUnlockIdsRef.current.delete(a.id);
+        });
       }
     });
   }, [achievements, unlockAchievementApi]);
 
-  const unlockedCount = achievements.filter(a => a.unlocked).length;
+  const unlockedCount = achievements.filter((a) => a.unlocked).length;
 
   if (isLoading) {
-    return <Card className="achievements-section-card"><p>Loading achievements...</p></Card>;
+    return (
+      <Card className="achievements-section-card">
+        <p>{t('stats.achievements_loading', 'Loading achievements...')}</p>
+      </Card>
+    );
   }
 
   if (isError) {
-    return <Card className="achievements-section-card"><p>Unable to load achievements.</p></Card>;
+    return (
+      <Card className="achievements-section-card">
+        <p>{t('stats.achievements_error', 'Unable to load achievements.')}</p>
+      </Card>
+    );
   }
 
   return (
-    <Card className={`achievements-section-card ${mounted ? 'mounted' : ''}`} style={{ marginTop: '20px' }}>
-      <div className="section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Award size={22} style={{ color: 'var(--primary)' }} />
-          <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800 }}>Achievements & Badges</h3>
+    <Card className={`achievements-section-card ${mounted ? 'mounted' : ''}`}>
+      <div className="achievements-header">
+        <div className="achievements-title-group">
+          <Award size={22} className="achievements-title-icon" />
+          <h3 className="achievements-title">{t('stats.achievements_title', 'Achievements & Badges')}</h3>
         </div>
-        <span style={{ fontSize: '0.8rem', fontWeight: 700, background: 'var(--secondary)', padding: '4px 12px', borderRadius: '20px', border: '1.5px solid var(--border)' }}>
-          {unlockedCount} / {achievements.length} Unlocked
+        <span className="achievements-count-pill">
+          {t('stats.achievements_unlocked_count', {
+            unlocked: unlockedCount,
+            total: achievements.length,
+            defaultValue: `${unlockedCount} / ${achievements.length} Unlocked`,
+          })}
         </span>
       </div>
 
-      <div className="achievements-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
-        {achievements.map((item) => {
-          return (
-            <div 
-              key={item.id} 
-              className={`achievement-badge-card ${item.unlocked ? 'unlocked' : 'locked'}`}
-              style={{
-                background: item.unlocked ? item.badgeColor : 'var(--background)',
-                border: '2px solid var(--border)',
-                borderRadius: '16px',
-                padding: '14px',
-                position: 'relative',
-                boxShadow: item.unlocked ? '3px 3px 0px var(--border)' : 'none',
-                opacity: item.unlocked ? 1 : 0.75,
-                transition: 'all 0.2s ease'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
-                <span style={{ fontSize: '2rem' }}>{item.icon}</span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {item.title}
-                    </h4>
-                    {item.unlocked ? (
-                      <CheckCircle2 size={16} style={{ color: '#00b894', flexShrink: 0 }} />
-                    ) : (
-                      <Lock size={14} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-                    )}
-                  </div>
-                  <p style={{ margin: '2px 0 0 0', fontSize: '0.75rem', color: 'var(--text-muted)', lineHeight: 1.2 }}>
-                    {item.desc}
-                  </p>
+      <div className="achievements-grid">
+        {achievements.map((item) => (
+          <div
+            key={item.id}
+            className={`achievement-badge-card ${item.unlocked ? 'unlocked' : 'locked'}`}
+            style={item.unlocked ? { background: item.badgeColor } : undefined}
+          >
+            <div className="achievement-badge-top">
+              <span className="achievement-badge-icon">{item.icon}</span>
+              <div className="achievement-badge-info">
+                <div className="achievement-badge-name-row">
+                  <h4 className="achievement-badge-name">{item.title}</h4>
+                  {item.unlocked ? (
+                    <CheckCircle2 size={16} className="achievement-status-unlocked" />
+                  ) : (
+                    <Lock size={14} className="achievement-status-locked" />
+                  )}
                 </div>
-              </div>
-
-              <div style={{ marginTop: '8px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', fontWeight: 700, marginBottom: '4px' }}>
-                  <span>Progress</span>
-                  <span>{item.current} / {item.target}</span>
-                </div>
-                <div style={{ height: '6px', background: 'rgba(0,0,0,0.08)', borderRadius: '10px', overflow: 'hidden' }}>
-                  <div 
-                    style={{ 
-                      height: '100%', 
-                      width: `${item.progressPercent}%`,
-                      background: item.unlocked ? '#00b894' : 'var(--primary)',
-                      borderRadius: '10px',
-                      transition: 'width 0.4s ease'
-                    }} 
-                  />
-                </div>
+                <p className="achievement-badge-desc">{item.desc}</p>
               </div>
             </div>
-          );
-        })}
+
+            <div className="achievement-progress-wrap">
+              <div className="achievement-progress-header">
+                <span>{t('stats.achievements_progress', 'Progress')}</span>
+                <span>{item.current} / {item.target}</span>
+              </div>
+              <div className="achievement-progress-track">
+                <div
+                  className="achievement-progress-fill"
+                  style={{ width: `${item.progressPercent}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
     </Card>
   );

@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import Card from '../../../../components/Card';
+import i18n from '../../../../i18n';
 import type { StudyStats } from '../../../../types';
 
 interface PerformanceDetailProps {
@@ -46,14 +47,27 @@ const PerformanceDetail: React.FC<PerformanceDetailProps> = ({ stats }) => {
                <p>{t('stats.accuracy_desc')}</p>
                
                <div className="accuracy-trend-mini">
-                  {(stats.accuracyByDay || stats.weeklyActivity.map((day) => ({ date: day.date, accuracy: day.count > 0 ? accuracy : 0 }))).map((day) => (
-                     <div key={day.date} className="trend-bar-wrapper">
-                        <div 
-                           className="trend-bar" 
-                           style={{ height: `${Math.max(0, Math.min(100, day.accuracy))}%` }}
-                        ></div>
-                     </div>
-                  ))}
+                  {(stats.accuracyByDay || stats.weeklyActivity.map((day) => ({ date: day.date, accuracy: day.count > 0 ? accuracy : 0 }))).map((day) => {
+                     const [y, m, d] = day.date.split('-').map(Number);
+                     const localDate = new Date(y, (m || 1) - 1, d || 1);
+                     const dayLabel = localDate.toLocaleDateString(i18n.language, { weekday: 'short' });
+                     const fullLabel = localDate.toLocaleDateString(i18n.language, { weekday: 'short', month: 'short', day: 'numeric' });
+                     const clamped = Math.round(Math.max(0, Math.min(100, day.accuracy)));
+                     return (
+                       <div
+                         key={day.date}
+                         className="trend-bar-wrapper"
+                         title={`${fullLabel}: ${clamped}%`}
+                         aria-label={`${fullLabel}: ${clamped}%`}
+                       >
+                          <div
+                             className="trend-bar"
+                             style={{ height: `${clamped}%` }}
+                          ></div>
+                          <span className="trend-day-label" style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: 4 }}>{dayLabel}</span>
+                       </div>
+                     );
+                  })}
                </div>
             </div>
          </Card>

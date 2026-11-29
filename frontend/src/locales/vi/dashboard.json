@@ -21,5 +21,9 @@
   "import_error": "Lỗi khi nhập từ từ file. 😿",
   "day_streak": "Chuỗi ngày học 🔥",
   "keep_going": "Hãy tiếp tục phát huy nhé!",
-  "word_match": "Nối từ ✨"
+  "stats_load_error": "Không thể tải dữ liệu tổng quan.",
+  "ai_extract_title": "Trích xuất AI",
+  "ai_extract_subtitle": "Trích xuất từ vựng thông minh bằng AI",
+  "decks_title": "Bộ Từ Vựng",
+  "decks_subtitle": "IELTS, TOEIC, IT Tech"
 }

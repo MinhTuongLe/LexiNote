@@ -4,6 +4,9 @@
   "next": "Tiếp theo",
   "start": "Bắt đầu ngay",
   "processing": "Đang vào...",
+  "slide": "Trang",
+  "error_title": "Không thể lưu thiết lập",
+  "error_desc": "Vui lòng thử lại nhé.",
   "slide1": {
     "tag": "👋 Xin chào!",
     "title": "Khởi đầu cùng LexiNote",

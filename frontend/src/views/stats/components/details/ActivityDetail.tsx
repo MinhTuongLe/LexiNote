@@ -1,30 +1,85 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSelector } from 'react-redux';
 import { ArrowLeft } from 'lucide-react';
 import Card from '../../../../components/Card';
 import Button from '../../../../components/Button';
 import i18n from '../../../../i18n';
 
 import { useGetStudyStatsQuery } from '../../../../store/apiSlice';
+import type { RootState } from '../../../../store';
 import type { StudyStats } from '../../../../types';
 
 interface ActivityDetailProps {
-  stats: StudyStats;
+  stats?: StudyStats;
 }
+
+const parseLocalDate = (dateStr: string): Date => {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+};
+
+const isImageAvatar = (avatar?: string | null): boolean =>
+  Boolean(avatar && /^(https?:\/\/|\/|data:image\/)/i.test(avatar.trim()));
 
 const ActivityDetail: React.FC<ActivityDetailProps> = ({ stats: initialStats }) => {
   const { t } = useTranslation();
+  const userAvatar = useSelector((state: RootState) => state.auth.user?.avatar);
   const [viewDate, setViewDate] = React.useState(new Date());
   const [showMonthPicker, setShowMonthPicker] = React.useState(false);
+  const monthPickerRef = useRef<HTMLDivElement>(null);
+
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth();
 
   // Fetch monthly data for the calendar
-  const { data: monthlyStats, isFetching } = useGetStudyStatsQuery({
+  const { data: monthlyStats, isLoading, isFetching, isError, refetch } = useGetStudyStatsQuery({
     year: viewDate.getFullYear(),
     month: viewDate.getMonth()
   });
 
-  // Use monthly data if available, fallback to initial stats
+  useEffect(() => {
+    if (!showMonthPicker) return undefined;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (monthPickerRef.current && !monthPickerRef.current.contains(event.target as Node)) {
+        setShowMonthPicker(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowMonthPicker(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showMonthPicker]);
+
   const activeStats = monthlyStats || initialStats;
+
+  if (isLoading && !activeStats) {
+    return (
+      <Card className="empty-stats-card">
+        <p>{t('common.loading')}</p>
+      </Card>
+    );
+  }
+
+  if (isError && !activeStats) {
+    return (
+      <Card className="empty-stats-card" role="alert">
+        <h2>{t('common.error')}</h2>
+        <p>{t('stats.load_error', 'Could not load your study statistics.')}</p>
+        <Button variant="outline" onClick={() => refetch()}>{t('common.retry', 'Retry')}</Button>
+      </Card>
+    );
+  }
+
+  if (!activeStats) return null;
 
   const handlePrevMonth = () => {
     setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1));
@@ -32,16 +87,21 @@ const ActivityDetail: React.FC<ActivityDetailProps> = ({ stats: initialStats }) 
   
   const handleNextMonth = () => {
     const next = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1);
-    if (next <= new Date()) setViewDate(next);
+    if (next <= new Date(currentYear, currentMonth, 1)) setViewDate(next);
   };
 
   const handleSelectMonth = (month: number) => {
+    if (viewDate.getFullYear() > currentYear || (viewDate.getFullYear() === currentYear && month > currentMonth)) {
+      return;
+    }
     setViewDate(new Date(viewDate.getFullYear(), month, 1));
     setShowMonthPicker(false);
   };
 
   const handleSelectYear = (year: number) => {
-    setViewDate(new Date(year, viewDate.getMonth(), 1));
+    if (year > currentYear) return;
+    const clampedMonth = year === currentYear && viewDate.getMonth() > currentMonth ? currentMonth : viewDate.getMonth();
+    setViewDate(new Date(year, clampedMonth, 1));
   };
 
   const daysInMonth = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0).getDate();
@@ -50,17 +110,30 @@ const ActivityDetail: React.FC<ActivityDetailProps> = ({ stats: initialStats }) 
 
   const monthName = viewDate.toLocaleDateString(i18n.language, { month: 'long' });
   const yearNum = viewDate.getFullYear();
-  const isCurrentMonth = viewDate.getMonth() === new Date().getMonth() && viewDate.getFullYear() === new Date().getFullYear();
+  const isCurrentMonth = viewDate.getMonth() === currentMonth && yearNum === currentYear;
 
   const studiedDaysCount = activeStats.monthlyStudiedDays ?? activeStats.weeklyActivity.filter((d) => d.count > 0).length;
-  const goalDays = activeStats.monthlyGoalDays ?? 20;
+  const goalDays = Math.max(activeStats.monthlyGoalDays ?? 20, 1);
   const goalPercent = Math.min((studiedDaysCount / goalDays) * 100, 100);
+  const selectableYears = [yearNum - 2, yearNum - 1, yearNum, yearNum + 1].filter((y) => y <= currentYear).slice(-3);
 
   return (
     <div className="detail-view animate-slide-up activity-diary">
+      {isError && (
+        <Card className="empty-stats-card" role="alert" style={{ marginBottom: 16 }}>
+          <p>{t('stats.load_error', 'Could not load your study statistics.')}</p>
+          <Button variant="outline" size="sm" onClick={() => refetch()}>{t('common.retry', 'Retry')}</Button>
+        </Card>
+      )}
       <div className="activity-top-row">
         <Card className="greeting-card pink-gradient">
-          <div className="avatar-placeholder">🐰</div>
+          <div className="avatar-placeholder">
+            {isImageAvatar(userAvatar) ? (
+              <img src={userAvatar} alt="Avatar" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
+            ) : (
+              userAvatar || '🐰'
+            )}
+          </div>
           <div className="greeting-text">
               <h2>{studiedDaysCount > 0 ? t('stats.good_job') : t('stats.start_journey')}</h2>
               <p>{studiedDaysCount > 0 
@@ -101,7 +174,23 @@ const ActivityDetail: React.FC<ActivityDetailProps> = ({ stats: initialStats }) 
                   <Button variant="ghost" size="sm" className="nav-arrow" onClick={handlePrevMonth}>
                     <ArrowLeft size={18} />
                   </Button>
-                  <div className="month-display" onClick={() => setShowMonthPicker(!showMonthPicker)}>
+                  <div
+                    ref={monthPickerRef}
+                    className="month-display"
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={showMonthPicker}
+                    aria-haspopup="dialog"
+                    onClick={() => setShowMonthPicker((open) => !open)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        setShowMonthPicker((open) => !open);
+                      } else if (event.key === 'Escape') {
+                        setShowMonthPicker(false);
+                      }
+                    }}
+                  >
                      <span className="current-month">{monthName}</span>
                      <span className="current-year">{yearNum}</span>
                      <ArrowLeft size={14} className="-rotate-90" />
@@ -109,16 +198,30 @@ const ActivityDetail: React.FC<ActivityDetailProps> = ({ stats: initialStats }) 
                      {showMonthPicker && (
                        <div className="month-picker-popup animate-pop-in" onClick={(e) => e.stopPropagation()}>
                           <div className="year-selector">
-                             {[yearNum - 1, yearNum, yearNum + 1].map(y => (
-                               <button key={y} className={`year-btn ${y === yearNum ? 'active' : ''}`} onClick={() => handleSelectYear(y)}>{y}</button>
+                             {selectableYears.map((y) => (
+                               <button
+                                 key={y}
+                                 type="button"
+                                 className={`year-btn ${y === yearNum ? 'active' : ''}`}
+                                 onClick={() => handleSelectYear(y)}
+                               >
+                                 {y}
+                               </button>
                              ))}
                           </div>
                           <div className="months-grid">
                              {Array.from({ length: 12 }).map((_, i) => {
                                const d = new Date(2000, i, 1);
                                const mName = d.toLocaleDateString(i18n.language, { month: 'short' });
+                               const isFutureMonth = yearNum > currentYear || (yearNum === currentYear && i > currentMonth);
                                return (
-                                 <button key={i} className={`month-btn ${i === viewDate.getMonth() ? 'active' : ''}`} onClick={() => handleSelectMonth(i)}>
+                                 <button
+                                   key={i}
+                                   type="button"
+                                   disabled={isFutureMonth}
+                                   className={`month-btn ${i === viewDate.getMonth() ? 'active' : ''}`}
+                                   onClick={() => handleSelectMonth(i)}
+                                 >
                                    {mName}
                                  </button>
                                );
@@ -206,7 +309,7 @@ const ActivityDetail: React.FC<ActivityDetailProps> = ({ stats: initialStats }) 
                     <div key={i} className="activity-log-item">
                       <div className="log-icon">✨</div>
                       <div className="log-text">
-                          <strong>{new Date(day.date).toLocaleDateString(i18n.language, { weekday: 'long' })}</strong>
+                          <strong>{parseLocalDate(day.date).toLocaleDateString(i18n.language, { weekday: 'long' })}</strong>
                           <p>{t('stats.reviewed_text', { count: day.count })}</p>
                       </div>
                     </div>

@@ -129,9 +129,10 @@ const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onBack }) => {
                 <label>{t('auth.reset_code_label')}</label>
                 <input
                   type="text"
+                  inputMode="numeric"
                   placeholder="123456"
                   value={resetCode}
-                  onChange={(e) => setResetCode(e.target.value)}
+                  onChange={(e) => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   required
                   maxLength={6}
                   className="code-input"
@@ -143,7 +144,7 @@ const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onBack }) => {
                 <div className="password-input-wrapper">
                   <input
                     type={showNewPassword ? 'text' : 'password'}
-                    placeholder="At least 6 characters"
+                    placeholder={t('auth.password_min_placeholder', 'At least 6 characters')}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     required
@@ -193,7 +194,7 @@ const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onBack }) => {
                   variant="outline" 
                   onClick={() => handleSendCode()} 
                   disabled={countdown > 0 || isSending}
-                  style={{ width: '100%', pointerEvents: countdown > 0 ? 'none' : 'auto' }}
+                  style={{ width: '100%' }}
                 >
                   {countdown > 0 ? t('auth.resend_timer', { count: countdown }) : t('auth.resend_code')}
                 </Button>

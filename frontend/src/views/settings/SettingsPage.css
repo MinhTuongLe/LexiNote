@@ -5,7 +5,7 @@
   max-width: 600px;
   margin: 0 auto;
   width: 100%;
-  animation: slideUp 0.4s ease-out;
+  animation: settings-slide-up 0.4s ease-out;
 }
 
 .settings-back {
@@ -429,7 +429,7 @@
   }
 }
 
-@keyframes slideUp {
+@keyframes settings-slide-up {
   from { opacity: 0; transform: translateY(20px); }
   to { opacity: 1; transform: translateY(0); }
 }

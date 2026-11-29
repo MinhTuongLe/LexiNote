@@ -29,6 +29,12 @@
   "selected_count": "Đã chọn {{count}}",
   "load_more": "Hiện thêm 🐰",
   "loading_more": "Đang tải... ✨",
+  "load_error": "Không thể tải danh sách từ vựng. Vui lòng thử lại.",
+  "listen_pronunciation": "Nghe phát âm",
+  "edit_word_title": "Sửa từ này",
+  "reset_word_title": "Đặt lại tiến độ từ này",
+  "delete_word_title": "Xóa từ này",
+  "select_word_aria": "Chọn {{word}}",
   "word_types": {
     "noun": "Danh từ",
     "verb": "Động từ",

@@ -20,5 +20,18 @@
   "paste_placeholder": "Paste from Excel here...\n\nExpects columns: word | meaning_vi | type | example",
   "import_all": "Import All ✨",
   "preview_count": "Preview ({{count}} words found)",
-  "more_words": "... and {{count}} more"
+  "more_words": "... and {{count}} more",
+  "phonetic": "Phonetic",
+  "audio_url": "Audio URL",
+  "synonyms": "Synonyms",
+  "antonyms": "Antonyms",
+  "required_error": "Word and Vietnamese meaning are required.",
+  "word_placeholder": "Enter word...",
+  "meaning_placeholder": "Vietnamese meaning...",
+  "comma_separated": "comma separated",
+  "example_placeholder": "How is it used?",
+  "invalid_file_type": "Please select a valid CSV or Excel file!",
+  "file_read_error": "Could not read this file. Please try another CSV or Excel file.",
+  "file_parse_error": "This file could not be parsed. Check its format and try again.",
+  "format_hint": "Format: word, meaning_vi, type, example"
 }

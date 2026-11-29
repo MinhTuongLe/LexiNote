@@ -10,6 +10,8 @@ import games from './en/games.json';
 import words from './en/words.json';
 import settings from './en/settings.json';
 import welcome from './en/welcome.json';
+import decks from './en/decks.json';
+import ai_extract from './en/ai_extract.json';
 
 const en = {
   common,
@@ -23,7 +25,9 @@ const en = {
   study,
   games,
   words,
-  settings
+  settings,
+  decks,
+  ai_extract
 };
 
 export default en;

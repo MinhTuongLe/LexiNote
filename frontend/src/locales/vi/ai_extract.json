@@ -1,0 +1,21 @@
+{
+  "modal_title": "✨ Trích Xuất Từ Vựng Thông Minh AI",
+  "heading": "Trích Xuất Từ Vựng Thông Minh Bằng AI",
+  "description": "Dán một đoạn văn bản, tin tức hoặc bài báo tiếng Anh bên dưới. AI sẽ tự động phân tích và trích xuất các từ vựng đắt giá kèm nghĩa theo ngữ cảnh.",
+  "input_label": "Đoạn văn bản đầu vào (Tiếng Anh):",
+  "input_placeholder": "Dán bài báo, đoạn văn hoặc bài luận tiếng Anh vào đây (vd: Resilience is the capacity to withstand or recover quickly from difficulties...)",
+  "max_words": "Số từ tối đa:",
+  "words_option": "{{count}} từ",
+  "extract_btn": "Trích Xuất Từ Vựng",
+  "analyzing": "AI đang phân tích ngữ cảnh và trích xuất từ vựng...",
+  "extracted_count": "Đã trích xuất {{count}} từ vựng đắt giá:",
+  "select_all": "Chọn tất cả",
+  "deselect_all": "Bỏ chọn tất cả",
+  "try_another": "Nhập văn bản khác",
+  "import_selected": "Thêm {{count}} từ vào Thư viện",
+  "empty_input": "Vui lòng nhập hoặc dán một đoạn văn bản tiếng Anh để AI trích xuất!",
+  "extract_error": "Không thể trích xuất từ vựng từ văn bản. Vui lòng thử lại!",
+  "no_selection": "Vui lòng chọn ít nhất 1 từ vựng để thêm vào thư viện!",
+  "import_success": "Đã thêm thành công {{count}} từ vựng mới vào Thư viện cá nhân của bạn!",
+  "import_error": "Không thể import từ vựng vào thư viện. Vui lòng thử lại!"
+}

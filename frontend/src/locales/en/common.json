@@ -19,5 +19,14 @@
   "logout_confirm_title": "Log out? 🐰",
   "logout_confirm_msg": "See you again soon!",
   "more": "more",
-  "info": "Info"
+  "info": "Info",
+  "retry": "Retry",
+  "close": "Close",
+  "close_dialog": "Close dialog",
+  "scroll_to_top": "Scroll to top",
+  "select_option": "Select an option",
+  "session_expired": "Your session has expired. Please log in again.",
+  "maintenance_title": "🚧 System Maintenance",
+  "maintenance_notice": "The system is under scheduled maintenance. Please try again later.",
+  "server_error": "Server returned an error. Please try again later."
 }

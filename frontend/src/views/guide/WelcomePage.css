@@ -245,7 +245,6 @@
     min-height: auto;
     max-width: 500px;
     overflow-y: auto;
-    padding-bottom: 80px; /* Safe area for bottom content */
   }
   .welcome-visual-pane {
     flex: 0 0 240px;

@@ -123,5 +123,13 @@
   "leaderboard_empty_title": "No players on the leaderboard this week!",
   "leaderboard_empty_desc": "Play the Match Game to claim the top spot!",
   "leaderboard_error": "Unable to load the leaderboard right now.",
+  "leaderboard_game_badge": "🎮 Match Game",
+  "you_label": "(You)",
+  "load_error": "Could not load your study statistics.",
+  "achievements_title": "Achievements & Badges",
+  "achievements_loading": "Loading achievements...",
+  "achievements_error": "Unable to load achievements.",
+  "achievements_unlocked_count": "{{unlocked}} / {{total}} Unlocked",
+  "achievements_progress": "Progress",
   "pts": "pts"
 }

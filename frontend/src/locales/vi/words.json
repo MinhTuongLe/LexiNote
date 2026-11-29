@@ -17,8 +17,21 @@
   "tab_upload": "Tải file lên",
   "tab_paste": "Dán dữ liệu",
   "upload_click_drag": "Nhấp hoặc kéo thả file CSV/Excel vào đây",
-  "paste_placeholder": "Dán dữ liệu từ Excel vào đây...&#10;&#10;Yêu cầu các cột: word | meaning_vi | type | example",
+  "paste_placeholder": "Dán dữ liệu từ Excel vào đây...\n\nYêu cầu các cột: word | meaning_vi | type | example",
   "import_all": "Nhập tất cả ✨",
   "preview_count": "Xem trước (tìm thấy {{count}} từ)",
-  "more_words": "... và {{count}} từ khác"
+  "more_words": "... và {{count}} từ khác",
+  "phonetic": "Phiên âm (IPA)",
+  "audio_url": "Liên kết âm thanh (Audio URL)",
+  "synonyms": "Từ đồng nghĩa",
+  "antonyms": "Từ trái nghĩa",
+  "required_error": "Vui lòng nhập từ vựng và nghĩa tiếng Việt.",
+  "word_placeholder": "Nhập từ tiếng Anh...",
+  "meaning_placeholder": "Nghĩa tiếng Việt...",
+  "comma_separated": "phân cách bằng dấu phẩy",
+  "example_placeholder": "Ví dụ cách dùng từ này...",
+  "invalid_file_type": "Vui lòng chọn tệp CSV hoặc Excel hợp lệ!",
+  "file_read_error": "Không thể đọc tệp này. Vui lòng thử tệp CSV hoặc Excel khác.",
+  "file_parse_error": "Không thể phân tích nội dung tệp. Hãy kiểm tra định dạng và thử lại.",
+  "format_hint": "Định dạng: word, meaning_vi, type, example"
 }

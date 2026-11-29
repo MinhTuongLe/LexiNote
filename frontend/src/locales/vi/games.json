@@ -7,5 +7,8 @@
   "game_win_desc": "Bạn đã ghép nối tất cả các từ thành công.",
   "play_again": "Chơi lại",
   "column_en": "Tiếng Anh 🇺🇸",
-  "column_vi": "Tiếng Việt 🇻🇳"
+  "column_vi": "Tiếng Việt 🇻🇳",
+  "load_error": "Không thể tải danh sách từ vựng cho trò chơi.",
+  "save_score_error": "Chưa thể lưu điểm lên bảng xếp hạng.",
+  "timer_label": "Thời gian: {{seconds}}s"
 }

@@ -1,5 +1,5 @@
 .skeleton {
-  background: var(--surface, #ffffff);
+  background: var(--card-bg, #ffffff);
   position: relative;
   overflow: hidden;
   border-radius: 16px;
@@ -11,21 +11,22 @@
   content: '';
   position: absolute;
   top: 0;
-  left: -100%;
+  left: 0;
   width: 50%;
   height: 100%;
+  transform: translateX(-120%);
   background: linear-gradient(
     90deg,
     transparent,
     rgba(255, 255, 255, 0.4),
     transparent
   );
-  animation: loading-shimmer 1.5s infinite;
+  animation: skeleton-shimmer 1.5s infinite;
 }
 
-@keyframes loading-shimmer {
+@keyframes skeleton-shimmer {
   100% {
-    left: 200%;
+    transform: translateX(320%);
   }
 }
 

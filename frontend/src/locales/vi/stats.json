@@ -123,5 +123,13 @@
   "leaderboard_empty_title": "Chưa có ai lên bảng tuần này!",
   "leaderboard_empty_desc": "Hãy tham gia chơi minigame Ghép từ để ghi danh đầu tiên nhé!",
   "leaderboard_error": "Không thể tải bảng xếp hạng lúc này.",
+  "leaderboard_game_badge": "🎮 Nối từ",
+  "you_label": "(Bạn)",
+  "load_error": "Không thể tải dữ liệu thống kê học tập.",
+  "achievements_title": "Thành Tựu & Huy Hiệu",
+  "achievements_loading": "Đang tải thành tựu...",
+  "achievements_error": "Không thể tải danh sách thành tựu.",
+  "achievements_unlocked_count": "Đã mở {{unlocked}} / {{total}}",
+  "achievements_progress": "Tiến độ",
   "pts": "đ"
 }

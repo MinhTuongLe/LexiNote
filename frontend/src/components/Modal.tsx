@@ -1,16 +1,19 @@
 import React, { useEffect, useId, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import './Modal.css';
 import { X } from 'lucide-react';
 
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
-  title: string;
+  title?: string;
   children: React.ReactNode;
 }
 
 const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
+  const { t } = useTranslation();
   const titleId = useId();
+  const hasTitle = Boolean(title && title.trim().length > 0);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -62,10 +65,23 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div ref={modalRef} className="modal-content cute-card" role="dialog" aria-modal="true" aria-labelledby={titleId} onMouseDown={(event) => event.stopPropagation()}>
+      <div
+        ref={modalRef}
+        className="modal-content cute-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={hasTitle ? titleId : undefined}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
         <div className="modal-header">
-          <h2 id={titleId}>{title}</h2>
-          <button ref={closeButtonRef} type="button" className="close-btn" onClick={onClose} aria-label="Close dialog">
+          {hasTitle ? <h2 id={titleId}>{title}</h2> : <span />}
+          <button
+            ref={closeButtonRef}
+            type="button"
+            className="close-btn"
+            onClick={onClose}
+            aria-label={t('common.close_dialog', 'Close dialog')}
+          >
             <X size={24} />
           </button>
         </div>

@@ -29,6 +29,12 @@
   "selected_count": "{{count}} selected",
   "load_more": "Load More 🐰",
   "loading_more": "Loading... ✨",
+  "load_error": "Could not load your vocabulary. Please try again.",
+  "listen_pronunciation": "Listen to pronunciation",
+  "edit_word_title": "Edit this word",
+  "reset_word_title": "Reset this word",
+  "delete_word_title": "Delete this word",
+  "select_word_aria": "Select {{word}}",
   "word_types": {
     "noun": "Noun",
     "verb": "Verb",

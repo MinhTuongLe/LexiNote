@@ -7,5 +7,8 @@
   "game_win_desc": "All words matched perfectly.",
   "play_again": "Play Again",
   "column_en": "English 🇺🇸",
-  "column_vi": "Vietnamese 🇻🇳"
+  "column_vi": "Vietnamese 🇻🇳",
+  "load_error": "Could not load vocabulary for Match Game.",
+  "save_score_error": "Could not save your score to the leaderboard.",
+  "timer_label": "Time: {{seconds}}s"
 }

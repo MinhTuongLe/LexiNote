@@ -61,7 +61,7 @@
   padding: 12px 16px;
   font-size: 0.9rem;
   font-family: inherit;
-  background: white;
+  background: var(--card-bg);
   transition: all 0.2s;
   color: var(--text);
 }
@@ -77,25 +77,33 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
 .ai-extract-max-words {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   font-size: 0.875rem;
   font-weight: 700;
   color: var(--text);
 }
 
-.ai-extract-select {
-  border: 2.5px solid var(--border);
-  border-radius: 10px;
+.ai-extract-cute-select {
+  width: 130px;
+}
+
+.ai-extract-cute-select .cute-select-trigger {
   padding: 6px 12px;
   font-size: 0.875rem;
+  border-width: 2.5px;
+}
+
+.ai-extract-loading-text {
+  font-size: 0.875rem;
   font-weight: 700;
-  background: white;
   color: var(--text);
 }
 
@@ -157,7 +165,7 @@
   padding: 12px;
   border: 2.5px solid var(--border);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--card-bg);
   cursor: pointer;
   transition: all 0.2s;
   box-shadow: 2px 2px 0px var(--border);
@@ -191,6 +199,7 @@
 .ai-extract-word-row1 {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 

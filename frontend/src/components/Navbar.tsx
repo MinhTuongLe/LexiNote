@@ -3,11 +3,39 @@ import { BookOpen, Trophy, Plus, LogOut, User as UserIcon, Settings, Layers } fr
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { logout } from '../store/authSlice';
-import { useLogoutServerMutation } from '../store/apiSlice';
+import { apiSlice, useLogoutServerMutation } from '../store/apiSlice';
 import { useTranslation } from 'react-i18next';
 import { useCuteDialog } from '../context/useCuteDialog';
 import type { RootState } from '../store';
 import './Navbar.css';
+
+const isImageUrl = (value?: string | null): boolean =>
+  Boolean(value && /^(https?:\/\/|\/|data:image\/)/i.test(value.trim()));
+
+const NavLinks: React.FC = () => {
+  const { t } = useTranslation();
+
+  return (
+    <>
+      <NavLink to="/dashboard" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+        <BookOpen size={24} className="nav-icon" />
+        <span>{t('nav.dashboard')}</span>
+      </NavLink>
+      <NavLink to="/library" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+        <Plus size={24} className="nav-icon" />
+        <span>{t('nav.library')}</span>
+      </NavLink>
+      <NavLink to="/decks" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+        <Layers size={24} className="nav-icon" />
+        <span>{t('nav.decks')}</span>
+      </NavLink>
+      <NavLink to="/stats" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+        <Trophy size={24} className="nav-icon" />
+        <span>{t('nav.stats')}</span>
+      </NavLink>
+    </>
+  );
+};
 
 const Navbar: React.FC = () => {
   const navigate = useNavigate();
@@ -18,13 +46,18 @@ const Navbar: React.FC = () => {
   const [logoutServer] = useLogoutServerMutation();
   const [showDropdown, setShowDropdown] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [avatarLoadError, setAvatarLoadError] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setAvatarLoadError(false);
+  }, [user?.avatar]);
 
   useEffect(() => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 20);
     };
-    window.addEventListener('scroll', handleScroll);
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
@@ -34,9 +67,18 @@ const Navbar: React.FC = () => {
         setShowDropdown(false);
       }
     };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowDropdown(false);
+      }
+    };
 
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const handleLogout = () => {
@@ -50,32 +92,25 @@ const Navbar: React.FC = () => {
           console.warn('Failed to logout on server, still logging out locally', err);
         } finally {
           dispatch(logout());
+          dispatch(apiSlice.util.resetApiState());
           setShowDropdown(false);
         }
       }
     );
   };
 
-  const NavLinks = () => (
-    <>
-      <NavLink to="/dashboard" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-        <BookOpen size={24} className="nav-icon" />
-        <span>{t('nav.dashboard')}</span>
-      </NavLink>
-      <NavLink to="/library" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-        <Plus size={24} className="nav-icon" />
-        <span>{t('nav.library')}</span>
-      </NavLink>
-      <NavLink to="/decks" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-        <Layers size={24} className="nav-icon" />
-        <span>Bộ từ vựng</span>
-      </NavLink>
-      <NavLink to="/stats" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-        <Trophy size={24} className="nav-icon" />
-        <span>{t('nav.stats')}</span>
-      </NavLink>
-    </>
-  );
+  const renderAvatar = () => {
+    if (isImageUrl(user?.avatar) && !avatarLoadError) {
+      return (
+        <img
+          src={user?.avatar}
+          alt={user?.fullName || 'Avatar'}
+          onError={() => setAvatarLoadError(true)}
+        />
+      );
+    }
+    return user?.avatar && !isImageUrl(user.avatar) ? user.avatar : '🐰';
+  };
 
   return (
     <>
@@ -103,7 +138,7 @@ const Navbar: React.FC = () => {
                   aria-haspopup="menu"
                 >
                   <span className="user-name" style={{ maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.fullName}</span>
-                  <div className="user-avatar">{user?.avatar || '🐰'}</div>
+                  <div className="user-avatar">{renderAvatar()}</div>
                 </button>
                 
                 {showDropdown && (
