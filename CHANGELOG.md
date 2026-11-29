@@ -9,20 +9,65 @@ and this project adheres to Semantic Versioning as it matures.
 
 ## [Unreleased]
 
-### Added
-
-- Client weekly leaderboard integration with Top 3 podium and Top 10 results.
-- A Postman collection covering client and dashboard APIs with automatic token capture after login.
-- Root and application-specific setup documentation, including Swagger UI and OpenAPI JSON URLs.
-
-### Changed
-
-- Corrected the documented backend runtime from Express to Fastify.
-- Documented separate `/api/v1/client` and `/api/v1/dashboard` API namespaces.
+### ✨ Added
+- **Round-2 Full-Stack Audit Backlogs (`docs/bugs/`)** — Added comprehensive `backend-backlog.md` (security, data integrity, Prisma, API & tooling) alongside updated Round-2 audits for `frontend-backlog.md` and `dashboard-backlog.md`.
 
 ---
 
-## 🚀 [Released / Latest] — 2026-05-16
+## 🚀 [Released / Latest] — 2026-11-28 to 2026-11-29
+
+### ✨ Added
+- **Centralized Documentation Hub (`docs/`)** — Reorganized architecture, `frontend/`, `dashboard/`, `backend/`, Postman, and bug backlog docs under `docs/` with unified `P0`–`P3` priority and tag conventions.
+- **Client Study, Theme & Audio Features (`frontend/`, `backend/`)** — Added weak-word study mode (`/study?mode=weak`), backend-synced language preference (`PATCH /settings`), TTS voice/rate/pitch controls, Dark Mode toggle, extended profile/word metadata display, and Web Audio API sound effects replacing external CDN audio.
+- **Dashboard Auth, Moderation & Lifecycle Features (`dashboard/`, `backend/`)** — Added admin `/auth/refresh`, `/auth/logout`, password reset/change, and active session management endpoints; added Moderation batch-reject & Save & Approve, Profile avatar/password/session management, CSV formula-injection neutralization, `ErrorBoundary`, and `Pagination` page-size selector.
+
+### 🔧 Changed
+- **Frontend Performance & i18n Parity (`frontend/`)** — Extracted `DashboardPage` from `App.tsx`, added `React.lazy` route/modal splitting and dynamic `xlsx` import, chunked bulk word import/delete to 100 items, debounced search and monthly goal inputs, and achieved full EN/VI translation parity.
+- **Dashboard Overhaul & Consistency (`dashboard/`, `backend/`)** — Switched Moderation to server-side filtering, wired real Overview activity feeds and custom date ranges (removing hardcoded KPIs), expanded User/Deck/Word/Audit/Trash filters & bulk actions, enabled compact table density, and unified 100% English admin copy.
+- **Tooling & Dead-Code Cleanup** — Removed legacy Axios/React Query/`AuthContext` leftovers from `dashboard/`, removed unused Vite template assets across `frontend/` and `dashboard/`, compressed dashboard public logos, aligned Dashboard TypeScript to `~5.9.3`, added Vitest specs, and pruned completed E2E bug reports and resolved backlog tasks.
+
+### 🐛 Fixed
+- **Client Auth, Study & UI Reliability (`frontend/`)** — Added single-flight refresh token mutex in `apiSlice`, snapshotted `StudyMode` review queue and escaped Writing regex, moved `MatchGame` completion side effects out of state updaters, memoized `DialogContext`, fixed emoji avatar 404s on `LeaderboardSection`, corrected mastery denominator math, and fixed CSS keyframe collisions, WCAG contrast, mobile overflows, and `CuteSelect` checkmark encoding.
+- **Dashboard Critical & Logic Bugs (`dashboard/`, `backend/`)** — Added mutex-guarded 401 refresh, safe `localStorage` parsing, `ProtectedRoute` role verification, and self-lockout guards; stripped non-whitelisted `timestamp` from `PATCH /config`, fixed `REQ/MIN` unit and maintenance/cleanup confirmations, removed dangerous word-delete fallback and fake success toasts in Moderation, fixed `ReModal` scrolling/nested stack/ARIA, portal `Tooltip`, double scrollbars, safe archive restoration, actor/IP audit logging, and `getDistinctWordTypes` blank handling.
+
+---
+
+## 🛡️ [Curated Decks, Maintenance Mode & Hardening] — 2026-10-04 to 2026-10-19
+
+### ✨ Added
+- **Curated Vocabulary Decks (`frontend/`, `dashboard/`, `backend/`)** — Added `Deck` and `DeckWord` models, client `DecksPage` & `DeckDetailModal` for browsing and importing curated word lists, and `DeckAdminModule` / `DeckManagementPage` for admin deck CRUD.
+- **AI Vocabulary Extraction (`frontend/`, `backend/`)** — Added `POST /words/ai-extract` (`AiExtractDto`) and `AiExtractModal` for extracting vocabulary candidates from English text passages.
+- **Maintenance Mode, Health & Cleaners (`frontend/`, `dashboard/`, `backend/`)** — Added global `SystemMaintenanceGuard` (with HTTP `503` client maintenance notices), live server health metrics in `OverviewPage`, and `CleanersController` for purging expired tokens and orphaned records.
+- **Admin CSV Exports & Analytics Utils (`dashboard/`, `backend/`)** — Added CSV export endpoints/DTOs for Users, Words, Audit Logs, Archives, and Analytics alongside unit-tested lexical clustering and analytics helpers.
+- **Validation & Unit Test Expansion** — Introduced strict query/action DTOs across moderation, words, users, decks, audit, and auth; added unit tests for `Button`, `CuteSelect`, `Modal`, `SystemConfigPage`, and `wordTypeUtils`.
+
+### 🔧 Changed
+- **Backend Security & Hardening (`backend/`)** — Added public schema access hardening migration, strengthened production CORS and DTO array-size limits, enforced secure password lengths in admin seeding scripts, and cleaned up deprecated dashboard API files.
+- **Code Maintainability & Error Handling** — Standardized word-type normalization (`wordTypeUtils`), improved alert types and error feedback across client views, and refactored dashboard/backend modules.
+
+### 🐛 Fixed
+- **Dashboard E2E & Responsive Polish (`dashboard/`, `backend/`)** — Fixed ease-factor math display, `EmailPreviewModal` layout alignment, `Ctrl+K` quick-search focus, mobile header wrapping, dark mode overview styling, and unban confirmation modal variant.
+
+---
+
+## 🏆 [Admin Dashboard Launch, Moderation & Gamification] — 2026-09-15 to 2026-09-27
+
+### ✨ Added
+- **Admin Dashboard Portal (`dashboard/`, `backend/src/dashboard/`)** — Launched the standalone React 19 + Tailwind CSS 4 + shadcn/Base UI + RTK Query admin application (`OverviewPage`, `UserManagementPage`, `WordLibraryPage`, `ModerationPage`, `AuditLogPage`, `TrashPage`, `SystemConfigPage`, `ProfilePage`, `SettingsPage`) backed by `/api/v1/dashboard` NestJS modules.
+- **User Moderation & Rich Vocabulary Attributes** — Added `banReason`, `/ban` & `/unban` APIs, `BanUserModal`, expanded `ModerationStatus` (`APPROVED`, `PENDING`, `REJECTED`, `NEEDS_EDIT`), moderation reject & request-edit flows with audit logs and emails, word ownership transfer modal, and IPA `phonetic` + `audioUrl` fields.
+- **Achievements, Weekly Leaderboard & TTS (`frontend/`, `backend/`)** — Added `AchievementModule` & `AchievementsSection` with confetti animations, `GameModule` & weekly leaderboard (Top 3 podium + Top 10 results), and client Web Speech TTS playback.
+- **Transactional Email Engine (`backend/src/common/mail/`)** — Built `MailService` and HTML email templates supporting Brevo HTTP API and Nodemailer SMTP fallbacks for email verification, password reset, account ban, and word moderation notices.
+- **Postman Collection & API Docs** — Added a full Client + Dashboard Postman collection with automatic token capture, Swagger UI / OpenAPI JSON setup docs, and separate `/api/v1/client` & `/api/v1/dashboard` namespace documentation.
+
+### 🔧 Changed
+- **Documentation & Deployment Configs** — Corrected documented backend runtime from Express to Fastify, and added `.env.example` templates and Vercel deployment configurations.
+
+### 🔩 Chore
+- **Knowledge Graph & Test Setup** — Integrated Graphify codebase analysis tooling (`backend/graphify-out/`) and added initial frontend/backend test suites.
+
+---
+
+## 📊 [Statistics, Profile & SRS Refinement] — 2026-05-16
 
 ### ✨ Added
 - **Comprehensive Statistics Dashboard** — A new analytics suite featuring streak tracking, weekly activity charts, learning progress segmentation (Mastered/Learning/New), category-specific insights, and deep-dive detail views for activity and mastery.
