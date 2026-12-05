@@ -159,6 +159,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                   <label className="cute-switch">
                     <input
                       type="checkbox"
+                      aria-label={t('profile.sound_effects') || t('profile.minigame_sounds')}
                       checked={isSoundEnabled}
                       onChange={(e) => {
                         void saveSettings({ soundEnabled: e.target.checked });
@@ -176,6 +177,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                   <label className="cute-switch">
                     <input
                       type="checkbox"
+                      aria-label={t('settings.dark_theme', 'Dark theme')}
                       checked={isDarkTheme}
                       onChange={(e) => {
                         void saveSettings({ darkTheme: e.target.checked });
@@ -187,7 +189,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
 
                 <div className="setting-item">
                   <div className="setting-label">
-                    <span>{t('settings.monthly_goal_title', 'Monthly study goal')}</span>
+                    <label htmlFor="settings-monthly-goal">{t('settings.monthly_goal_title', 'Monthly study goal')}</label>
                     <p>{t('settings.monthly_goal_desc', 'Number of active study days to target each month (1–31).')}</p>
                     {goalError && (
                       <p role="alert" style={{ color: 'var(--danger)', marginTop: 4, fontWeight: 600 }}>
@@ -196,7 +198,9 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                     )}
                   </div>
                   <input
+                    id="settings-monthly-goal"
                     type="number"
+                    aria-label={t('settings.monthly_goal_title', 'Monthly study goal')}
                     min={1}
                     max={31}
                     value={displayedGoal}

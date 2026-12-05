@@ -32,9 +32,15 @@ const TypesDetail: React.FC<TypesDetailProps> = ({ stats }) => {
   const userSettings = useSelector((state: RootState) => state.auth.user?.settings);
 
   const sortedTypes = [...stats.typesBreakdown].sort((a, b) => {
-    const ratioA = a.total > 0 ? a.mastered / a.total : 0;
-    const ratioB = b.total > 0 ? b.mastered / b.total : 0;
-    return ratioB - ratioA;
+    const masteredRatioA = a.total > 0 ? a.mastered / a.total : 0;
+    const masteredRatioB = b.total > 0 ? b.mastered / b.total : 0;
+    if (masteredRatioB !== masteredRatioA) return masteredRatioB - masteredRatioA;
+
+    const learningRatioA = a.total > 0 ? a.learning / a.total : 0;
+    const learningRatioB = b.total > 0 ? b.learning / b.total : 0;
+    if (learningRatioB !== learningRatioA) return learningRatioB - learningRatioA;
+
+    return b.total - a.total;
   });
 
   return (

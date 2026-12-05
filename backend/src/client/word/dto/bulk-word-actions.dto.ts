@@ -5,9 +5,11 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUrl,
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 
@@ -46,8 +48,13 @@ export class ImportedWordDto {
   phonetic?: string;
 
   @IsOptional()
+  @ValidateIf((_, value) => value !== undefined && value !== null && value !== '')
   @IsString()
   @MaxLength(2000)
+  @IsUrl(
+    { protocols: ['http', 'https'], require_protocol: true },
+    { message: 'audioUrl must be a valid http or https URL' },
+  )
   audioUrl?: string;
 
   @IsOptional()

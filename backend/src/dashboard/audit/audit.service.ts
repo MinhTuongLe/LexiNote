@@ -120,38 +120,29 @@ export class AuditService {
       }
     }
 
-    try {
-      const [logs, total] = await Promise.all([
-        this.prisma.auditLog.findMany({
-          where,
-          skip,
-          take: limit,
-          orderBy: { createdAt: 'desc' },
-        }),
-        this.prisma.auditLog.count({ where }),
-      ]);
-
-      return {
-        data: logs.map((l) => ({
-          ...l,
-          createdAt: l.createdAt
-            ? l.createdAt.toString()
-            : Date.now().toString(),
-        })),
-        meta: {
-          total,
-          page,
-          limit,
-          totalPages: Math.ceil(total / limit),
-        },
-      };
-    } catch {
-      // Fallback empty if table query fails
-    }
+    const [logs, total] = await Promise.all([
+      this.prisma.auditLog.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.auditLog.count({ where }),
+    ]);
 
     return {
-      data: [],
-      meta: { total: 0, page: 1, limit: 20, totalPages: 1 },
+      data: logs.map((l) => ({
+        ...l,
+        createdAt: l.createdAt
+          ? l.createdAt.toString()
+          : Date.now().toString(),
+      })),
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
     };
   }
 
@@ -172,6 +163,7 @@ export class AuditService {
     const logs = await this.prisma.auditLog.findMany({
       where,
       orderBy: { createdAt: 'desc' },
+      take: 10_000,
     });
 
     return logs.map((log) => ({
@@ -192,6 +184,7 @@ export class AuditService {
   async exportArchiveLogs() {
     const archives = await this.prisma.archive.findMany({
       orderBy: { id: 'desc' },
+      take: 10_000,
     });
 
     return archives.map((archive) => ({
@@ -210,28 +203,49 @@ export class AuditService {
     }
 
     if (search && search.trim()) {
-      const normalized = search.trim().toLowerCase();
-      const all = await this.prisma.archive.findMany({
-        where,
-        orderBy: { id: 'desc' },
-      });
-      const filtered = all.filter((item) => {
-        const recordText = JSON.stringify(
-          item.originalRecord ?? '',
-        ).toLowerCase();
-        const idText = String(item.id);
-        const modelText = (item.fromModel || '').toLowerCase();
-        return (
-          recordText.includes(normalized) ||
-          idText.includes(normalized) ||
-          modelText.includes(normalized)
-        );
-      });
-      const total = filtered.length;
-      const start = (page - 1) * limit;
-      const sliced = filtered.slice(start, start + limit);
+      const pattern = `%${search.trim()}%`;
+      const skip = (page - 1) * limit;
+      const modelCondition =
+        model && model !== 'ALL'
+          ? Prisma.sql`AND LOWER("fromModel") = LOWER(${model})`
+          : Prisma.empty;
+
+      const [rows, countRows] = await Promise.all([
+        this.prisma.$queryRaw<
+          Array<{
+            id: number;
+            createdAt: bigint | null;
+            fromModel: string | null;
+            originalRecord: unknown;
+            originalRecordId: string | null;
+          }>
+        >`
+          SELECT id, "createdAt", "fromModel", "originalRecord", "originalRecordId"
+          FROM "archive"
+          WHERE (
+            CAST("originalRecord" AS TEXT) ILIKE ${pattern}
+            OR CAST(id AS TEXT) ILIKE ${pattern}
+            OR COALESCE("fromModel", '') ILIKE ${pattern}
+          )
+          ${modelCondition}
+          ORDER BY id DESC
+          LIMIT ${limit} OFFSET ${skip}
+        `,
+        this.prisma.$queryRaw<Array<{ total: number }>>`
+          SELECT COUNT(*)::int AS total
+          FROM "archive"
+          WHERE (
+            CAST("originalRecord" AS TEXT) ILIKE ${pattern}
+            OR CAST(id AS TEXT) ILIKE ${pattern}
+            OR COALESCE("fromModel", '') ILIKE ${pattern}
+          )
+          ${modelCondition}
+        `,
+      ]);
+
+      const total = countRows[0]?.total ?? 0;
       return {
-        data: sliced.map((a) => ({
+        data: rows.map((a) => ({
           ...a,
           createdAt: a.createdAt ? a.createdAt.toString() : null,
         })),
@@ -384,9 +398,17 @@ export class AuditService {
   }
 
   async deleteArchiveRecord(archiveId: number, actor?: AuditActor) {
-    const deleted = await this.prisma.archive.delete({
-      where: { id: archiveId },
-    });
+    let deleted;
+    try {
+      deleted = await this.prisma.archive.delete({
+        where: { id: archiveId },
+      });
+    } catch (error: any) {
+      if (error?.code === 'P2025') {
+        throw new NotFoundException('Archive record not found.');
+      }
+      throw error;
+    }
     await this.logAction({
       ...this.buildActorFields(actor),
       action: 'ARCHIVE_PERMANENT_DELETE',

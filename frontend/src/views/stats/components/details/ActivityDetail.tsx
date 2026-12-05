@@ -27,7 +27,9 @@ const ActivityDetail: React.FC<ActivityDetailProps> = ({ stats: initialStats }) 
   const userAvatar = useSelector((state: RootState) => state.auth.user?.avatar);
   const [viewDate, setViewDate] = React.useState(new Date());
   const [showMonthPicker, setShowMonthPicker] = React.useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = React.useState<string | null>(null);
   const monthPickerRef = useRef<HTMLDivElement>(null);
+  const avatarLoadError = Boolean(userAvatar && failedAvatarUrl === userAvatar);
 
   const now = new Date();
   const currentYear = now.getFullYear();
@@ -128,10 +130,15 @@ const ActivityDetail: React.FC<ActivityDetailProps> = ({ stats: initialStats }) 
       <div className="activity-top-row">
         <Card className="greeting-card pink-gradient">
           <div className="avatar-placeholder">
-            {isImageAvatar(userAvatar) ? (
-              <img src={userAvatar} alt="Avatar" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
+            {isImageAvatar(userAvatar) && !avatarLoadError ? (
+              <img
+                src={userAvatar}
+                alt="Avatar"
+                style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }}
+                onError={() => setFailedAvatarUrl(userAvatar || null)}
+              />
             ) : (
-              userAvatar || '🐰'
+              userAvatar && !isImageAvatar(userAvatar) ? userAvatar : '🐰'
             )}
           </div>
           <div className="greeting-text">
@@ -171,32 +178,40 @@ const ActivityDetail: React.FC<ActivityDetailProps> = ({ stats: initialStats }) 
             <div className="calendar-v2-header">
                <h3>{t('stats.month_calendar')}</h3>
                <div className="month-nav-v2">
-                  <Button variant="ghost" size="sm" className="nav-arrow" onClick={handlePrevMonth}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="nav-arrow"
+                    aria-label={t('stats.prev_month', 'Previous month')}
+                    onClick={handlePrevMonth}
+                  >
                     <ArrowLeft size={18} />
                   </Button>
-                  <div
-                    ref={monthPickerRef}
-                    className="month-display"
-                    role="button"
-                    tabIndex={0}
-                    aria-expanded={showMonthPicker}
-                    aria-haspopup="dialog"
-                    onClick={() => setShowMonthPicker((open) => !open)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        setShowMonthPicker((open) => !open);
-                      } else if (event.key === 'Escape') {
-                        setShowMonthPicker(false);
-                      }
-                    }}
-                  >
-                     <span className="current-month">{monthName}</span>
-                     <span className="current-year">{yearNum}</span>
-                     <ArrowLeft size={14} className="-rotate-90" />
+                  <div ref={monthPickerRef} className="month-display" style={{ position: 'relative' }}>
+                     <button
+                       type="button"
+                       aria-expanded={showMonthPicker}
+                       aria-haspopup="dialog"
+                       onClick={() => setShowMonthPicker((open) => !open)}
+                       style={{
+                         display: 'inline-flex',
+                         alignItems: 'center',
+                         gap: '6px',
+                         background: 'transparent',
+                         border: 'none',
+                         color: 'inherit',
+                         font: 'inherit',
+                         cursor: 'pointer',
+                         padding: 0,
+                       }}
+                     >
+                       <span className="current-month">{monthName}</span>
+                       <span className="current-year">{yearNum}</span>
+                       <ArrowLeft size={14} className="-rotate-90" />
+                     </button>
                      
                      {showMonthPicker && (
-                       <div className="month-picker-popup animate-pop-in" onClick={(e) => e.stopPropagation()}>
+                       <div className="month-picker-popup animate-pop-in">
                           <div className="year-selector">
                              {selectableYears.map((y) => (
                                <button
@@ -230,7 +245,14 @@ const ActivityDetail: React.FC<ActivityDetailProps> = ({ stats: initialStats }) 
                        </div>
                      )}
                   </div>
-                  <Button variant="ghost" size="sm" className="nav-arrow" onClick={handleNextMonth} disabled={isCurrentMonth}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="nav-arrow"
+                    aria-label={t('stats.next_month', 'Next month')}
+                    onClick={handleNextMonth}
+                    disabled={isCurrentMonth}
+                  >
                     <ArrowLeft size={18} className="rotate-180" />
                   </Button>
                </div>

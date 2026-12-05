@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { WORD_TYPES } from '../constants/wordTypes';
 import { useGetSettingsQuery } from '../store/apiSlice';
@@ -24,6 +24,14 @@ const WordForm: React.FC<WordFormProps> = ({
 }) => {
   const { data: settingsData } = useGetSettingsQuery(undefined, { skip: Boolean(customWordTypes) });
   const { t } = useTranslation();
+  const idPrefix = useId();
+  const wordInputId = `${idPrefix}-word`;
+  const meaningInputId = `${idPrefix}-meaning`;
+  const phoneticInputId = `${idPrefix}-phonetic`;
+  const audioUrlInputId = `${idPrefix}-audio-url`;
+  const synonymsInputId = `${idPrefix}-synonyms`;
+  const antonymsInputId = `${idPrefix}-antonyms`;
+  const exampleInputId = `${idPrefix}-example`;
   const [formData, setFormData] = useState<CreateWordDTO>(initialData || {
     word: '',
     meaningVi: '',
@@ -63,6 +71,16 @@ const WordForm: React.FC<WordFormProps> = ({
       setValidationError(t('words.required_error', 'Word and Vietnamese meaning are required.'));
       return;
     }
+    const synonyms = synonymsText
+      .split(',')
+      .map((value) => value.trim().slice(0, 100))
+      .filter(Boolean)
+      .slice(0, 20);
+    const antonyms = antonymsText
+      .split(',')
+      .map((value) => value.trim().slice(0, 100))
+      .filter(Boolean)
+      .slice(0, 20);
     setValidationError('');
     onSubmit({
       word,
@@ -71,18 +89,20 @@ const WordForm: React.FC<WordFormProps> = ({
       phonetic: formData.phonetic?.trim(),
       audioUrl: formData.audioUrl?.trim(),
       example: formData.example?.trim(),
-      synonyms: synonymsText.split(',').map((value) => value.trim()).filter(Boolean),
-      antonyms: antonymsText.split(',').map((value) => value.trim()).filter(Boolean),
+      synonyms,
+      antonyms,
     });
   };
 
   return (
     <form className="word-form" onSubmit={handleSubmit}>
       <div className="form-group">
-        <label>{t('words.word')}</label>
+        <label htmlFor={wordInputId}>{t('words.word')}</label>
         <input 
+          id={wordInputId}
           type="text" 
           name="word" 
+          maxLength={200}
           placeholder={t('words.word_placeholder', 'Enter word...')} 
           value={formData.word} 
           onChange={(event) => { setValidationError(''); handleChange(event); }}
@@ -93,10 +113,12 @@ const WordForm: React.FC<WordFormProps> = ({
       </div>
 
       <div className="form-group">
-        <label>{t('words.meaning_vi')}</label>
+        <label htmlFor={meaningInputId}>{t('words.meaning_vi')}</label>
         <input 
+          id={meaningInputId}
           type="text" 
           name="meaningVi" 
+          maxLength={2000}
           placeholder={t('words.meaning_placeholder', 'Vietnamese meaning...')} 
           value={formData.meaningVi} 
           onChange={(event) => { setValidationError(''); handleChange(event); }}
@@ -111,34 +133,37 @@ const WordForm: React.FC<WordFormProps> = ({
           options={wordTypeOptions}
           value={formData.type}
           onChange={(val) => setFormData({ ...formData, type: val })}
+          disabled={isLoading}
         />
       </div>
 
       <div className="form-group">
-        <label>{t('words.phonetic', 'Phonetic')}</label>
-        <input type="text" name="phonetic" placeholder="/ˈwɜːrd/" value={formData.phonetic || ''} onChange={handleChange} disabled={isLoading} />
+        <label htmlFor={phoneticInputId}>{t('words.phonetic', 'Phonetic')}</label>
+        <input id={phoneticInputId} type="text" name="phonetic" maxLength={100} placeholder="/ˈwɜːrd/" value={formData.phonetic || ''} onChange={handleChange} disabled={isLoading} />
       </div>
 
       <div className="form-group">
-        <label>{t('words.audio_url', 'Audio URL')}</label>
-        <input type="url" name="audioUrl" placeholder="https://..." value={formData.audioUrl || ''} onChange={handleChange} disabled={isLoading} />
+        <label htmlFor={audioUrlInputId}>{t('words.audio_url', 'Audio URL')}</label>
+        <input id={audioUrlInputId} type="url" name="audioUrl" maxLength={500} placeholder="https://..." value={formData.audioUrl || ''} onChange={handleChange} disabled={isLoading} />
       </div>
 
       <div className="form-row">
         <div className="form-group">
-          <label>{t('words.synonyms', 'Synonyms')}</label>
-          <input type="text" value={synonymsText} onChange={(event) => setSynonymsText(event.target.value)} placeholder={t('words.comma_separated', 'comma separated')} disabled={isLoading} />
+          <label htmlFor={synonymsInputId}>{t('words.synonyms', 'Synonyms')}</label>
+          <input id={synonymsInputId} type="text" maxLength={500} value={synonymsText} onChange={(event) => setSynonymsText(event.target.value)} placeholder={t('words.comma_separated', 'comma separated')} disabled={isLoading} />
         </div>
         <div className="form-group">
-          <label>{t('words.antonyms', 'Antonyms')}</label>
-          <input type="text" value={antonymsText} onChange={(event) => setAntonymsText(event.target.value)} placeholder={t('words.comma_separated', 'comma separated')} disabled={isLoading} />
+          <label htmlFor={antonymsInputId}>{t('words.antonyms', 'Antonyms')}</label>
+          <input id={antonymsInputId} type="text" maxLength={500} value={antonymsText} onChange={(event) => setAntonymsText(event.target.value)} placeholder={t('words.comma_separated', 'comma separated')} disabled={isLoading} />
         </div>
       </div>
 
       <div className="form-group">
-        <label>{t('words.example')}</label>
+        <label htmlFor={exampleInputId}>{t('words.example')}</label>
         <textarea 
+          id={exampleInputId}
           name="example" 
+          maxLength={2000}
           placeholder={t('words.example_placeholder', 'How is it used?')} 
           value={formData.example} 
           onChange={handleChange}

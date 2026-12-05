@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useRegisterMutation } from '../../store/apiSlice';
 import Button from '../../components/Button';
@@ -24,9 +24,19 @@ const Register: React.FC<RegisterProps> = ({ onSwitch }) => {
   const [register, { isLoading }] = useRegisterMutation();
   const { showAlert } = useCuteDialog();
   const { t } = useTranslation();
+  const idPrefix = useId();
+  const fullNameId = `${idPrefix}-fullname`;
+  const emailId = `${idPrefix}-email`;
+  const passwordId = `${idPrefix}-password`;
+  const confirmPasswordId = `${idPrefix}-confirm-password`;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmedFullName = fullName.trim();
+    if (trimmedFullName.length < 2) {
+      showAlert(t('common.error'), t('auth.fullname_too_short', 'Full name must be at least 2 characters.'), 'error');
+      return;
+    }
     if (password.length < 6) {
       showAlert(t('common.error'), t('auth.password_too_short', 'Password must be at least 6 characters.'), 'error');
       return;
@@ -36,7 +46,7 @@ const Register: React.FC<RegisterProps> = ({ onSwitch }) => {
       return;
     }
     try {
-      const result = await register({ email, password, fullName }).unwrap();
+      const result = await register({ email, password, fullName: trimmedFullName }).unwrap();
       showAlert(
         t('common.success'),
         result.message || t('auth.register_welcome', { name: fullName, defaultValue: `Welcome to LexiNote, ${fullName}!` }),
@@ -63,9 +73,12 @@ const Register: React.FC<RegisterProps> = ({ onSwitch }) => {
         
         <form onSubmit={handleSubmit} className="auth-form">
           <div className="form-group">
-            <label>{t('auth.fullname')}</label>
+            <label htmlFor={fullNameId}>{t('auth.fullname')}</label>
             <input 
+              id={fullNameId}
               type="text" 
+              minLength={2}
+              maxLength={100}
               placeholder={t('auth.fullname_placeholder', 'Your Name')} 
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
@@ -74,8 +87,9 @@ const Register: React.FC<RegisterProps> = ({ onSwitch }) => {
           </div>
 
           <div className="form-group">
-            <label>{t('auth.email')}</label>
+            <label htmlFor={emailId}>{t('auth.email')}</label>
             <input 
+              id={emailId}
               type="email" 
               placeholder="bunny@example.com" 
               value={email}
@@ -85,9 +99,10 @@ const Register: React.FC<RegisterProps> = ({ onSwitch }) => {
           </div>
           
           <div className="form-group">
-            <label>{t('auth.password')}</label>
+            <label htmlFor={passwordId}>{t('auth.password')}</label>
             <div className="password-input-wrapper">
               <input 
+                id={passwordId}
                 type={showPassword ? 'text' : 'password'}
                 placeholder={t('auth.password_min_placeholder', 'At least 6 characters')} 
                 value={password}
@@ -107,9 +122,10 @@ const Register: React.FC<RegisterProps> = ({ onSwitch }) => {
           </div>
 
           <div className="form-group">
-            <label>{t('auth.confirm_password_label')}</label>
+            <label htmlFor={confirmPasswordId}>{t('auth.confirm_password_label')}</label>
             <div className="password-input-wrapper">
               <input 
+                id={confirmPasswordId}
                 type={showConfirmPassword ? 'text' : 'password'}
                 placeholder="••••••••" 
                 value={confirmPassword}

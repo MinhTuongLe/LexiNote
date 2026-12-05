@@ -500,6 +500,7 @@ export class WordService {
       word: string;
       meaningVi: string;
       example?: string;
+      contextVi?: string;
       type?: string;
       phonetic?: string;
       audioUrl?: string;
@@ -532,7 +533,7 @@ export class WordService {
     const nextReview = BigInt(Date.now());
     const importedWords = await this.prisma.$transaction(async (tx) => {
       const created = await tx.word.createManyAndReturn({
-        data: pendingWords.map(({ word, meaningVi, example, type, phonetic, audioUrl }) => {
+        data: pendingWords.map(({ word, meaningVi, example, contextVi, type, phonetic, audioUrl }) => {
           let normalizedType = (type || 'other').toLowerCase().trim();
           if (normalizedType.includes('/') || normalizedType.includes(',')) {
             normalizedType = normalizedType.split(/[/,]/)[0].trim();
@@ -543,7 +544,7 @@ export class WordService {
           return {
             word,
             meaningVi,
-            example: example || '',
+            example: example?.trim() || contextVi?.trim() || '',
             phonetic: phonetic || null,
             audioUrl: audioUrl || null,
             type: normalizedType,

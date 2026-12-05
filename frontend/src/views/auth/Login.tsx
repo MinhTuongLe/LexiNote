@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLoginMutation } from '../../store/apiSlice';
 import { useDispatch } from 'react-redux';
@@ -26,6 +26,9 @@ const Login: React.FC<LoginProps> = ({ onSwitch, onForgot }) => {
   const dispatch = useDispatch();
   const { showAlert, closeDialog } = useCuteDialog();
   const { t } = useTranslation();
+  const idPrefix = useId();
+  const emailId = `${idPrefix}-email`;
+  const passwordId = `${idPrefix}-password`;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,8 +78,9 @@ const Login: React.FC<LoginProps> = ({ onSwitch, onForgot }) => {
         
         <form onSubmit={handleSubmit} className="auth-form">
           <div className="form-group">
-            <label>{t('auth.email')}</label>
+            <label htmlFor={emailId}>{t('auth.email')}</label>
             <input 
+              id={emailId}
               type="email" 
               placeholder="bunny@example.com" 
               value={email}
@@ -86,9 +90,10 @@ const Login: React.FC<LoginProps> = ({ onSwitch, onForgot }) => {
           </div>
           
           <div className="form-group">
-            <label>{t('auth.password')}</label>
+            <label htmlFor={passwordId}>{t('auth.password')}</label>
             <div className="password-input-wrapper">
               <input 
+                id={passwordId}
                 type={showPassword ? 'text' : 'password'}
                 placeholder="••••••••" 
                 value={password}
@@ -98,7 +103,7 @@ const Login: React.FC<LoginProps> = ({ onSwitch, onForgot }) => {
               <button 
                 type="button" 
                 className="password-toggle-btn" 
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-label={showPassword ? t('auth.hide_password', 'Hide password') : t('auth.show_password', 'Show password')}
                 onClick={() => setShowPassword(!showPassword)}
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}

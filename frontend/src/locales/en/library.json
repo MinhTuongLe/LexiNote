@@ -24,6 +24,7 @@
   "reset_confirm_msg": "Are you sure you want to reset progress for {{count}} word(s)?",
   "reset_success_title": "YAY! ✨",
   "reset_success_msg": "Progress reset successfully!",
+  "reset_progress": "Reset Progress",
   "select_all": "Select All",
   "deselect_all": "Deselect All",
   "selected_count": "{{count}} selected",

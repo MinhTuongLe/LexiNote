@@ -107,7 +107,9 @@ const DeckDetailModal: React.FC<DeckDetailModalProps> = ({ deckId, isOpen, onClo
               <h3 style={{ margin: '0 0 4px 0', fontSize: '1.2rem', fontWeight: 800, color: 'var(--text)' }}>{deck.title}</h3>
               <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>{deck.description}</p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-                <span className="deck-badge-category" style={{ position: 'static' }}>{deck.category}</span>
+                <span className="deck-badge-category" style={{ position: 'static' }}>
+                  {t(`decks.categories.${deck.category.toLowerCase()}`, deck.category)}
+                </span>
                 {deck.level && <span className="deck-badge-level" style={{ position: 'static' }}>{deck.level}</span>}
               </div>
             </div>
@@ -150,7 +152,9 @@ const DeckDetailModal: React.FC<DeckDetailModalProps> = ({ deckId, isOpen, onClo
                     <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                       <span className="deck-word-title">{word.word}</span>
                       {word.phonetic && <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>{word.phonetic}</span>}
-                      <span className="deck-word-type">{word.type}</span>
+                      <span className="deck-word-type">
+                        {t(`library.word_types.${word.type}`, word.type)}
+                      </span>
                       <button
                         type="button"
                         aria-label={t('decks.pronounce_word_aria', { word: word.word, defaultValue: `Pronounce ${word.word}` })}

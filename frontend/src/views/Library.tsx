@@ -349,6 +349,7 @@ const Library: React.FC = () => {
             <Search size={20} />
             <input
               type="text"
+              aria-label={t('common.search')}
               placeholder={t('common.search')}
               value={search}
               onChange={(e) => handleSearchChange(e.target.value)}
@@ -399,7 +400,7 @@ const Library: React.FC = () => {
                 size="sm"
                 onClick={() => handleReset()}
               >
-                <RotateCcw size={16} /> {t('profile.reset_data')}
+                <RotateCcw size={16} /> {t('library.reset_progress', 'Reset progress')}
               </Button>
               <Button
                 variant="outline"

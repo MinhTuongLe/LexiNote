@@ -71,27 +71,27 @@ export class AuthService {
     };
     const accessToken = this.jwtService.sign(payload);
 
-    // Create a new session in DB
-    const refreshTokenRecord = await this.prisma.refreshToken.create({
-      data: {
-        userId: user.id,
-        hashedToken: '', // Placeholder
-        userAgent: request?.headers?.['user-agent'] || null,
-        ipAddress: request?.ip || null,
-        expiresAt: BigInt(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
-      },
-    });
+    // Create session and persist hashed refresh token atomically
+    const refreshToken = await this.prisma.$transaction(async (tx) => {
+      const refreshTokenRecord = await tx.refreshToken.create({
+        data: {
+          userId: user.id,
+          hashedToken: '', // Placeholder within transaction
+          userAgent: request?.headers?.['user-agent'] || null,
+          ipAddress: request?.ip || null,
+          expiresAt: BigInt(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
+        },
+      });
 
-    const refreshToken = this.generateRefreshToken(
-      user.id,
-      refreshTokenRecord.id,
-    );
-    const hashedToken = await this.hashRefreshToken(refreshToken);
+      const token = this.generateRefreshToken(user.id, refreshTokenRecord.id);
+      const hashedToken = await this.hashRefreshToken(token);
 
-    // Update with real hashed token
-    await this.prisma.refreshToken.update({
-      where: { id: refreshTokenRecord.id },
-      data: { hashedToken },
+      await tx.refreshToken.update({
+        where: { id: refreshTokenRecord.id },
+        data: { hashedToken },
+      });
+
+      return token;
     });
 
     return {
@@ -133,14 +133,22 @@ export class AuthService {
     const hashedVerification = await bcrypt.hash(verificationCode, 10);
     const verificationExpires = BigInt(Date.now() + 30 * 60 * 1000); // 30 mins
 
-    const newUser = await this.userService.create({
-      email: email.toLowerCase().trim(),
-      password,
-      fullName: fullName.trim(),
-      isEmailVerified: false,
-      emailVerificationToken: hashedVerification,
-      emailVerificationExpires: verificationExpires,
-    });
+    let newUser;
+    try {
+      newUser = await this.userService.create({
+        email: email.toLowerCase().trim(),
+        password,
+        fullName: fullName.trim(),
+        isEmailVerified: false,
+        emailVerificationToken: hashedVerification,
+        emailVerificationExpires: verificationExpires,
+      });
+    } catch (error: any) {
+      if (error?.code === 'P2002') {
+        throw new BadRequestException('error.auth.email_exists');
+      }
+      throw error;
+    }
 
     // Send verification email via MailService
     await this.mailService.sendAccountVerificationCode(
@@ -155,7 +163,11 @@ export class AuthService {
     };
   }
 
-  async refresh(refreshToken: string, request?: any) {
+  async refresh(
+    refreshToken: string,
+    request?: any,
+    options?: { requiredRole?: string },
+  ) {
     if (!refreshToken) {
       throw new BadRequestException('error.auth.refresh_required');
     }
@@ -203,6 +215,10 @@ export class AuthService {
       throw new UnauthorizedException('error.auth.account_inactive');
     }
 
+    if (options?.requiredRole && session.user.role !== options.requiredRole) {
+      throw new UnauthorizedException('error.auth.not_admin_access');
+    }
+
     const payload = {
       id: session.user.id,
       email: session.user.email,
@@ -211,15 +227,18 @@ export class AuthService {
     };
     const newAccessToken = this.jwtService.sign(payload);
 
-    // Rotate refresh token
+    // Rotate refresh token atomically (compare-and-swap on previous hashedToken)
     const newRefreshToken = this.generateRefreshToken(
       session.user.id,
       session.id,
     );
     const hashedRefresh = await this.hashRefreshToken(newRefreshToken);
 
-    await this.prisma.refreshToken.update({
-      where: { id: session.id },
+    const updated = await this.prisma.refreshToken.updateMany({
+      where: {
+        id: session.id,
+        hashedToken: session.hashedToken,
+      },
       data: {
         hashedToken: hashedRefresh,
         userAgent: request?.headers?.['user-agent'] || session.userAgent,
@@ -227,6 +246,10 @@ export class AuthService {
         expiresAt: BigInt(Date.now() + 7 * 24 * 60 * 60 * 1000),
       },
     });
+
+    if (updated.count === 0) {
+      throw new UnauthorizedException('error.auth.invalid_refresh');
+    }
 
     return {
       user: this.sanitizeUser(session.user),
@@ -266,12 +289,39 @@ export class AuthService {
         throw new BadRequestException('error.auth.invalid_verification');
     }
 
-    // Update user to verified
-    const updatedUser = await this.userService.update(user.id, {
-      isEmailVerified: true,
-      emailVerificationToken: null,
-      emailVerificationExpires: null,
-    });
+    // Verify user and create new session atomically
+    const { updatedUser, refreshToken } = await this.prisma.$transaction(
+      async (tx) => {
+        const verifiedUser = await tx.user.update({
+          where: { id: user.id },
+          data: {
+            isEmailVerified: true,
+            emailVerificationToken: null,
+            emailVerificationExpires: null,
+          },
+        });
+
+        const refreshTokenRecord = await tx.refreshToken.create({
+          data: {
+            userId: verifiedUser.id,
+            hashedToken: '',
+            expiresAt: BigInt(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          },
+        });
+
+        const token = this.generateRefreshToken(
+          verifiedUser.id,
+          refreshTokenRecord.id,
+        );
+        const hashedRefresh = await this.hashRefreshToken(token);
+        await tx.refreshToken.update({
+          where: { id: refreshTokenRecord.id },
+          data: { hashedToken: hashedRefresh },
+        });
+
+        return { updatedUser: verifiedUser, refreshToken: token };
+      },
+    );
 
     const payload = {
       id: updatedUser.id,
@@ -281,25 +331,6 @@ export class AuthService {
     };
     const accessToken = this.jwtService.sign(payload);
 
-    // Create new session upon verification
-    const refreshTokenRecord = await this.prisma.refreshToken.create({
-      data: {
-        userId: updatedUser.id,
-        hashedToken: '',
-        expiresAt: BigInt(Date.now() + 7 * 24 * 60 * 60 * 1000),
-      },
-    });
-
-    const refreshToken = this.generateRefreshToken(
-      updatedUser.id,
-      refreshTokenRecord.id,
-    );
-    const hashedRefresh = await this.hashRefreshToken(refreshToken);
-    await this.prisma.refreshToken.update({
-      where: { id: refreshTokenRecord.id },
-      data: { hashedToken: hashedRefresh },
-    });
-
     return {
       message: 'success.auth.verified',
       user: this.sanitizeUser(updatedUser),
@@ -308,13 +339,18 @@ export class AuthService {
     };
   }
 
-  async forgotPassword(email: string) {
+  async forgotPassword(email: string, options?: { requiredRole?: string }) {
     if (!email) throw new BadRequestException('error.auth.email_required');
 
     const user = await this.userService.findOneByEmail(
       email.toLowerCase().trim(),
     );
-    if (!user || !user.isActive || user.status !== 'active') {
+    if (
+      !user ||
+      !user.isActive ||
+      user.status !== 'active' ||
+      (options?.requiredRole && user.role !== options.requiredRole)
+    ) {
       // Don't reveal if user exists
       return {
         message: 'message.auth.reset_code_masked',
@@ -341,7 +377,7 @@ export class AuthService {
     };
   }
 
-  async resetPassword(data: any) {
+  async resetPassword(data: any, options?: { requiredRole?: string }) {
     const { email, resetToken, newPassword } = data;
     if (!email || !resetToken || !newPassword) {
       throw new BadRequestException('error.auth.current_new_password_required');
@@ -356,7 +392,11 @@ export class AuthService {
     const user = await this.userService.findOneByEmail(
       email.toLowerCase().trim(),
     );
-    if (!user || !user.resetPasswordToken) {
+    if (
+      !user ||
+      !user.resetPasswordToken ||
+      (options?.requiredRole && user.role !== options.requiredRole)
+    ) {
       throw new BadRequestException('error.auth.invalid_reset_request');
     }
 
@@ -469,36 +509,48 @@ export class AuthService {
 
   async updateProfile(userId: number, data: any) {
     const { fullName, avatar, profile } = data;
-    const updateData: any = {};
+    const baseUpdateData: any = {};
 
     if (fullName !== undefined) {
       const normalizedFullName = fullName.trim();
-      if (normalizedFullName.length < 2) throw new BadRequestException('error.auth.invalid_full_name');
-      updateData.fullName = normalizedFullName;
+      if (normalizedFullName.length < 2) {
+        throw new BadRequestException('error.auth.invalid_full_name');
+      }
+      baseUpdateData.fullName = normalizedFullName;
     }
-    if (avatar !== undefined) updateData.avatar = avatar;
+    if (avatar !== undefined) baseUpdateData.avatar = avatar;
 
-    if (profile !== undefined) {
-      const currentUser = await this.userService.findOneById(userId);
-      if (!currentUser) throw new NotFoundException('error.auth.user_not_found');
-      const currentSettings = currentUser.settings && typeof currentUser.settings === 'object'
-        ? currentUser.settings as Record<string, unknown>
-        : {};
-      const currentProfile = currentSettings.profile && typeof currentSettings.profile === 'object'
-        ? currentSettings.profile as Record<string, unknown>
-        : {};
-      updateData.settings = {
-        ...currentSettings,
-        profile: { ...currentProfile, ...profile },
-      };
-    }
-
-    if (Object.keys(updateData).length === 0) {
+    if (Object.keys(baseUpdateData).length === 0 && profile === undefined) {
       throw new BadRequestException('error.auth.nothing_to_update');
     }
 
-    const updatedUser = await this.userService.update(userId, updateData);
-    if (!updatedUser) throw new NotFoundException('error.auth.user_not_found');
+    const updatedUser = await this.prisma.$transaction(async (tx) => {
+      const currentUser = await tx.user.findUnique({ where: { id: userId } });
+      if (!currentUser) {
+        throw new NotFoundException('error.auth.user_not_found');
+      }
+
+      const updateData: any = { ...baseUpdateData };
+      if (profile !== undefined) {
+        const currentSettings =
+          currentUser.settings && typeof currentUser.settings === 'object'
+            ? (currentUser.settings as Record<string, unknown>)
+            : {};
+        const currentProfile =
+          currentSettings.profile && typeof currentSettings.profile === 'object'
+            ? (currentSettings.profile as Record<string, unknown>)
+            : {};
+        updateData.settings = {
+          ...currentSettings,
+          profile: { ...currentProfile, ...profile },
+        };
+      }
+
+      return tx.user.update({
+        where: { id: userId },
+        data: updateData,
+      });
+    });
 
     return {
       user: this.sanitizeUser(updatedUser),

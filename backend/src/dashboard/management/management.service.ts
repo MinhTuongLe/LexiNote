@@ -163,6 +163,7 @@ export class ManagementService {
     const users = await this.prisma.user.findMany({
       where,
       orderBy: { createdAt: 'desc' },
+      take: 10_000,
       select: {
         id: true,
         email: true,
@@ -173,42 +174,44 @@ export class ManagementService {
         banReason: true,
         isEmailVerified: true,
         createdAt: true,
-        words: {
-          select: {
-            reviews: {
-              select: { correctCount: true, wrongCount: true },
-            },
-          },
+        _count: {
+          select: { words: true },
         },
       },
     });
 
-    return users.map((user) => {
-      const totalReviews = user.words.reduce(
-        (total, word) =>
-          total +
-          word.reviews.reduce(
-            (wordTotal, review) =>
-              wordTotal + review.correctCount + review.wrongCount,
-            0,
-          ),
-        0,
-      );
+    const userIds = users.map((u) => u.id);
+    const reviewsCountMap = new Map<number, number>();
+    if (userIds.length > 0 && typeof this.prisma.$queryRaw === 'function') {
+      const reviewTotals = await this.prisma.$queryRaw<
+        Array<{ owner: number; total_reviews: number }>
+      >`
+        SELECT
+          w."owner" AS owner,
+          COALESCE(SUM(r."correct_count" + r."wrong_count"), 0)::int AS total_reviews
+        FROM "word" w
+        INNER JOIN "review" r ON r."word" = w.id
+        WHERE w."owner" = ANY(${userIds}::int[])
+        GROUP BY w."owner"
+      `;
+      reviewTotals.forEach((row) => {
+        reviewsCountMap.set(Number(row.owner), Number(row.total_reviews));
+      });
+    }
 
-      return {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        role: user.role,
-        isActive: user.isActive,
-        status: user.status,
-        banReason: user.banReason,
-        isEmailVerified: user.isEmailVerified,
-        createdAt: new Date(Number(user.createdAt)).toISOString(),
-        wordCount: user.words.length,
-        reviewsCount: totalReviews,
-      };
-    });
+    return users.map((user) => ({
+      id: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      role: user.role,
+      isActive: user.isActive,
+      status: user.status,
+      banReason: user.banReason,
+      isEmailVerified: user.isEmailVerified,
+      createdAt: new Date(Number(user.createdAt)).toISOString(),
+      wordCount: user._count.words,
+      reviewsCount: reviewsCountMap.get(user.id) ?? 0,
+    }));
   }
 
   async findOne(id: number) {

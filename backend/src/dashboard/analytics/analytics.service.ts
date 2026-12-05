@@ -134,7 +134,7 @@ export class AnalyticsService {
             'YYYY-MM-DD'
           ) AS day,
           COUNT(DISTINCT w."owner")::int AS active_users,
-          COALESCE(SUM(r."correct_count" + r."wrong_count"), 0)::int AS reviews_count
+          COUNT(r.id)::int AS reviews_count
         FROM "review" r
         INNER JOIN "word" w ON w.id = r."word"
         WHERE r."last_reviewed" >= ${window.startMs}
@@ -398,7 +398,7 @@ export class AnalyticsService {
   }
 
   private getRelativeTime(epoch: bigint) {
-    const diff = Date.now() - Number(epoch);
+    const diff = Math.max(0, Date.now() - Number(epoch));
     const mins = Math.floor(diff / 60000);
     if (mins < 60) return `${mins}m`;
     const hours = Math.floor(mins / 60);

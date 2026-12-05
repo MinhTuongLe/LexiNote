@@ -131,5 +131,25 @@
   "achievements_error": "Không thể tải danh sách thành tựu.",
   "achievements_unlocked_count": "Đã mở {{unlocked}} / {{total}}",
   "achievements_progress": "Tiến độ",
+  "achievements": {
+    "beginner": {
+      "title": "Người Mới Bắt Đầu",
+      "desc": "Thêm 10 từ vựng đầu tiên vào thư viện"
+    },
+    "streak": {
+      "title": "Bậc Thầy Chuỗi Ngày",
+      "desc": "Đạt chuỗi học tập 7 ngày liên tiếp"
+    },
+    "mastery": {
+      "title": "Phù Thủy Trí Nhớ",
+      "desc": "Thuộc lòng 20 từ vựng với hệ thống SRS"
+    },
+    "accuracy": {
+      "title": "Xạ Thủ Chính Xác",
+      "desc": "Đạt độ chính xác tổng thể từ 80% trở lên"
+    }
+  },
+  "prev_month": "Tháng trước",
+  "next_month": "Tháng sau",
   "pts": "đ"
 }

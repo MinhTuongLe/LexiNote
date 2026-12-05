@@ -131,5 +131,25 @@
   "achievements_error": "Unable to load achievements.",
   "achievements_unlocked_count": "{{unlocked}} / {{total}} Unlocked",
   "achievements_progress": "Progress",
+  "achievements": {
+    "beginner": {
+      "title": "Lexi Beginner",
+      "desc": "Add your first 10 vocabulary words"
+    },
+    "streak": {
+      "title": "Streak Master",
+      "desc": "Reach a 7-day study streak"
+    },
+    "mastery": {
+      "title": "Memory Wizard",
+      "desc": "Master 20 words with 100% SRS memory"
+    },
+    "accuracy": {
+      "title": "Sharpshooter",
+      "desc": "Achieve 80% or higher overall accuracy"
+    }
+  },
+  "prev_month": "Previous month",
+  "next_month": "Next month",
   "pts": "pts"
 }

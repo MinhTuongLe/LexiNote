@@ -172,6 +172,7 @@ const LanguageSettingsPage: React.FC<LanguageSettingsPageProps> = ({ onBack }) =
                   <label className="cute-switch">
                     <input
                       type="checkbox"
+                      aria-label={t('profile.auto_speak', 'Auto pronunciation')}
                       checked={autoSpeak}
                       onChange={(event) => {
                         void saveSettings({ audio: { autoSpeak: event.target.checked } });

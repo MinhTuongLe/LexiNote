@@ -15,9 +15,10 @@ interface CuteSelectProps {
   label?: string;
   className?: string;
   align?: 'left' | 'right';
+  disabled?: boolean;
 }
 
-const CuteSelect: React.FC<CuteSelectProps> = ({ options, value, onChange, label, className = '', align = 'left' }) => {
+const CuteSelect: React.FC<CuteSelectProps> = ({ options, value, onChange, label, className = '', align = 'left', disabled = false }) => {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const [focusedIndex, setFocusedIndex] = useState(-1);
@@ -121,6 +122,7 @@ const CuteSelect: React.FC<CuteSelectProps> = ({ options, value, onChange, label
         type="button"
         className={`cute-select-trigger ${isOpen ? 'open' : ''}`}
         onClick={() => {
+          if (disabled) return;
           setIsOpen((open) => {
             const next = !open;
             setFocusedIndex(next ? selectedIndex : -1);
@@ -130,7 +132,7 @@ const CuteSelect: React.FC<CuteSelectProps> = ({ options, value, onChange, label
         onKeyDown={handleTriggerKeyDown}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        disabled={options.length === 0}
+        disabled={disabled || options.length === 0}
       >
         <span>{selectedOption.label}</span>
         <ChevronDown size={20} className={`chevron ${isOpen ? 'rotate' : ''}`} />

@@ -118,7 +118,9 @@ const DecksPage: React.FC = () => {
                 ) : (
                   <Layers size={48} style={{ opacity: 0.8 }} />
                 )}
-                <span className="deck-badge-category">{deck.category}</span>
+                <span className="deck-badge-category">
+                  {t(`decks.categories.${deck.category.toLowerCase()}`, deck.category)}
+                </span>
                 {deck.level && <span className="deck-badge-level">{deck.level}</span>}
               </div>
 

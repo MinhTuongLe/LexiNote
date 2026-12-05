@@ -97,30 +97,19 @@ export class ReviewService {
     const verifiedIds = verifiedWords.map((word) => word.id);
     if (verifiedIds.length === 0) return { count: 0 };
 
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.review.updateMany({
-        where: {
-          wordId: { in: verifiedIds },
-          word: { ownerId: userId },
-        },
-        data: {
-          lastReviewed: BigInt(Date.now()),
-          correctCount: { increment: 1 },
-        },
-      });
-      const session = await tx.gameSession.create({
-        data: {
-          userId,
-          gameType: 'MATCH_GAME',
-          score: 0,
-          timeSpentSeconds: 0,
-          wordIds: verifiedIds as Prisma.InputJsonValue,
-        },
-        select: { id: true },
-      });
-
-      return { count: updated.count, sessionId: session.id };
+    const now = BigInt(Date.now());
+    const updated = await this.prisma.review.updateMany({
+      where: {
+        wordId: { in: verifiedIds },
+        word: { ownerId: userId },
+      },
+      data: {
+        lastReviewed: now,
+        updatedAt: now,
+      },
     });
+
+    return { count: updated.count };
   }
 
   async updateSRS(userId: number, reviewId: number, quality: number) {
@@ -215,27 +204,34 @@ export class ReviewService {
   }
 
   async getStudyStats(userId: number, year?: number, month?: number) {
-    const reviews = await this.prisma.review.findMany({
-      where: { word: { ownerId: userId } },
-      select: {
-        wordId: true,
-        interval: true,
-        easeFactor: true,
-        correctCount: true,
-        wrongCount: true,
-        lastReviewed: true,
-        word: {
-          select: { id: true, type: true, word: true, meaningVi: true },
+    const [reviews, user, totalWords] = await Promise.all([
+      this.prisma.review.findMany({
+        where: { word: { ownerId: userId } },
+        select: {
+          wordId: true,
+          interval: true,
+          easeFactor: true,
+          correctCount: true,
+          wrongCount: true,
+          lastReviewed: true,
+          word: {
+            select: { id: true, type: true, word: true, meaningVi: true },
+          },
         },
-      },
-    });
+      }),
+      this.prisma.user?.findUnique({
+        where: { id: userId },
+        select: { settings: true },
+      }) ?? Promise.resolve(null),
+      this.prisma.word.count({ where: { ownerId: userId } }),
+    ]);
 
-    const streak = await this.getStreak(userId);
-    const weeklyActivity = await this.getActivityData(userId, year, month);
-    const user = await this.prisma.user?.findUnique({
-      where: { id: userId },
-      select: { settings: true },
-    });
+    const streak = this.computeStreakFromReviews(reviews);
+    const weeklyActivity = this.computeActivityDataFromReviews(
+      reviews,
+      year,
+      month,
+    );
 
     let masteredCount = 0;
     let learningCount = 0;
@@ -372,7 +368,7 @@ export class ReviewService {
     return {
       streak,
       weeklyActivity,
-      totalWords: await this.prisma.word.count({ where: { ownerId: userId } }),
+      totalWords,
       totalReviewed,
       masteredCount,
       learningCount,
@@ -413,11 +409,22 @@ export class ReviewService {
       orderBy: { lastReviewed: 'desc' },
     });
 
-    if (reviews.length === 0) return 0;
+    return this.computeStreakFromReviews(reviews);
+  }
+
+  computeStreakFromReviews(
+    reviews: Array<{ lastReviewed: bigint | number | null }>,
+  ): number {
+    const reviewedTimestamps = reviews
+      .filter((r) => r.lastReviewed !== null)
+      .map((r) => Number(r.lastReviewed))
+      .sort((a, b) => b - a);
+
+    if (reviewedTimestamps.length === 0) return 0;
 
     const uniqueDateKeys = Array.from(
       new Set(
-        reviews.map((r) => this.formatLocalDate(new Date(Number(r.lastReviewed)))),
+        reviewedTimestamps.map((ts) => this.formatLocalDate(new Date(ts))),
       ),
     );
 
@@ -454,39 +461,8 @@ export class ReviewService {
     year?: number,
     month?: number,
   ): Promise<{ date: string; count: number }[]> {
-    const targetDate =
-      year !== undefined && month !== undefined
-        ? new Date(year, month, 1)
-        : new Date();
+    const { startDate, endDate } = this.getActivityDateRange(year, month);
 
-    let startDate: Date;
-    let endDate: Date;
-
-    if (year !== undefined && month !== undefined) {
-      // Return full month
-      startDate = new Date(year, month, 1);
-      endDate = new Date(year, month + 1, 1);
-    } else {
-      // Default: Current Week (Monday to Sunday)
-      const dayOfWeek = targetDate.getDay();
-      const diffToMon = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
-      startDate = new Date(targetDate);
-      startDate.setDate(targetDate.getDate() - diffToMon);
-      startDate.setHours(0, 0, 0, 0);
-      endDate = new Date(startDate.getTime() + 7 * 86400000);
-    }
-
-    const daysCount = Math.round(
-      (endDate.getTime() - startDate.getTime()) / 86400000,
-    );
-    const activityDays = Array.from({ length: daysCount }).map((_, i) => {
-      const d = new Date(startDate);
-      d.setDate(startDate.getDate() + i);
-      return d;
-    });
-
-    // Optimization: Fetch all reviews in range and group them manually
-    // This is much faster than N queries
     const reviewsInRange = await this.prisma.review.findMany({
       where: {
         word: { ownerId: userId },
@@ -498,9 +474,55 @@ export class ReviewService {
       select: { lastReviewed: true },
     });
 
+    return this.computeActivityDataFromReviews(reviewsInRange, year, month);
+  }
+
+  private getActivityDateRange(year?: number, month?: number) {
+    const targetDate =
+      year !== undefined && month !== undefined
+        ? new Date(year, month, 1)
+        : new Date();
+
+    let startDate: Date;
+    let endDate: Date;
+
+    if (year !== undefined && month !== undefined) {
+      startDate = new Date(year, month, 1);
+      endDate = new Date(year, month + 1, 1);
+    } else {
+      const dayOfWeek = targetDate.getDay();
+      const diffToMon = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+      startDate = new Date(targetDate);
+      startDate.setDate(targetDate.getDate() - diffToMon);
+      startDate.setHours(0, 0, 0, 0);
+      endDate = new Date(startDate.getTime() + 7 * 86400000);
+    }
+
+    return { startDate, endDate };
+  }
+
+  private computeActivityDataFromReviews(
+    reviews: Array<{ lastReviewed: bigint | number | null }>,
+    year?: number,
+    month?: number,
+  ): { date: string; count: number }[] {
+    const { startDate, endDate } = this.getActivityDateRange(year, month);
+    const startMs = startDate.getTime();
+    const endMs = endDate.getTime();
+
+    const daysCount = Math.round((endMs - startMs) / 86400000);
+    const activityDays = Array.from({ length: daysCount }).map((_, i) => {
+      const d = new Date(startDate);
+      d.setDate(startDate.getDate() + i);
+      return d;
+    });
+
     const countsMap = new Map<string, number>();
-    reviewsInRange.forEach((r: any) => {
-      const dateStr = this.formatLocalDate(new Date(Number(r.lastReviewed)));
+    reviews.forEach((r) => {
+      if (r.lastReviewed === null) return;
+      const ts = Number(r.lastReviewed);
+      if (ts < startMs || ts >= endMs) return;
+      const dateStr = this.formatLocalDate(new Date(ts));
       countsMap.set(dateStr, (countsMap.get(dateStr) || 0) + 1);
     });
 
