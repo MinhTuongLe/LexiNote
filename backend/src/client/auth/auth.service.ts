@@ -63,7 +63,12 @@ export class AuthService {
       });
     }
 
-    const payload = { id: user.id, email: user.email, role: user.role };
+    const payload = {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      type: 'access',
+    };
     const accessToken = this.jwtService.sign(payload);
 
     // Create a new session in DB
@@ -81,7 +86,7 @@ export class AuthService {
       user.id,
       refreshTokenRecord.id,
     );
-    const hashedToken = await bcrypt.hash(refreshToken, 10);
+    const hashedToken = await this.hashRefreshToken(refreshToken);
 
     // Update with real hashed token
     await this.prisma.refreshToken.update({
@@ -158,7 +163,7 @@ export class AuthService {
     let decoded: any;
     try {
       decoded = this.jwtService.verify(refreshToken, {
-        secret: this.configService.get('JWT_SECRET'),
+        secret: this.getRefreshSecret(),
       });
     } catch {
       throw new UnauthorizedException('error.auth.invalid_refresh');
@@ -182,7 +187,7 @@ export class AuthService {
       throw new UnauthorizedException('error.auth.session_expired');
     }
 
-    const isValidRefresh = await bcrypt.compare(
+    const isValidRefresh = await this.compareRefreshToken(
       refreshToken,
       session.hashedToken,
     );
@@ -194,7 +199,7 @@ export class AuthService {
       throw new UnauthorizedException('error.auth.token_theft');
     }
 
-    if (!session.user.isActive) {
+    if (!session.user.isActive || session.user.status !== 'active') {
       throw new UnauthorizedException('error.auth.account_inactive');
     }
 
@@ -202,6 +207,7 @@ export class AuthService {
       id: session.user.id,
       email: session.user.email,
       role: session.user.role,
+      type: 'access',
     };
     const newAccessToken = this.jwtService.sign(payload);
 
@@ -210,7 +216,7 @@ export class AuthService {
       session.user.id,
       session.id,
     );
-    const hashedRefresh = await bcrypt.hash(newRefreshToken, 10);
+    const hashedRefresh = await this.hashRefreshToken(newRefreshToken);
 
     await this.prisma.refreshToken.update({
       where: { id: session.id },
@@ -233,7 +239,10 @@ export class AuthService {
     const user = await this.userService.findOneByEmail(
       email.toLowerCase().trim(),
     );
-    if (!user) throw new NotFoundException('error.auth.user_not_found');
+    if (!user) throw new BadRequestException('error.auth.invalid_verification');
+    if (!user.isActive || user.status !== 'active') {
+      throw new UnauthorizedException('error.auth.account_inactive');
+    }
     if (user.isEmailVerified)
       throw new BadRequestException('error.auth.already_verified');
 
@@ -268,6 +277,7 @@ export class AuthService {
       id: updatedUser.id,
       email: updatedUser.email,
       role: updatedUser.role,
+      type: 'access',
     };
     const accessToken = this.jwtService.sign(payload);
 
@@ -284,7 +294,7 @@ export class AuthService {
       updatedUser.id,
       refreshTokenRecord.id,
     );
-    const hashedRefresh = await bcrypt.hash(refreshToken, 10);
+    const hashedRefresh = await this.hashRefreshToken(refreshToken);
     await this.prisma.refreshToken.update({
       where: { id: refreshTokenRecord.id },
       data: { hashedToken: hashedRefresh },
@@ -304,14 +314,14 @@ export class AuthService {
     const user = await this.userService.findOneByEmail(
       email.toLowerCase().trim(),
     );
-    if (!user) {
+    if (!user || !user.isActive || user.status !== 'active') {
       // Don't reveal if user exists
       return {
         message: 'message.auth.reset_code_masked',
       };
     }
 
-    const resetToken = crypto.randomInt(100000, 999999).toString();
+    const resetToken = crypto.randomInt(100000, 1000000).toString();
     const resetExpires = Date.now() + 15 * 60 * 1000; // 15 mins
     const hashedToken = await bcrypt.hash(resetToken, 10);
 
@@ -327,7 +337,7 @@ export class AuthService {
     );
 
     return {
-      message: 'success.auth.reset_code_generated',
+      message: 'message.auth.reset_code_masked',
     };
   }
 
@@ -374,12 +384,13 @@ export class AuthService {
       }
     }
 
-    // Update password (hashing handled in UserService)
+    // Update password (hashing handled in UserService) and revoke all active sessions
     await this.userService.update(user.id, {
       password: newPassword,
       resetPasswordToken: null,
       resetPasswordExpires: null,
     });
+    await this.prisma.refreshToken.deleteMany({ where: { userId: user.id } });
 
     return { message: 'success.auth.password_reset' };
   }
@@ -426,13 +437,17 @@ export class AuthService {
     const user = await this.userService.findOneByEmail(
       email.toLowerCase().trim(),
     );
-    if (!user) throw new NotFoundException('error.auth.user_not_found');
+    if (!user || !user.isActive || user.status !== 'active') {
+      return {
+        message: 'success.auth.resend_verification',
+      };
+    }
 
     if (user.isEmailVerified) {
       throw new BadRequestException('error.auth.already_verified');
     }
 
-    const verificationCode = crypto.randomInt(100000, 999999).toString();
+    const verificationCode = crypto.randomInt(100000, 1000000).toString();
     const hashedVerification = await bcrypt.hash(verificationCode, 10);
     const verificationExpires = BigInt(Date.now() + 30 * 60 * 1000);
 
@@ -512,10 +527,45 @@ export class AuthService {
     return { message: 'success.auth.logged_out' };
   }
 
+  private getRefreshSecret(): string {
+    const refreshSecret = this.configService.get<string>('JWT_REFRESH_SECRET');
+    if (refreshSecret && refreshSecret.length >= 32) {
+      return refreshSecret;
+    }
+    const baseSecret = this.configService.get<string>('JWT_SECRET') || '';
+    return crypto
+      .createHash('sha256')
+      .update(`${baseSecret}:lexinote:refresh`)
+      .digest('hex');
+  }
+
+  private hashRefreshTokenInput(token: string): string {
+    return crypto.createHash('sha256').update(token).digest('hex');
+  }
+
+  private async hashRefreshToken(token: string): Promise<string> {
+    return bcrypt.hash(this.hashRefreshTokenInput(token), 10);
+  }
+
+  private async compareRefreshToken(
+    token: string,
+    hashedToken: string,
+  ): Promise<boolean> {
+    return bcrypt.compare(this.hashRefreshTokenInput(token), hashedToken);
+  }
+
   private generateRefreshToken(userId: number, sessionId: number) {
     return this.jwtService.sign(
-      { id: userId, sid: sessionId, type: 'refresh' },
-      { expiresIn: '7d' },
+      {
+        id: userId,
+        sid: sessionId,
+        type: 'refresh',
+        jti: crypto.randomUUID(),
+      },
+      {
+        secret: this.getRefreshSecret(),
+        expiresIn: '7d',
+      },
     );
   }
 

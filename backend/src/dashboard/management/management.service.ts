@@ -386,6 +386,14 @@ export class ManagementService {
   async getUserSessions(userId: number) {
     const sessions = await this.prisma.refreshToken.findMany({
       where: { userId },
+      select: {
+        id: true,
+        userId: true,
+        userAgent: true,
+        ipAddress: true,
+        expiresAt: true,
+        createdAt: true,
+      },
       orderBy: { createdAt: 'desc' },
     });
 
@@ -446,17 +454,36 @@ export class ManagementService {
     data: Prisma.UserUpdateInput,
     actor?: ManagementActor,
   ) {
-    const updated = await this.prisma.user.update({
-      where: { id },
-      data,
-      select: SAFE_USER_SELECT,
+    if (data.role !== undefined || data.isActive !== undefined) {
+      this.assertNotSelf(id, actor);
+    }
+
+    const normalizedData: Prisma.UserUpdateInput = { ...data };
+    if (typeof normalizedData.email === 'string') {
+      normalizedData.email = normalizedData.email.toLowerCase().trim();
+    }
+    if (typeof normalizedData.fullName === 'string') {
+      normalizedData.fullName = normalizedData.fullName.trim();
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({
+        where: { id },
+        data: normalizedData,
+        select: SAFE_USER_SELECT,
+      });
+      if (normalizedData.isActive === false) {
+        await tx.refreshToken.deleteMany({ where: { userId: id } });
+      }
+      return user;
     });
+
     await this.auditService.logAction({
       ...this.buildActorFields(actor),
       action: 'USER_UPDATE',
       targetType: 'USER',
       targetId: String(id),
-      details: data as Record<string, unknown>,
+      details: normalizedData as Record<string, unknown>,
     });
     return updated;
   }
@@ -477,8 +504,8 @@ export class ManagementService {
 
     const user = await this.prisma.user.create({
       data: {
-        fullName: data.fullName,
-        email: data.email,
+        fullName: data.fullName.trim(),
+        email: data.email.toLowerCase().trim(),
         password: hashedPassword,
         role: data.role || 'MEMBER',
         isActive: true,
@@ -667,10 +694,23 @@ export class ManagementService {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) return null;
 
-    const updated = await this.prisma.user.update({
-      where: { id },
-      data: { isActive: !user.isActive },
-      select: SAFE_USER_SELECT,
+    if (user.status === 'banned') {
+      throw new BadRequestException(
+        'Cannot toggle status of a banned user. Please unban the user first.',
+      );
+    }
+
+    const nextActive = !user.isActive;
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.user.update({
+        where: { id },
+        data: { isActive: nextActive },
+        select: SAFE_USER_SELECT,
+      });
+      if (!nextActive) {
+        await tx.refreshToken.deleteMany({ where: { userId: id } });
+      }
+      return result;
     });
 
     await this.auditService.logAction({
@@ -722,8 +762,12 @@ export class ManagementService {
   async deleteUser(id: number, actor?: ManagementActor) {
     this.assertNotSelf(id, actor);
     const user = await this.prisma.user.findUnique({ where: { id } });
-    if (user) {
-      await this.prisma.archive.create({
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const deleted = await this.prisma.$transaction(async (tx) => {
+      await tx.archive.create({
         data: {
           fromModel: 'User',
           originalRecord: {
@@ -743,11 +787,18 @@ export class ManagementService {
           createdAt: BigInt(Date.now()),
         },
       });
-    }
 
-    const deleted = await this.prisma.user.delete({
-      where: { id },
-      select: SAFE_USER_SELECT,
+      await tx.review.deleteMany({ where: { word: { ownerId: id } } });
+      await tx.wordRelation.deleteMany({ where: { word: { ownerId: id } } });
+      await tx.word.deleteMany({ where: { ownerId: id } });
+      await tx.refreshToken.deleteMany({ where: { userId: id } });
+      await tx.gameSession.deleteMany({ where: { userId: id } });
+      await tx.achievementUnlock.deleteMany({ where: { userId: id } });
+
+      return tx.user.delete({
+        where: { id },
+        select: SAFE_USER_SELECT,
+      });
     });
 
     await this.auditService.logAction({
@@ -755,15 +806,13 @@ export class ManagementService {
       action: 'USER_DELETE',
       targetType: 'USER',
       targetId: String(id),
-      details: { email: user?.email },
+      details: { email: user.email },
     });
 
-    if (user) {
-      await this.mailService.sendAccountDeletedNotification(
-        user.email,
-        user.fullName,
-      );
-    }
+    await this.mailService.sendAccountDeletedNotification(
+      user.email,
+      user.fullName,
+    );
 
     return deleted;
   }

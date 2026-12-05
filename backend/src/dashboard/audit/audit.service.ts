@@ -294,18 +294,29 @@ export class AuditService {
       }
 
       try {
-        await this.prisma.word.create({
-          data: {
-            word: wordData.word,
-            meaningVi: wordData.meaningVi || '',
-            example: wordData.example ?? null,
-            type: wordData.type || 'noun',
-            phonetic: wordData.phonetic ?? null,
-            audioUrl: wordData.audioUrl ?? null,
-            moderationStatus:
-              wordData.moderationStatus || ModerationStatus.APPROVED,
-            ownerId: wordData.ownerId,
-          },
+        await this.prisma.$transaction(async (tx) => {
+          const restoredWord = await tx.word.create({
+            data: {
+              word: wordData.word,
+              meaningVi: wordData.meaningVi || '',
+              example: wordData.example ?? null,
+              type: wordData.type || 'noun',
+              phonetic: wordData.phonetic ?? null,
+              audioUrl: wordData.audioUrl ?? null,
+              moderationStatus:
+                wordData.moderationStatus || ModerationStatus.APPROVED,
+              ownerId: wordData.ownerId,
+            },
+          });
+          await tx.review.create({
+            data: {
+              wordId: restoredWord.id,
+              nextReview: BigInt(Date.now()),
+              interval: 0,
+              easeFactor: 2.5,
+            },
+          });
+          await tx.archive.delete({ where: { id: archiveId } });
         });
       } catch (error) {
         if (
@@ -323,16 +334,19 @@ export class AuditService {
       temporaryPassword = crypto.randomBytes(12).toString('base64url');
       const restoredPassword = await bcrypt.hash(temporaryPassword, 10);
       try {
-        await this.prisma.user.create({
-          data: {
-            email: userData.email,
-            password: restoredPassword,
-            fullName: userData.fullName,
-            avatar: userData.avatar,
-            role: userData.role || 'MEMBER',
-            isActive: userData.isActive ?? true,
-            isEmailVerified: userData.isEmailVerified ?? true,
-          },
+        await this.prisma.$transaction(async (tx) => {
+          await tx.user.create({
+            data: {
+              email: userData.email.toLowerCase().trim(),
+              password: restoredPassword,
+              fullName: userData.fullName,
+              avatar: userData.avatar,
+              role: userData.role || 'MEMBER',
+              isActive: userData.isActive ?? true,
+              isEmailVerified: userData.isEmailVerified ?? true,
+            },
+          });
+          await tx.archive.delete({ where: { id: archiveId } });
         });
       } catch (error) {
         if (
@@ -350,8 +364,6 @@ export class AuditService {
         `Restoring archived model "${model || 'unknown'}" is not supported. Archive entry was preserved.`,
       );
     }
-
-    await this.prisma.archive.delete({ where: { id: archiveId } });
 
     await this.logAction({
       ...this.buildActorFields(actor),

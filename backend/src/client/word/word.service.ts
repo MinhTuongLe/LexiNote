@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
@@ -144,19 +145,25 @@ export class WordService {
     normalizedType = this.normalizeWordTypeAlias(normalizedType);
     if (!validTypes.includes(normalizedType)) normalizedType = 'other';
 
-    return this.prisma.$transaction(async (tx) => {
-      // 1. Create the word
-      const newWord = await tx.word.create({
-        data: {
-          word,
-          meaningVi,
-          example,
-          phonetic,
-          audioUrl,
-          type: normalizedType,
-          ownerId: userId,
-        },
-      });
+    const trimmedWord = typeof word === 'string' ? word.trim() : word;
+    if (!trimmedWord) {
+      throw new BadRequestException('error.word.required');
+    }
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        // 1. Create the word
+        const newWord = await tx.word.create({
+          data: {
+            word: trimmedWord,
+            meaningVi: typeof meaningVi === 'string' ? meaningVi.trim() : meaningVi,
+            example,
+            phonetic,
+            audioUrl,
+            type: normalizedType,
+            ownerId: userId,
+          },
+        });
 
       // 2. Create relations if any
       if (synonyms && synonyms.length > 0) {
@@ -194,7 +201,16 @@ export class WordService {
       });
 
       return this.formatWord(formattedResult);
-    });
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException('error.word.duplicate');
+      }
+      throw error;
+    }
   }
 
   private formatWord(word: any) {
@@ -342,14 +358,24 @@ export class WordService {
     const updateData: any = {
       updatedAt: BigInt(Date.now()),
     };
-    if (word !== undefined) updateData.word = word;
-    if (meaningVi !== undefined) updateData.meaningVi = meaningVi;
+    if (word !== undefined) {
+      const trimmedWord = typeof word === 'string' ? word.trim() : word;
+      if (!trimmedWord) {
+        throw new BadRequestException('error.word.required');
+      }
+      updateData.word = trimmedWord;
+    }
+    if (meaningVi !== undefined) {
+      updateData.meaningVi =
+        typeof meaningVi === 'string' ? meaningVi.trim() : meaningVi;
+    }
     if (example !== undefined) updateData.example = example;
     if (phonetic !== undefined) updateData.phonetic = phonetic;
     if (audioUrl !== undefined) updateData.audioUrl = audioUrl;
     if (normalizedType !== undefined) updateData.type = normalizedType;
 
-    return this.prisma.$transaction(async (tx) => {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
       const updatedWord = await tx.word.updateMany({
         where: { id, ownerId: userId },
         data: updateData,
@@ -395,7 +421,16 @@ export class WordService {
       });
 
       return this.formatWord(result);
-    });
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException('error.word.duplicate');
+      }
+      throw error;
+    }
   }
 
   async destroy(userId: number, id: number) {

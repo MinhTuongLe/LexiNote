@@ -31,6 +31,13 @@ type StudyModeType = 'flashcard' | 'quiz' | 'writing' | 'listening';
 const escapeRegExp = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+interface StudyModeSessionProps {
+  onComplete: () => void;
+  studyQueryMode?: 'weak';
+  studyWordId?: number;
+  sessionKey: string;
+}
+
 const StudyMode: React.FC<StudyModeProps> = ({ onComplete }) => {
   const [searchParams] = useSearchParams();
   const studyQueryMode = searchParams.get('mode') === 'weak' ? 'weak' : undefined;
@@ -38,6 +45,24 @@ const StudyMode: React.FC<StudyModeProps> = ({ onComplete }) => {
   const parsedWordId = wordIdParam ? Number(wordIdParam) : undefined;
   const studyWordId = Number.isFinite(parsedWordId) ? parsedWordId : undefined;
   const sessionKey = `${studyQueryMode ?? 'due'}:${studyWordId ?? ''}`;
+
+  return (
+    <StudyModeSession
+      key={sessionKey}
+      onComplete={onComplete}
+      studyQueryMode={studyQueryMode}
+      studyWordId={studyWordId}
+      sessionKey={sessionKey}
+    />
+  );
+};
+
+const StudyModeSession: React.FC<StudyModeSessionProps> = ({
+  onComplete,
+  studyQueryMode,
+  studyWordId,
+  sessionKey,
+}) => {
 
   const { data: dueReviews = [], isLoading, isError, refetch } = useGetDueReviewsQuery(
     studyQueryMode || studyWordId ? { mode: studyQueryMode, wordId: studyWordId } : undefined,
@@ -60,6 +85,7 @@ const StudyMode: React.FC<StudyModeProps> = ({ onComplete }) => {
 
   const isSubmittingRef = useRef(false);
   const pendingTimerRef = useRef<number | null>(null);
+  const pendingAdvanceRef = useRef(false);
 
   const autoSpeak = autoSpeakOverride ?? settingsData?.audio?.autoSpeak ?? true;
   const flashcardFront = settingsData?.preferences?.flashcardFront ?? 'en';
@@ -77,14 +103,22 @@ const StudyMode: React.FC<StudyModeProps> = ({ onComplete }) => {
   const { showAlert } = useCuteDialog();
   const { t } = useTranslation();
 
-  const clearPendingTimer = useCallback(() => {
+  const clearPendingTimer = useCallback((options?: { flushAdvance?: boolean }) => {
     if (pendingTimerRef.current !== null) {
       window.clearTimeout(pendingTimerRef.current);
       pendingTimerRef.current = null;
     }
+    if (pendingAdvanceRef.current) {
+      pendingAdvanceRef.current = false;
+      if (options?.flushAdvance) {
+        setCurrentIndex((prev) => prev + 1);
+      }
+      isSubmittingRef.current = false;
+      setIsSubmitting(false);
+    }
   }, []);
 
-  useEffect(() => clearPendingTimer, [clearPendingTimer]);
+  useEffect(() => () => clearPendingTimer(), [clearPendingTimer]);
 
   const currentReview = activeQueue[currentIndex];
   const word = currentReview && typeof currentReview.word === 'object' ? currentReview.word : null;
@@ -104,8 +138,8 @@ const StudyMode: React.FC<StudyModeProps> = ({ onComplete }) => {
     });
   }, [currentIndex, word, autoSpeak, isFinished, studyMode, frontIsEnglish, audioSettings]);
 
-  const resetInteractiveState = useCallback(() => {
-    clearPendingTimer();
+  const resetInteractiveState = useCallback((options?: { flushAdvance?: boolean }) => {
+    clearPendingTimer(options);
     setSelectedOption(null);
     setIsQuizAnswered(false);
     setWritingInput('');
@@ -114,7 +148,7 @@ const StudyMode: React.FC<StudyModeProps> = ({ onComplete }) => {
   }, [clearPendingTimer]);
 
   const handleModeChange = useCallback((mode: StudyModeType) => {
-    resetInteractiveState();
+    resetInteractiveState({ flushAdvance: true });
     setStudyMode(mode);
   }, [resetInteractiveState]);
 
@@ -174,9 +208,11 @@ const StudyMode: React.FC<StudyModeProps> = ({ onComplete }) => {
         ]);
 
         if (currentIndex < lockedQueue.length - 1) {
-          resetInteractiveState();
+          resetInteractiveState({ flushAdvance: false });
+          pendingAdvanceRef.current = true;
           pendingTimerRef.current = window.setTimeout(() => {
             pendingTimerRef.current = null;
+            pendingAdvanceRef.current = false;
             setCurrentIndex((prev) => prev + 1);
             isSubmittingRef.current = false;
             setIsSubmitting(false);

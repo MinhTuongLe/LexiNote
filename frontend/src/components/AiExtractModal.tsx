@@ -7,6 +7,8 @@ import { useAiExtractWordsMutation, useImportWordsMutation } from '../store/apiS
 import { useCuteDialog } from '../context/useCuteDialog';
 import { useTranslation } from 'react-i18next';
 import { normalizeWordType } from '../utils/wordTypeUtils';
+import { getApiErrorMessage } from '../utils/errorUtils';
+import { getTypeLabel } from '../utils/wordUtils';
 import type { AiExtractedWord, ImportedWord } from '../types';
 import './AiExtractModal.css';
 
@@ -16,6 +18,7 @@ interface AiExtractModalProps {
 }
 
 const MAX_WORD_COUNTS = [5, 10, 15, 20] as const;
+const MIN_TEXT_LENGTH = 20;
 
 const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
   const [textInput, setTextInput] = useState('');
@@ -41,7 +44,8 @@ const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
   };
 
   const handleExtract = async () => {
-    if (!textInput.trim()) {
+    const trimmed = textInput.trim();
+    if (!trimmed) {
       showAlert(
         t('common.error'),
         t('ai_extract.empty_input', 'Please enter or paste an English passage to extract vocabulary!'),
@@ -50,16 +54,39 @@ const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
       return;
     }
 
+    if (trimmed.length < MIN_TEXT_LENGTH) {
+      showAlert(
+        t('common.error'),
+        t('ai_extract.min_length_error', {
+          min: MIN_TEXT_LENGTH,
+          defaultValue: `Please enter at least ${MIN_TEXT_LENGTH} characters to extract vocabulary.`,
+        }),
+        'alert',
+      );
+      return;
+    }
+
     try {
-      const res = await extractWords({ text: textInput, maxWords }).unwrap();
+      const res = await extractWords({ text: trimmed, maxWords }).unwrap();
       if (res.success && res.words) {
+        if (res.words.length === 0) {
+          showAlert(
+            t('common.info', 'Notice'),
+            t('ai_extract.no_words_found', 'No key vocabulary words were found in this passage. Try a longer or richer English text.'),
+            'alert',
+          );
+          return;
+        }
         setExtractedWords(res.words);
         setSelectedIndices(new Set(res.words.map((_, index) => index)));
       }
-    } catch {
+    } catch (error: unknown) {
       showAlert(
         t('common.error'),
-        t('ai_extract.extract_error', 'Could not extract vocabulary from the text. Please try again!'),
+        getApiErrorMessage(
+          error,
+          t('ai_extract.extract_error', 'Could not extract vocabulary from the text. Please try again!'),
+        ),
         'error',
       );
     }
@@ -105,20 +132,34 @@ const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
 
     try {
       const res = await importWords(payload).unwrap();
-      const count = res.imported || selected.length;
-      showAlert(
-        t('common.success'),
-        t('ai_extract.import_success', {
-          count,
-          defaultValue: `Successfully added ${count} new words to your personal library!`,
-        }),
-        'success',
-      );
+      const count = res.imported ?? 0;
+      if (count === 0) {
+        showAlert(
+          t('common.info', 'Notice'),
+          t(
+            'ai_extract.all_duplicates',
+            'All selected words are already in your library!',
+          ),
+          'alert',
+        );
+      } else {
+        showAlert(
+          t('common.success'),
+          t('ai_extract.import_success', {
+            count,
+            defaultValue: `Successfully added ${count} new words to your personal library!`,
+          }),
+          'success',
+        );
+      }
       handleClose();
-    } catch {
+    } catch (error: unknown) {
       showAlert(
         t('common.error'),
-        t('ai_extract.import_error', 'Could not import words into your library. Please try again!'),
+        getApiErrorMessage(
+          error,
+          t('ai_extract.import_error', 'Could not import words into your library. Please try again!'),
+        ),
         'error',
       );
     }
@@ -162,6 +203,11 @@ const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
                 onChange={(e) => setTextInput(e.target.value)}
                 disabled={isExtracting}
               />
+              {textInput.trim().length > 0 && textInput.trim().length < MIN_TEXT_LENGTH && (
+                <small style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: '0.25rem', display: 'block' }}>
+                  {textInput.trim().length} / {MIN_TEXT_LENGTH}
+                </small>
+              )}
             </div>
 
             <div className="ai-extract-controls-bar">
@@ -179,7 +225,7 @@ const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
                 variant="primary"
                 onClick={handleExtract}
                 isLoading={isExtracting}
-                disabled={!textInput.trim() || isExtracting}
+                disabled={textInput.trim().length < MIN_TEXT_LENGTH || isExtracting}
               >
                 <Sparkles size={16} />
                 {t('ai_extract.extract_btn', 'Extract Vocabulary')}
@@ -233,7 +279,9 @@ const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
                         <span className="ai-extract-word-name">{item.word}</span>
                         {item.phonetic && <span className="ai-extract-word-phonetic">{item.phonetic}</span>}
                         {item.type && (
-                          <span className="ai-extract-word-type-badge">{normalizeWordType(item.type)}</span>
+                          <span className="ai-extract-word-type-badge">
+                            {getTypeLabel(normalizeWordType(item.type), t)}
+                          </span>
                         )}
                       </div>
                       <div className="ai-extract-word-meaning">{item.meaningVi}</div>

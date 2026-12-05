@@ -106,11 +106,19 @@ export class SettingsService {
     })) as any;
     const settings = user?.settings;
     const storedWordTypes = settings?.wordTypes;
-    const customTypes = Array.isArray(storedWordTypes)
-      ? storedWordTypes.map((type: any) => type.value)
-      : storedWordTypes && typeof storedWordTypes === 'object' && Array.isArray(storedWordTypes.custom)
-        ? storedWordTypes.custom.map((type: any) => type.value)
+    const rawCustomTypes = Array.isArray(storedWordTypes)
+      ? storedWordTypes
+      : storedWordTypes &&
+          typeof storedWordTypes === 'object' &&
+          Array.isArray(storedWordTypes.custom)
+        ? storedWordTypes.custom
         : [];
+    const customTypes = rawCustomTypes
+      .filter(
+        (type: any) =>
+          type && typeof type.value === 'string' && type.value.trim().length > 0,
+      )
+      .map((type: any) => type.value.trim());
     return [...VALID_WORD_TYPES, ...customTypes];
   }
 
@@ -118,6 +126,8 @@ export class SettingsService {
     // 1. Delete all user data
     await this.prisma.$transaction([
       this.prisma.refreshToken.deleteMany({ where: { userId } }),
+      this.prisma.gameSession.deleteMany({ where: { userId } }),
+      this.prisma.achievementUnlock.deleteMany({ where: { userId } }),
       // Delete child records first to avoid foreign key constraint errors
       this.prisma.review.deleteMany({ where: { word: { ownerId: userId } } }),
       this.prisma.wordRelation.deleteMany({
@@ -125,10 +135,11 @@ export class SettingsService {
       }),
       // Now delete words
       this.prisma.word.deleteMany({ where: { ownerId: userId } }),
-      // Update user status
+      // Update user status and immediately invalidate active JWTs
       this.prisma.user.update({
         where: { id: userId },
         data: {
+          isActive: false,
           status: 'deleted',
           settings: {},
           fullName: 'Deleted User',

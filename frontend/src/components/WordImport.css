@@ -43,7 +43,7 @@
   border: 4px dashed var(--border);
   border-radius: var(--radius-md);
   text-align: center;
-  background: white;
+  background: var(--card-bg);
   transition: all 0.2s;
   overflow: hidden;
 }
@@ -95,14 +95,15 @@
   font-family: inherit;
   font-size: 0.95rem;
   resize: vertical;
-  background: #fafafa;
+  background: var(--background-soft);
+  color: var(--text);
   box-shadow: 4px 4px 0px var(--border);
   transition: transform 0.2s;
 }
 
 .paste-textarea:focus {
   outline: none;
-  background: white;
+  background: var(--card-bg);
   transform: translate(-2px, -2px);
   box-shadow: 6px 6px 0px var(--border);
 }
@@ -118,7 +119,7 @@
 }
 
 .preview-section {
-  background: white;
+  background: var(--card-bg);
   border: 2px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 16px;

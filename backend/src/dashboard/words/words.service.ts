@@ -59,6 +59,13 @@ export class DashboardWordsService {
           audioUrl: dto.audioUrl?.trim() || null,
           ownerId: targetOwnerId,
           moderationStatus: ModerationStatus.APPROVED,
+          reviews: {
+            create: {
+              nextReview: BigInt(Date.now()),
+              interval: 0,
+              easeFactor: 2.5,
+            },
+          },
         },
         include: {
           owner: { select: { id: true, fullName: true, email: true } },
@@ -282,29 +289,38 @@ export class DashboardWordsService {
       select: { word: true },
     });
     const existingWords = new Set(existing.map((word) => word.word));
-    const importedWords: { id: number; word: string }[] = [];
+    const wordsToInsert = words.filter((word) => !existingWords.has(word));
+    const importedWords: { id: number; word: string }[] =
+      wordsToInsert.length > 0
+        ? await this.prisma.$transaction(async (tx) => {
+            const created = await tx.word.createManyAndReturn({
+              data: wordsToInsert.map((word) => ({
+                word,
+                meaningVi: '',
+                type: dto.type?.trim() || 'noun',
+                ownerId,
+                moderationStatus: ModerationStatus.PENDING,
+                flagReason: ModerationFlagReason.MISSING_EXAMPLE,
+              })),
+              skipDuplicates: true,
+              select: { id: true, word: true },
+            });
 
-    for (const word of words) {
-      if (existingWords.has(word)) continue;
+            if (created.length > 0) {
+              await tx.review.createMany({
+                data: created.map(({ id }) => ({
+                  wordId: id,
+                  nextReview: BigInt(Date.now()),
+                  interval: 0,
+                  easeFactor: 2.5,
+                })),
+                skipDuplicates: true,
+              });
+            }
 
-      try {
-        const created = await this.prisma.word.create({
-          data: {
-            word,
-            meaningVi: '',
-            type: dto.type?.trim() || 'noun',
-            ownerId,
-            moderationStatus: ModerationStatus.PENDING,
-            flagReason: ModerationFlagReason.MISSING_EXAMPLE,
-          },
-          select: { id: true, word: true },
-        });
-        importedWords.push(created);
-        existingWords.add(word);
-      } catch (error) {
-        if (!this.isUniqueConstraintError(error)) throw error;
-      }
-    }
+            return created;
+          })
+        : [];
 
     await this.auditService.logAction({
       ...this.buildActorFields(actor),
@@ -384,19 +400,30 @@ export class DashboardWordsService {
 
   async deleteWord(id: number, actor?: WordActor) {
     const word = await this.prisma.word.findUnique({ where: { id } });
-    if (word) {
-      await this.prisma.archive.create({
+    if (!word) {
+      throw new NotFoundException('Word not found');
+    }
+
+    const deleted = await this.prisma.$transaction(async (tx) => {
+      await tx.archive.create({
         data: {
           fromModel: 'Word',
-          originalRecord: word as unknown as Prisma.InputJsonValue,
+          originalRecord: {
+            ...word,
+            createdAt: word.createdAt.toString(),
+            updatedAt: word.updatedAt.toString(),
+          } as unknown as Prisma.InputJsonValue,
           originalRecordId: { id },
           createdAt: BigInt(Date.now()),
         },
       });
-    }
 
-    const deleted = await this.prisma.word.delete({
-      where: { id },
+      await tx.review.deleteMany({ where: { wordId: id } });
+      await tx.wordRelation.deleteMany({ where: { wordId: id } });
+
+      return tx.word.delete({
+        where: { id },
+      });
     });
 
     await this.auditService.logAction({
@@ -404,7 +431,7 @@ export class DashboardWordsService {
       action: 'WORD_DELETE',
       targetType: 'WORD',
       targetId: String(id),
-      details: { word: word?.word, meaningVi: word?.meaningVi },
+      details: { word: word.word, meaningVi: word.meaningVi },
     });
 
     return deleted;

@@ -26,18 +26,39 @@ export class I18nResponseInterceptor implements NestInterceptor {
     );
   }
 
-  private translateData(data: any, dict: Record<string, string>): any {
+  private translateData(
+    data: any,
+    dict: Record<string, string>,
+    keyName?: string,
+  ): any {
     if (typeof data === 'string') {
-      return dict[data] || data;
+      const shouldTranslate =
+        keyName === 'message' ||
+        data.startsWith('error.') ||
+        data.startsWith('success.') ||
+        data.startsWith('message.');
+      return shouldTranslate && dict[data] ? dict[data] : data;
     }
     if (Array.isArray(data)) {
-      return data.map((item) => this.translateData(item, dict));
+      return data.map((item) => this.translateData(item, dict, keyName));
     }
     if (data !== null && typeof data === 'object') {
+      if (
+        data instanceof Date ||
+        Buffer.isBuffer(data) ||
+        ArrayBuffer.isView(data)
+      ) {
+        return data;
+      }
+      const proto = Object.getPrototypeOf(data);
+      if (proto !== Object.prototype && proto !== null) {
+        return data;
+      }
+
       const translatedObj: any = {};
       for (const key in data) {
         if (Object.prototype.hasOwnProperty.call(data, key)) {
-          translatedObj[key] = this.translateData(data[key], dict);
+          translatedObj[key] = this.translateData(data[key], dict, key);
         }
       }
       return translatedObj;

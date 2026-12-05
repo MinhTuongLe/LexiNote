@@ -30,12 +30,14 @@ export class DeckService {
     };
   }
 
-  async getById(id: number) {
+  async getById(id: number, includeDrafts = false) {
     const deck = await (this.prisma as any).deck.findUnique({
       where: { id },
       include: { words: { orderBy: { word: 'asc' } } },
     });
-    if (!deck) throw new NotFoundException('Deck not found.');
+    if (!deck || (!includeDrafts && !deck.isCurated)) {
+      throw new NotFoundException('Deck not found.');
+    }
 
     return {
       success: true,
@@ -68,7 +70,9 @@ export class DeckService {
       where: { id: deckId },
       include: { words: true },
     });
-    if (!deck) throw new NotFoundException('Deck not found.');
+    if (!deck || !deck.isCurated) {
+      throw new NotFoundException('Deck not found.');
+    }
 
     const normalizedSelection = selectedWords?.map((word) =>
       word.toLowerCase(),
@@ -104,6 +108,7 @@ export class DeckService {
           audioUrl: deckWord.audioUrl,
           ownerId: userId,
         })),
+        skipDuplicates: true,
         select: { id: true },
       });
       await tx.review.createMany({

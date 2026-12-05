@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -110,46 +114,55 @@ export class ReviewService {
   }
 
   async updateSRS(userId: number, reviewId: number, quality: number) {
-    const review = await this.prisma.review.findFirst({
-      where: { id: reviewId, word: { ownerId: userId } },
-      include: { word: true },
+    return this.prisma.$transaction(async (tx) => {
+      const review = await tx.review.findFirst({
+        where: { id: reviewId, word: { ownerId: userId } },
+        include: { word: true },
+      });
+
+      if (!review) throw new NotFoundException('error.review.not_found');
+
+      let { interval, easeFactor, correctCount, wrongCount } = review;
+
+      // SM-2 Logic
+      if (quality >= 3) {
+        if (correctCount === 0) interval = 1;
+        else if (correctCount === 1) interval = 6;
+        else interval = Math.round(interval * easeFactor);
+
+        correctCount++;
+        easeFactor =
+          easeFactor + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02));
+        if (easeFactor < 1.3) easeFactor = 1.3;
+      } else {
+        correctCount = 0;
+        interval = 1;
+        wrongCount++;
+      }
+
+      const now = Date.now();
+      const nextReview = BigInt(now + interval * 24 * 60 * 60 * 1000);
+
+      const updateResult = await tx.review.updateMany({
+        where: { id: reviewId, updatedAt: review.updatedAt },
+        data: {
+          interval,
+          easeFactor,
+          correctCount,
+          wrongCount,
+          nextReview,
+          lastReviewed: BigInt(now),
+          updatedAt: BigInt(now),
+        },
+      });
+
+      if (updateResult.count === 0) {
+        throw new ConflictException('Review was updated concurrently');
+      }
+
+      const updated = await tx.review.findUnique({ where: { id: reviewId } });
+      return this.formatReview(updated);
     });
-
-    if (!review) throw new NotFoundException('error.review.not_found');
-
-    let { interval, easeFactor, correctCount, wrongCount } = review;
-
-    // SM-2 Logic
-    if (quality >= 3) {
-      if (correctCount === 0) interval = 1;
-      else if (correctCount === 1) interval = 6;
-      else interval = Math.round(interval * easeFactor);
-
-      correctCount++;
-      easeFactor =
-        easeFactor + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02));
-      if (easeFactor < 1.3) easeFactor = 1.3;
-    } else {
-      correctCount = 0;
-      interval = 1;
-      wrongCount++;
-    }
-
-    const nextReview = BigInt(Date.now() + interval * 24 * 60 * 60 * 1000);
-
-    const updated = await this.prisma.review.update({
-      where: { id: reviewId },
-      data: {
-        interval,
-        easeFactor,
-        correctCount,
-        wrongCount,
-        nextReview,
-        lastReviewed: BigInt(Date.now()),
-      },
-    });
-
-    return this.formatReview(updated);
   }
 
   async resetBulk(userId: number, wordIds: number[]) {
@@ -322,7 +335,7 @@ export class ReviewService {
       const dayReviews = reviews.filter((review) => {
         if (review.lastReviewed === null) return false;
         return (
-          new Date(Number(review.lastReviewed)).toISOString().slice(0, 10) ===
+          this.formatLocalDate(new Date(Number(review.lastReviewed))) ===
           activity.date
         );
       });
@@ -392,33 +405,35 @@ export class ReviewService {
 
     if (reviews.length === 0) return 0;
 
-    const dates = reviews.map((r) => {
-      const d = new Date(Number(r.lastReviewed));
-      return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-    });
-
-    const uniqueDates = Array.from(new Set(dates));
+    const uniqueDateKeys = Array.from(
+      new Set(
+        reviews.map((r) => this.formatLocalDate(new Date(Number(r.lastReviewed)))),
+      ),
+    );
 
     const today = new Date();
-    const todayMidnight = new Date(
+    const todayKey = this.formatLocalDate(today);
+    const yesterday = new Date(
       today.getFullYear(),
       today.getMonth(),
-      today.getDate(),
-    ).getTime();
-    const yesterdayMidnight = todayMidnight - 86400000;
+      today.getDate() - 1,
+    );
+    const yesterdayKey = this.formatLocalDate(yesterday);
 
-    if (uniqueDates[0] < yesterdayMidnight) return 0;
+    if (uniqueDateKeys[0] !== todayKey && uniqueDateKeys[0] !== yesterdayKey) {
+      return 0;
+    }
+
+    const dateSet = new Set(uniqueDateKeys);
+    const [startYear, startMonth, startDay] = uniqueDateKeys[0]
+      .split('-')
+      .map(Number);
+    const cursor = new Date(startYear, startMonth - 1, startDay);
 
     let streak = 0;
-    let expectedDate = uniqueDates[0];
-
-    for (const date of uniqueDates) {
-      if (date === expectedDate) {
-        streak++;
-        expectedDate -= 86400000;
-      } else {
-        break;
-      }
+    while (dateSet.has(this.formatLocalDate(cursor))) {
+      streak++;
+      cursor.setDate(cursor.getDate() - 1);
     }
 
     return streak;
@@ -473,25 +488,25 @@ export class ReviewService {
       select: { lastReviewed: true },
     });
 
-    const formatLocalDate = (d: Date): string => {
-      const year = d.getFullYear();
-      const month = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${year}-${month}-${day}`;
-    };
-
     const countsMap = new Map<string, number>();
     reviewsInRange.forEach((r: any) => {
-      const dateStr = formatLocalDate(new Date(Number(r.lastReviewed)));
+      const dateStr = this.formatLocalDate(new Date(Number(r.lastReviewed)));
       countsMap.set(dateStr, (countsMap.get(dateStr) || 0) + 1);
     });
 
     return activityDays.map((d: Date) => {
-      const dateStr = formatLocalDate(d);
+      const dateStr = this.formatLocalDate(d);
       return {
         date: dateStr,
         count: countsMap.get(dateStr) || 0,
       };
     });
+  }
+
+  private formatLocalDate(d: Date): string {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 }

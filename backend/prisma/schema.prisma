@@ -72,7 +72,7 @@ model Word {
   createdAt        BigInt                @default(dbgenerated("extract(epoch from now()) * 1000"))
   updatedAt        BigInt                @default(dbgenerated("extract(epoch from now()) * 1000"))
 
-  owner       User     @relation(fields: [ownerId], references: [id])
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   relations   WordRelation[]
   reviews     Review[]
 
@@ -127,7 +127,7 @@ model WordRelation {
   createdAt BigInt   @default(dbgenerated("extract(epoch from now()) * 1000"))
   updatedAt BigInt   @default(dbgenerated("extract(epoch from now()) * 1000"))
 
-  word      Word     @relation(fields: [wordId], references: [id])
+  word      Word     @relation(fields: [wordId], references: [id], onDelete: Cascade)
 
   @@index([wordId])
   @@map("wordrelation")
@@ -145,7 +145,7 @@ model Review {
   createdAt      BigInt   @default(dbgenerated("extract(epoch from now()) * 1000"))
   updatedAt      BigInt   @default(dbgenerated("extract(epoch from now()) * 1000"))
 
-  word           Word     @relation(fields: [wordId], references: [id])
+  word           Word     @relation(fields: [wordId], references: [id], onDelete: Cascade)
 
   @@index([nextReview])
   @@index([lastReviewed])

@@ -92,12 +92,24 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ onBack }) => {
 
     try {
       await changePassword({ currentPassword, newPassword }).unwrap();
-      
-      showAlert(t('common.success'), t('profile.password_changed_success', 'Your password has been changed!'), 'success');
+
       setIsPasswordModalOpen(false);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+
+      // Backend invalidates all refresh tokens on password change; sign out cleanly to avoid stale-token 401 loops
+      dispatch(logout());
+      dispatch(apiSlice.util.resetApiState());
+      navigate('/login', { replace: true });
+      showAlert(
+        t('common.success'),
+        t(
+          'profile.password_changed_relogin',
+          'Your password has been changed! Please sign in again with your new password.',
+        ),
+        'success',
+      );
     } catch (error: unknown) {
       showAlert(t('common.error'), getApiErrorMessage(error, t('profile.password_change_error', 'Failed to change password.')), 'error');
     }

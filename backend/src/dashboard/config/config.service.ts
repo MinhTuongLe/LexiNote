@@ -5,6 +5,13 @@ import { UpdateConfigDto } from './dto/update-config.dto';
 
 @Injectable()
 export class DashboardConfigService {
+  private static readonly FLAGS_CACHE_TTL_MS = 10_000;
+  private flagsCache: {
+    isMaintenanceMode: boolean;
+    isRegistrationOpen: boolean;
+  } | null = null;
+  private flagsCacheExpiresAt = 0;
+
   constructor(
     private prisma: PrismaService,
     private configService: ConfigService,
@@ -80,6 +87,13 @@ export class DashboardConfigService {
       },
     });
 
+    this.flagsCache = {
+      isMaintenanceMode: next.isMaintenanceMode,
+      isRegistrationOpen: next.isRegistrationOpen,
+    };
+    this.flagsCacheExpiresAt =
+      Date.now() + DashboardConfigService.FLAGS_CACHE_TTL_MS;
+
     return {
       success: true,
       message: 'System configuration updated successfully.',
@@ -88,11 +102,18 @@ export class DashboardConfigService {
   }
 
   async getFlags() {
+    const now = Date.now();
+    if (this.flagsCache && now < this.flagsCacheExpiresAt) {
+      return this.flagsCache;
+    }
     const config = await this.getOrCreateConfig();
-    return {
+    this.flagsCache = {
       isMaintenanceMode: config.isMaintenanceMode,
       isRegistrationOpen: config.isRegistrationOpen,
     };
+    this.flagsCacheExpiresAt =
+      now + DashboardConfigService.FLAGS_CACHE_TTL_MS;
+    return this.flagsCache;
   }
 
   async purgeExpiredTokens() {
@@ -107,25 +128,26 @@ export class DashboardConfigService {
   }
 
   async cleanOrphanedRecords() {
-    const wordRows = await this.prisma.word.findMany({ select: { id: true } });
-    const wordIds = wordRows.map((word) => word.id);
-    const [relations, reviews] = await this.prisma.$transaction([
-      wordIds.length
-        ? this.prisma.wordRelation.deleteMany({
-            where: { wordId: { notIn: wordIds } },
-          })
-        : this.prisma.wordRelation.deleteMany(),
-      wordIds.length
-        ? this.prisma.review.deleteMany({
-            where: { wordId: { notIn: wordIds } },
-          })
-        : this.prisma.review.deleteMany(),
-    ]);
+    const [cleanedRelationsCount, cleanedReviewsCount] =
+      await this.prisma.$transaction([
+        this.prisma.$executeRaw`
+          DELETE FROM "wordrelation" wr
+          WHERE NOT EXISTS (
+            SELECT 1 FROM "word" w WHERE w.id = wr.word
+          )
+        `,
+        this.prisma.$executeRaw`
+          DELETE FROM "review" r
+          WHERE NOT EXISTS (
+            SELECT 1 FROM "word" w WHERE w.id = r.word
+          )
+        `,
+      ]);
 
     return {
       success: true,
-      cleanedRelationsCount: relations.count,
-      cleanedReviewsCount: reviews.count,
+      cleanedRelationsCount: Number(cleanedRelationsCount),
+      cleanedReviewsCount: Number(cleanedReviewsCount),
       message: 'Orphaned relation records cleaned successfully.',
     };
   }

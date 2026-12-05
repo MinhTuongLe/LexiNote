@@ -3,25 +3,60 @@ import {
   Catch,
   ArgumentsHost,
   HttpException,
+  HttpStatus,
+  Logger,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { translations } from '../i18n/translations';
 
 @Catch()
 export class I18nExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(I18nExceptionFilter.name);
+
   catch(exception: any, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<FastifyReply>();
     const request = ctx.getRequest<FastifyRequest>();
-    const status =
-      exception instanceof HttpException ? exception.getStatus() : 500;
 
-    // Log ALL errors to a file for debugging
-    const fs = require('fs');
-    fs.appendFileSync(
-      'error.log',
-      `\n[${new Date().toISOString()}] ${request.url}\n${exception.stack || exception}\n`,
-    );
+    let status: number = HttpStatus.INTERNAL_SERVER_ERROR;
+    let exceptionResponse: any = { message: 'Internal server error' };
+
+    if (exception instanceof HttpException) {
+      status = exception.getStatus();
+      exceptionResponse = exception.getResponse();
+    } else if (exception instanceof Prisma.PrismaClientKnownRequestError) {
+      if (exception.code === 'P2002') {
+        status = HttpStatus.CONFLICT;
+        exceptionResponse = {
+          statusCode: status,
+          message: 'Resource already exists',
+        };
+      } else if (exception.code === 'P2025') {
+        status = HttpStatus.NOT_FOUND;
+        exceptionResponse = {
+          statusCode: status,
+          message: 'Resource not found',
+        };
+      } else if (exception.code === 'P2003') {
+        status = HttpStatus.BAD_REQUEST;
+        exceptionResponse = {
+          statusCode: status,
+          message: 'Operation failed due to related records',
+        };
+      }
+    }
+
+    if (status >= 500) {
+      this.logger.error(
+        `[${request.method}] ${request.url} -> ${status}`,
+        exception?.stack || String(exception),
+      );
+    } else {
+      this.logger.warn(
+        `[${request.method}] ${request.url} -> ${status}: ${exception?.message || 'Client error'}`,
+      );
+    }
 
     const acceptLanguage = (request.headers['accept-language'] || 'en')
       .split(',')[0]
@@ -31,13 +66,8 @@ export class I18nExceptionFilter implements ExceptionFilter {
 
     const currentDict = translations[lang] || translations['en'];
 
-    const exceptionResponse =
-      exception instanceof HttpException
-        ? exception.getResponse()
-        : { message: 'Internal server error' };
-
     let translatedMessage =
-      (exceptionResponse as any).message || exception.message;
+      (exceptionResponse as any).message || exception?.message;
 
     if (Array.isArray(translatedMessage)) {
       translatedMessage = translatedMessage.map(
@@ -47,9 +77,10 @@ export class I18nExceptionFilter implements ExceptionFilter {
       translatedMessage = currentDict[translatedMessage] || translatedMessage;
     }
 
-    if (typeof exceptionResponse === 'object') {
+    if (typeof exceptionResponse === 'object' && exceptionResponse !== null) {
       response.status(status).send({
         ...exceptionResponse,
+        statusCode: status,
         message: translatedMessage,
       });
     } else {

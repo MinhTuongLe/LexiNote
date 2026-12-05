@@ -25,9 +25,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: any) {
+    if (payload?.type !== 'access') {
+      throw new UnauthorizedException('error.auth.invalid_token');
+    }
+
     const user = await this.userService.findOneById(payload.id);
-    if (!user || !user.isActive)
+    if (!user || !user.isActive || user.status !== 'active') {
       throw new UnauthorizedException('error.auth.account_inactive');
+    }
 
     return {
       id: user.id,
@@ -39,6 +44,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       settings: user.settings,
       role: user.role,
       isActive: user.isActive,
+      createdAt: user.createdAt ? Number(user.createdAt) : undefined,
     };
   }
 }

@@ -77,22 +77,30 @@ const Library: React.FC = () => {
 
   useEffect(() => {
     const nextStatus = getInitialLibraryStatus(searchParams);
-    setFilterStatus((currentStatus) => (currentStatus === nextStatus ? currentStatus : nextStatus));
+    setFilterStatus((currentStatus) => {
+      if (currentStatus === nextStatus) return currentStatus;
+      setPage(1);
+      setSelectedIds([]);
+      return nextStatus;
+    });
   }, [searchParams]);
 
   const handleSearchChange = (value: string) => {
     setSearch(value);
     setPage(1);
+    setSelectedIds([]);
   };
 
   const handleStatusChange = (val: string) => {
     setFilterStatus(val);
     setPage(1);
+    setSelectedIds([]);
   };
 
   const handleTypeChange = (val: string) => {
     setFilterType(val);
     setPage(1);
+    setSelectedIds([]);
   };
 
   const handleDelete = async (id: number) => {
@@ -147,6 +155,7 @@ const Library: React.FC = () => {
   const handleAddWord = async (data: CreateWordDTO) => {
     try {
       await createWord(data).unwrap();
+      setPage(1);
       showAlert(t('common.success'), t('dashboard.add_success'), 'success');
       setIsAddModalOpen(false);
     } catch (error: unknown) {
@@ -162,6 +171,7 @@ const Library: React.FC = () => {
         const res = await importWords(chunk).unwrap();
         totalImported += res.imported ?? chunk.length;
       }
+      setPage(1);
       showAlert(t('common.success'), t('dashboard.import_success', { count: totalImported }), 'success');
       setIsImportModalOpen(false);
     } catch (error: unknown) {
@@ -233,7 +243,9 @@ const Library: React.FC = () => {
       t('library.reset_confirm_msg', { count: targets.length }),
       async () => {
         try {
-          await resetProgress(targets).unwrap();
+          for (let i = 0; i < targets.length; i += BULK_CHUNK_SIZE) {
+            await resetProgress(targets.slice(i, i + BULK_CHUNK_SIZE)).unwrap();
+          }
           const resetSet = new Set(targets);
           setLoadedWords((prev) =>
             prev.map((w) => (resetSet.has(w.id) ? { ...w, reviews: [] } : w)),

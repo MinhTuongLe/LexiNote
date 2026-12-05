@@ -9,6 +9,14 @@ export class GameService {
 
   async recordSession(userId: number, dto: GameSessionDto) {
     const wordIds = [...new Set(dto.wordIds)];
+    if (dto.score > 0 && dto.timeSpentSeconds <= 0) {
+      throw new BadRequestException('Invalid game session duration');
+    }
+    const maxPlausibleScore = Math.max(wordIds.length * 1000, 10_000);
+    if (dto.score > maxPlausibleScore) {
+      throw new BadRequestException('Game session score exceeds maximum bound');
+    }
+
     const ownedWordCount = await this.prisma.word.count({
       where: { id: { in: wordIds }, ownerId: userId },
     });
@@ -78,6 +86,9 @@ export class GameService {
         from game_session gs
         inner join "user" u on u.id = gs.user_id
         where gs.game_type = ${gameType}
+          and u.is_active = true
+          and u.status = 'active'
+          and gs.score > 0
           and gs.created_at >= ${BigInt(startOfWeek.getTime())}
           and gs.created_at <= ${BigInt(Date.now())}
         order by gs.user_id, gs.score desc, gs.time_spent_seconds asc, gs.created_at asc

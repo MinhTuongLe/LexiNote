@@ -55,7 +55,8 @@
 
 .audio-toggle-btn,
 .exit-study-btn {
-  background: white;
+  background: var(--card-bg);
+  color: var(--text);
   border: 2px solid var(--border);
   border-radius: 50%;
   width: 38px;
@@ -371,7 +372,8 @@
   align-items: center;
   gap: 4px;
   cursor: pointer;
-  background: white;
+  background: var(--card-bg);
+  color: var(--text);
   transition: all 0.2s ease;
   box-shadow: 2px 2px 0px var(--border);
 }
@@ -411,7 +413,7 @@
   display: flex;
   flex-direction: column;
   padding: 24px 22px;
-  background: white;
+  background: var(--card-bg);
   border: 3px solid var(--border);
   border-radius: 24px;
   box-shadow: 0 8px 0px var(--border);
@@ -479,7 +481,8 @@
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
-  background: white;
+  background: var(--card-bg);
+  color: var(--text);
   border: 2px solid var(--border);
   border-radius: 14px;
   cursor: pointer;
@@ -587,7 +590,7 @@
   border: 3px solid var(--border);
   border-radius: 14px;
   overflow: hidden;
-  background: white;
+  background: var(--card-bg);
   box-shadow: 2px 2px 0px var(--border);
   transition: all 0.2s ease;
 }
@@ -730,7 +733,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 10px 14px;
-  background: white;
+  background: var(--card-bg);
   border: 2px solid var(--border);
   border-radius: var(--radius-sm);
   box-shadow: 2px 2px 0px var(--border);

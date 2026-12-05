@@ -152,7 +152,7 @@
 }
 
 .type-pill.system {
-  background: white;
+  background: var(--card-bg);
   border: 2px solid var(--border);
   padding: 6px 12px;
   border-radius: 12px;
@@ -174,7 +174,7 @@
 }
 
 .type-card-mini {
-  background: white;
+  background: var(--card-bg);
   border: 3px solid var(--border);
   padding: 10px 12px;
   border-radius: 16px;
