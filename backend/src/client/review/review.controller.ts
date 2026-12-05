@@ -29,11 +29,13 @@ export class ReviewController {
     @Query('wordId') wordId?: string,
   ) {
     const parsedWordId = wordId ? Number(wordId) : undefined;
-    return this.reviewService.getDueWords(
-      req.user.userId,
-      mode,
-      Number.isFinite(parsedWordId) ? parsedWordId : undefined,
-    );
+    const validWordId =
+      parsedWordId !== undefined &&
+      Number.isInteger(parsedWordId) &&
+      parsedWordId > 0
+        ? parsedWordId
+        : undefined;
+    return this.reviewService.getDueWords(req.user.userId, mode, validWordId);
   }
 
   @Post('update')

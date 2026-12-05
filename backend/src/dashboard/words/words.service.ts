@@ -34,6 +34,32 @@ export class DashboardWordsService {
     };
   }
 
+  private buildWordTypeFilter(type: string): string | Prisma.StringFilter {
+    const trimmed = type.trim();
+    const normalized = normalizeWordType(trimmed);
+    const aliasMap: Record<string, string[]> = {
+      noun: ['noun', 'n'],
+      verb: ['verb', 'v'],
+      adjective: ['adjective', 'adj'],
+      adverb: ['adverb', 'adv'],
+      preposition: ['preposition', 'prep'],
+      conjunction: ['conjunction', 'conj'],
+      interjection: ['interjection', 'interj'],
+      pronoun: ['pronoun', 'pron'],
+      phrasal_verb: ['phrasal_verb', 'phrasal verb', 'phrasal-verb'],
+      noun_phrase: ['noun_phrase', 'noun phrase', 'noun-phrase'],
+      verb_phrase: ['verb_phrase', 'verb phrase', 'verb-phrase'],
+    };
+    const variants = aliasMap[normalized];
+    if (variants) {
+      return {
+        in: Array.from(new Set([trimmed, normalized, ...variants])),
+        mode: 'insensitive',
+      };
+    }
+    return { equals: trimmed, mode: 'insensitive' };
+  }
+
   async createWord(
     defaultOwnerId: number,
     dto: CreateDashboardWordDto,
@@ -117,7 +143,7 @@ export class DashboardWordsService {
     }
 
     if (type) {
-      where.type = type;
+      where.type = this.buildWordTypeFilter(type);
     }
 
     if (ownerId) {
@@ -351,12 +377,13 @@ export class DashboardWordsService {
         { example: { contains: search, mode: 'insensitive' } },
       ];
     }
-    if (type) where.type = type;
+    if (type) where.type = this.buildWordTypeFilter(type);
     if (ownerId) where.ownerId = ownerId;
 
     const words = await this.prisma.word.findMany({
       where,
       orderBy: { createdAt: 'desc' },
+      take: 10_000,
       select: {
         id: true,
         word: true,
@@ -458,6 +485,7 @@ export class DashboardWordsService {
         ...(data.example !== undefined && { example: data.example }),
         ...(data.phonetic !== undefined && { phonetic: data.phonetic }),
         ...(data.audioUrl !== undefined && { audioUrl: data.audioUrl }),
+        updatedAt: BigInt(Date.now()),
       },
       include: {
         relations: true,
@@ -502,7 +530,7 @@ export class DashboardWordsService {
     try {
       await this.prisma.word.update({
         where: { id: wordId },
-        data: { ownerId: newOwnerId },
+        data: { ownerId: newOwnerId, updatedAt: BigInt(Date.now()) },
       });
     } catch (error) {
       if (this.isUniqueConstraintError(error)) {
@@ -540,12 +568,30 @@ export class DashboardWordsService {
     value: string,
     actor?: WordActor,
   ) {
-    const relation = await this.prisma.wordRelation.create({
-      data: {
-        wordId,
-        type,
-        value,
-      },
+    const word = await this.prisma.word.findUnique({
+      where: { id: wordId },
+      select: { id: true },
+    });
+    if (!word) {
+      throw new NotFoundException(`Word with ID ${wordId} not found`);
+    }
+
+    const now = BigInt(Date.now());
+    const relation = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.wordRelation.create({
+        data: {
+          wordId,
+          type,
+          value,
+          createdAt: now,
+          updatedAt: now,
+        },
+      });
+      await tx.word.update({
+        where: { id: wordId },
+        data: { updatedAt: now },
+      });
+      return created;
     });
 
     await this.auditService.logAction({
@@ -564,8 +610,22 @@ export class DashboardWordsService {
   }
 
   async deleteRelation(relationId: number, actor?: WordActor) {
-    const relation = await this.prisma.wordRelation.delete({
+    const existing = await this.prisma.wordRelation.findUnique({
       where: { id: relationId },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Word relation with ID ${relationId} not found`);
+    }
+
+    const relation = await this.prisma.$transaction(async (tx) => {
+      const deleted = await tx.wordRelation.delete({
+        where: { id: relationId },
+      });
+      await tx.word.update({
+        where: { id: existing.wordId },
+        data: { updatedAt: BigInt(Date.now()) },
+      });
+      return deleted;
     });
 
     await this.auditService.logAction({

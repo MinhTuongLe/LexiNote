@@ -23,6 +23,7 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ExportWordsQueryDto } from './dto/export-words-query.dto';
 import { ImportWordsDto } from './dto/import-words.dto';
 import { TransferOwnershipDto } from './dto/transfer-ownership.dto';
+import { AddWordRelationDto } from './dto/add-word-relation.dto';
 import {
   CreateDashboardWordDto,
   UpdateDashboardWordDto,
@@ -176,13 +177,13 @@ export class DashboardWordsController {
   })
   async addRelation(
     @Param('id', ParseIntPipe) id: number,
-    @Body() body: { type: string; value: string },
+    @Body() body: AddWordRelationDto,
     @Req() req: AdminRequest,
   ) {
     return this.wordsService.addRelation(
       id,
       body.type,
-      body.value,
+      body.value.trim(),
       this.extractActor(req),
     );
   }

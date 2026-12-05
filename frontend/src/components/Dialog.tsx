@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import Modal from './Modal';
 import Button from './Button';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +26,7 @@ const Dialog: React.FC<DialogProps> = ({
   cancelText
 }) => {
   const { t } = useTranslation();
+  const titleId = useId();
   
   const actualConfirmText = confirmText || t('common.ok');
   const actualCancelText = cancelText || t('common.cancel_cute');
@@ -40,10 +41,10 @@ const Dialog: React.FC<DialogProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose}>
+    <Modal isOpen={isOpen} onClose={onClose} ariaLabelledBy={titleId}>
       <div className="cute-dialog">
         <div className="dialog-icon">{getIcon()}</div>
-        <h2 className="dialog-title">{title}</h2>
+        <h2 id={titleId} className="dialog-title">{title}</h2>
         <p className="dialog-message">{message}</p>
         
         <div className="dialog-actions">

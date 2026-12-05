@@ -129,7 +129,7 @@ export class AuthService {
       throw new BadRequestException('error.auth.email_exists');
     }
 
-    const verificationCode = crypto.randomInt(100000, 999999).toString();
+    const verificationCode = crypto.randomInt(100000, 1000000).toString();
     const hashedVerification = await bcrypt.hash(verificationCode, 10);
     const verificationExpires = BigInt(Date.now() + 30 * 60 * 1000); // 30 mins
 
@@ -510,15 +510,31 @@ export class AuthService {
     if (currentToken) {
       // Logout from specific device
       try {
-        const decoded: any = this.jwtService.decode(currentToken);
-        if (decoded?.sid) {
+        const decoded = this.jwtService.verify<{ sid?: unknown; id?: unknown }>(
+          currentToken,
+          { secret: this.getRefreshSecret() },
+        );
+        if (
+          typeof decoded?.sid === 'number' &&
+          Number.isInteger(decoded.sid) &&
+          decoded.sid > 0
+        ) {
           await this.prisma.refreshToken.deleteMany({
             where: { id: decoded.sid, userId },
           });
         }
       } catch {
-        // Just clear all if decode fails
-        await this.prisma.refreshToken.deleteMany({ where: { userId } });
+        // Fallback: try decoding sid safely only if it is a positive integer
+        const decoded: any = this.jwtService.decode(currentToken);
+        if (
+          typeof decoded?.sid === 'number' &&
+          Number.isInteger(decoded.sid) &&
+          decoded.sid > 0
+        ) {
+          await this.prisma.refreshToken.deleteMany({
+            where: { id: decoded.sid, userId },
+          });
+        }
       }
     } else {
       // Logout from ALL devices

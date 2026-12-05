@@ -315,29 +315,48 @@ export class ManagementService {
     });
     if (!user) throw new NotFoundException(`User with ID ${userId} not found`);
 
-    const words = await this.prisma.word.findMany({
-      where: { ownerId: userId },
-      select: { id: true },
-    });
-    const wordIds = words.map(({ id }) => id);
     const resetAt = BigInt(Date.now());
 
-    if (wordIds.length > 0) {
-      const existingReviews = await this.prisma.review.findMany({
-        where: { wordId: { in: wordIds } },
-        select: { wordId: true },
-      });
+    const wordsCount = await this.prisma.$transaction(async (tx) => {
+      const [words, existingReviews] = await Promise.all([
+        tx.word.findMany({
+          where: { ownerId: userId },
+          select: { id: true },
+        }),
+        tx.review.findMany({
+          where: { word: { ownerId: userId } },
+          select: { wordId: true },
+        }),
+      ]);
+
+      if (words.length === 0) {
+        return 0;
+      }
+
       const existingWordIds = new Set(
         existingReviews.map(({ wordId }) => wordId),
       );
-      const missingWordIds = wordIds.filter(
-        (wordId) => !existingWordIds.has(wordId),
-      );
+      const missingWordIds = words
+        .map(({ id }) => id)
+        .filter((wordId) => !existingWordIds.has(wordId));
 
-      await this.prisma.$transaction([
-        this.prisma.review.updateMany({
-          where: { wordId: { in: wordIds } },
-          data: {
+      await tx.review.updateMany({
+        where: { word: { ownerId: userId } },
+        data: {
+          interval: 0,
+          easeFactor: 2.5,
+          correctCount: 0,
+          wrongCount: 0,
+          lastReviewed: null,
+          nextReview: resetAt,
+          updatedAt: resetAt,
+        },
+      });
+
+      if (missingWordIds.length > 0) {
+        await tx.review.createMany({
+          data: missingWordIds.map((wordId) => ({
+            wordId,
             interval: 0,
             easeFactor: 2.5,
             correctCount: 0,
@@ -345,26 +364,13 @@ export class ManagementService {
             lastReviewed: null,
             nextReview: resetAt,
             updatedAt: resetAt,
-          },
-        }),
-        ...(missingWordIds.length > 0
-          ? [
-              this.prisma.review.createMany({
-                data: missingWordIds.map((wordId) => ({
-                  wordId,
-                  interval: 0,
-                  easeFactor: 2.5,
-                  correctCount: 0,
-                  wrongCount: 0,
-                  lastReviewed: null,
-                  nextReview: resetAt,
-                  updatedAt: resetAt,
-                })),
-              }),
-            ]
-          : []),
-      ]);
-    }
+          })),
+          skipDuplicates: true,
+        });
+      }
+
+      return words.length;
+    });
 
     await this.auditService.logAction({
       actorId,
@@ -373,13 +379,13 @@ export class ManagementService {
       action: 'USER_RESET_SRS',
       targetType: 'User',
       targetId: String(userId),
-      details: { userId, wordsCount: wordIds.length },
+      details: { userId, wordsCount },
     });
 
     return {
       success: true,
-      message: `Reset SRS progress for ${wordIds.length} words belonging to user #${userId}`,
-      resetCount: wordIds.length,
+      message: `Reset SRS progress for ${wordsCount} words belonging to user #${userId}`,
+      resetCount: wordsCount,
     };
   }
 
@@ -409,7 +415,9 @@ export class ManagementService {
     const token = await this.prisma.refreshToken.findUnique({
       where: { id: sessionId },
     });
-    if (!token) return null;
+    if (!token) {
+      throw new NotFoundException(`Session with ID ${sessionId} not found`);
+    }
 
     const result = await this.prisma.refreshToken.delete({
       where: { id: sessionId },
@@ -542,13 +550,15 @@ export class ManagementService {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(temporaryPassword, salt);
 
-    await this.prisma.user.update({
-      where: { id },
-      data: { password: hashedPassword },
-    });
+    const revoked = await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id },
+        data: { password: hashedPassword },
+      });
 
-    const revoked = await this.prisma.refreshToken.deleteMany({
-      where: { userId: id },
+      return tx.refreshToken.deleteMany({
+        where: { userId: id },
+      });
     });
 
     await this.auditService.logAction({
@@ -587,30 +597,34 @@ export class ManagementService {
     if (!banReason) {
       throw new BadRequestException('Ban reason is required');
     }
-    const updated = await this.prisma.user.update({
-      where: { id },
-      data: {
-        isActive: false,
-        status: 'banned',
-        banReason,
-      },
-      select: {
-        id: true,
-        email: true,
-        fullName: true,
-        avatar: true,
-        role: true,
-        isActive: true,
-        status: true,
-        banReason: true,
-        isEmailVerified: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
+    const [updated, revoked] = await this.prisma.$transaction(async (tx) => {
+      const updatedUser = await tx.user.update({
+        where: { id },
+        data: {
+          isActive: false,
+          status: 'banned',
+          banReason,
+        },
+        select: {
+          id: true,
+          email: true,
+          fullName: true,
+          avatar: true,
+          role: true,
+          isActive: true,
+          status: true,
+          banReason: true,
+          isEmailVerified: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      });
 
-    const revoked = await this.prisma.refreshToken.deleteMany({
-      where: { userId: id },
+      const revokedTokens = await tx.refreshToken.deleteMany({
+        where: { userId: id },
+      });
+
+      return [updatedUser, revokedTokens] as const;
     });
 
     await this.auditService.logAction({
@@ -692,7 +706,9 @@ export class ManagementService {
   async toggleStatus(id: number, actor?: ManagementActor) {
     this.assertNotSelf(id, actor);
     const user = await this.prisma.user.findUnique({ where: { id } });
-    if (!user) return null;
+    if (!user) {
+      throw new NotFoundException(`User with ID ${id} not found`);
+    }
 
     if (user.status === 'banned') {
       throw new BadRequestException(
@@ -736,7 +752,9 @@ export class ManagementService {
 
   async toggleEmailVerified(id: number, actor?: ManagementActor) {
     const user = await this.prisma.user.findUnique({ where: { id } });
-    if (!user) return null;
+    if (!user) {
+      throw new NotFoundException(`User with ID ${id} not found`);
+    }
 
     const updated = await this.prisma.user.update({
       where: { id },

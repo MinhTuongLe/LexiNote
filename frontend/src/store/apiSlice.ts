@@ -378,7 +378,7 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: ['User', 'Achievements'],
     }),
-    recordGameSessionFull: builder.mutation<{ success: boolean; sessionId: number; newPersonalBest: boolean }, { gameType?: GameType; score: number; timeSpentSeconds: number; wordIds: number[] }>({
+    recordGameSessionFull: builder.mutation<{ success: boolean; sessionId: number; newPersonalBest: boolean }, { gameType: GameType; score: number; timeSpentSeconds: number; wordIds: number[] }>({
       query: (data) => ({
         url: '/games/session',
         method: 'POST',

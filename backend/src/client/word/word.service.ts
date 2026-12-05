@@ -5,7 +5,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Prisma } from '@prisma/client';
+import { Prisma, ModerationStatus } from '@prisma/client';
 import { SettingsService } from '../settings/settings.service';
 import { ReviewService } from '../review/review.service';
 
@@ -110,14 +110,15 @@ export class WordService {
   }
 
   private normalizeWordTypeAlias(type: string) {
+    const normalized = type.trim().toLowerCase().replace(/[\s-]+/g, '_');
     const aliases: Record<string, string> = {
       adjective: 'adj',
       adverb: 'adv',
-      'verb phrase': 'verb_phrase',
-      'noun phrase': 'noun_phrase',
-      'phrasal verb': 'phrasal_verb',
+      verb_phrase: 'verb_phrase',
+      noun_phrase: 'noun_phrase',
+      phrasal_verb: 'phrasal_verb',
     };
-    return aliases[type.replace(/-/g, '_')] || type;
+    return aliases[normalized] || normalized;
   }
 
   private findSentence(text: string, word: string) {
@@ -257,6 +258,7 @@ export class WordService {
 
     const where: Prisma.WordWhereInput = {
       ownerId: userId,
+      moderationStatus: { not: ModerationStatus.REJECTED },
     };
 
     if (search) {
@@ -376,13 +378,24 @@ export class WordService {
 
     try {
       return await this.prisma.$transaction(async (tx) => {
-      const updatedWord = await tx.word.updateMany({
-        where: { id, ownerId: userId },
-        data: updateData,
-      });
+        const existingWord = await tx.word.findFirst({
+          where: { id, ownerId: userId },
+          select: { id: true, moderationStatus: true },
+        });
 
-      if (updatedWord.count === 0)
-        throw new NotFoundException('error.word.not_found');
+        if (!existingWord) {
+          throw new NotFoundException('error.word.not_found');
+        }
+
+        if (existingWord.moderationStatus === ModerationStatus.NEEDS_EDIT) {
+          updateData.moderationStatus = ModerationStatus.PENDING;
+          updateData.rejectReason = null;
+        }
+
+        await tx.word.update({
+          where: { id },
+          data: updateData,
+        });
 
       // Update relations if provided
       if (data.synonyms !== undefined) {

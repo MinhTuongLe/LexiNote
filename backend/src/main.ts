@@ -62,10 +62,18 @@ async function bootstrap() {
       'ALLOWED_ORIGINS must be configured when CORS is enabled in production',
     );
   }
+  const devDefaultOrigins = [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://localhost:5174',
+    'http://127.0.0.1:5174',
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+  ];
   const allowedOrigins = runtimeConfig.security.corsEnabled
     ? configuredOrigins.length > 0
       ? configuredOrigins
-      : true
+      : devDefaultOrigins
     : false;
 
   app.enableCors({
@@ -75,20 +83,24 @@ async function bootstrap() {
     credentials: true,
   });
 
-  // Swagger Documentation Setup
-  const config = new DocumentBuilder()
-    .setTitle('LexiNote API')
-    .setDescription('The LexiNote API documentation')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, document);
+  // Swagger Documentation Setup (disabled in production unless explicitly enabled)
+  if (!isProduction || process.env.ENABLE_SWAGGER === 'true') {
+    const config = new DocumentBuilder()
+      .setTitle('LexiNote API')
+      .setDescription('The LexiNote API documentation')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   // Match Sails.js default port for easy switching
   const port = process.env.PORT || 1337;
   await app.listen(port, '0.0.0.0');
   console.log(`Application is running on: http://127.0.0.1:${port}`);
 }
-void bootstrap();
-// Trigger rebuild
+bootstrap().catch((err) => {
+  console.error('Failed to bootstrap LexiNote API:', err);
+  process.exit(1);
+});

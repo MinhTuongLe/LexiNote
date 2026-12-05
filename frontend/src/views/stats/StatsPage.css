@@ -65,7 +65,7 @@
   flex: 1;
   min-width: 300px;
   background: linear-gradient(135deg, #FF8BA7 0%, #FFC371 100%) !important;
-  color: white;
+  color: #0f172a;
 }
 
 .overview-stats-card {

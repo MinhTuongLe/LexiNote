@@ -119,6 +119,8 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ onBack }) => {
   const hasSavedProfileFields = Boolean(
     savedProfile?.bio || savedProfile?.phone || savedProfile?.location || savedProfile?.timezone,
   );
+  const displayedAvatar = isEditingProfile ? selectedAvatar : user?.avatar || '🐰';
+  const isAvatarImageUrl = /^https?:\/\//i.test(displayedAvatar) || displayedAvatar.startsWith('/');
 
   return (
     <div className="profile-page">
@@ -129,7 +131,15 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ onBack }) => {
       <Card className="profile-card">
         <div className="profile-hero">
           <div className="profile-avatar-large">
-            {isEditingProfile ? selectedAvatar : user?.avatar || '🐰'}
+            {isAvatarImageUrl ? (
+              <img
+                src={displayedAvatar}
+                alt={user?.fullName || 'User avatar'}
+                style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
+              />
+            ) : (
+              displayedAvatar
+            )}
           </div>
           <h2>{user?.fullName}</h2>
           <p className="profile-email">

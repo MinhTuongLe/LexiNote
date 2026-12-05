@@ -6,21 +6,16 @@ import { VALID_WORD_TYPES } from '../word/word.constants';
 export class SettingsService {
   constructor(private prisma: PrismaService) {}
 
-  async getSettings(userId: number) {
-    const user = (await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { settings: true } as any,
-    })) as any;
-
-    if (!user) throw new NotFoundException('User not found');
-
+  private formatSettings(rawSettings: any) {
     const currentSettings =
-      user.settings && typeof user.settings === 'object' ? user.settings : {};
+      rawSettings && typeof rawSettings === 'object' ? rawSettings : {};
 
     const storedWordTypes = currentSettings.wordTypes;
     const customWordTypes = Array.isArray(storedWordTypes)
       ? storedWordTypes
-      : storedWordTypes && typeof storedWordTypes === 'object' && Array.isArray(storedWordTypes.custom)
+      : storedWordTypes &&
+          typeof storedWordTypes === 'object' &&
+          Array.isArray(storedWordTypes.custom)
         ? storedWordTypes.custom
         : [];
 
@@ -44,14 +39,18 @@ export class SettingsService {
       learning: {
         monthlyGoalDays: currentSettings.learning?.monthlyGoalDays ?? 20,
       },
-      profile: currentSettings.profile && typeof currentSettings.profile === 'object'
-        ? currentSettings.profile
-        : {},
-      language: typeof currentSettings.language === 'string' ? currentSettings.language : undefined,
+      profile:
+        currentSettings.profile && typeof currentSettings.profile === 'object'
+          ? currentSettings.profile
+          : {},
+      language:
+        typeof currentSettings.language === 'string'
+          ? currentSettings.language
+          : undefined,
     };
   }
 
-  async updateSettings(userId: number, settings: any) {
+  async getSettings(userId: number) {
     const user = (await this.prisma.user.findUnique({
       where: { id: userId },
       select: { settings: true } as any,
@@ -59,42 +58,57 @@ export class SettingsService {
 
     if (!user) throw new NotFoundException('User not found');
 
-    const currentSettings =
-      user.settings && typeof user.settings === 'object' ? user.settings : {};
-    const normalizedSettings = { ...settings };
-    if (settings.wordTypes && !Array.isArray(settings.wordTypes)) {
-      normalizedSettings.wordTypes = Array.isArray(settings.wordTypes.custom)
-        ? settings.wordTypes.custom
-        : [];
-    }
-    const newSettings = {
-      ...currentSettings,
-      ...normalizedSettings,
-      ...(settings.audio
-        ? {
-            audio: {
-              ...(currentSettings.audio || {}),
-              ...settings.audio,
-            },
-          }
-        : {}),
-      ...(settings.learning
-        ? {
-            learning: {
-              ...(currentSettings.learning || {}),
-              ...settings.learning,
-            },
-          }
-        : {}),
-    };
+    return this.formatSettings(user.settings);
+  }
 
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { settings: newSettings } as any,
+  async updateSettings(userId: number, settings: any) {
+    const newSettings = await this.prisma.$transaction(async (tx) => {
+      const user = (await tx.user.findUnique({
+        where: { id: userId },
+        select: { settings: true } as any,
+      })) as any;
+
+      if (!user) throw new NotFoundException('User not found');
+
+      const currentSettings =
+        user.settings && typeof user.settings === 'object' ? user.settings : {};
+      const normalizedSettings = { ...settings };
+      if (settings.wordTypes && !Array.isArray(settings.wordTypes)) {
+        normalizedSettings.wordTypes = Array.isArray(settings.wordTypes.custom)
+          ? settings.wordTypes.custom
+          : [];
+      }
+      const mergedSettings = {
+        ...currentSettings,
+        ...normalizedSettings,
+        ...(settings.audio
+          ? {
+              audio: {
+                ...(currentSettings.audio || {}),
+                ...settings.audio,
+              },
+            }
+          : {}),
+        ...(settings.learning
+          ? {
+              learning: {
+                ...(currentSettings.learning || {}),
+                ...settings.learning,
+              },
+            }
+          : {}),
+      };
+
+      await tx.user.update({
+        where: { id: userId },
+        data: { settings: mergedSettings } as any,
+      });
+
+      return mergedSettings;
     });
 
     return {
-      settings: await this.getSettings(userId),
+      settings: this.formatSettings(newSettings),
       message: 'Settings updated successfully! ✨',
     };
   }

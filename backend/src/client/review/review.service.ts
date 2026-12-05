@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { ModerationStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
@@ -17,7 +18,10 @@ export class ReviewService {
       const reviews = await this.prisma.review.findMany({
         where: {
           wordId,
-          word: { ownerId: userId },
+          word: {
+            ownerId: userId,
+            moderationStatus: { not: ModerationStatus.REJECTED },
+          },
         },
         include: { word: true },
         take: 1,
@@ -29,7 +33,10 @@ export class ReviewService {
       const reviews = await this.prisma.review.findMany({
         where: {
           wrongCount: { gt: 0 },
-          word: { ownerId: userId },
+          word: {
+            ownerId: userId,
+            moderationStatus: { not: ModerationStatus.REJECTED },
+          },
         },
         include: { word: true },
         orderBy: [{ wrongCount: 'desc' }, { easeFactor: 'asc' }],
@@ -41,7 +48,10 @@ export class ReviewService {
     const reviews = await this.prisma.review.findMany({
       where: {
         nextReview: { lte: now },
-        word: { ownerId: userId },
+        word: {
+          ownerId: userId,
+          moderationStatus: { not: ModerationStatus.REJECTED },
+        },
       },
       include: {
         word: true,

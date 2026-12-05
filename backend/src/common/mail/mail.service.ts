@@ -56,9 +56,11 @@ export class MailService {
     const secure = String(rawSecure).toLowerCase() === 'true' || port === 465;
 
     const rawFrom = this.configService.get<string>('MAIL_FROM');
+    const fallbackSender =
+      this.configService.get<string>('SENDER_EMAIL') || 'noreply@lexinote.app';
     this.fromEmail = rawFrom
       ? rawFrom.replace(/^['"]+|['"]+$/g, '')
-      : '"LexiNote App" <mt09122002@gmail.com>';
+      : `"LexiNote App" <${fallbackSender}>`;
 
     if (this.brevoApiKey) {
       this.logger.log(
@@ -119,7 +121,7 @@ export class MailService {
         let senderName = 'LexiNote App';
         let senderEmail = (
           this.configService.get<string>('SENDER_EMAIL') ||
-          'mt09122002@gmail.com'
+          'noreply@lexinote.app'
         ).trim();
 
         if (this.configService.get<string>('MAIL_FROM')) {
@@ -135,6 +137,7 @@ export class MailService {
         const sendBrevo = async (email: string) => {
           return fetch('https://api.brevo.com/v3/smtp/email', {
             method: 'POST',
+            signal: AbortSignal.timeout(10_000),
             headers: {
               accept: 'application/json',
               'api-key': this.brevoApiKey || '',
@@ -170,32 +173,37 @@ export class MailService {
           `❌ Brevo API Error (${response.status}): ${JSON.stringify(errData)}`,
         );
 
-        // If sender email is rejected, retry with alternative sender email
-        const altEmail =
-          senderEmail === 'mt09122002@gmail.com'
-            ? 'leminhtuong091202@gmail.com'
-            : 'mt09122002@gmail.com';
-        this.logger.warn(
-          `🔄 Retrying Brevo API with alternative sender "${altEmail}"...`,
-        );
-
-        response = await sendBrevo(altEmail);
-        if (response.ok) {
-          this.logger.log(
-            `📧 Email sent successfully via Brevo HTTPS API to ${to} using sender "${altEmail}"`,
+        const altEmail = this.configService
+          .get<string>('FALLBACK_SENDER_EMAIL')
+          ?.trim();
+        if (altEmail && altEmail !== senderEmail) {
+          this.logger.warn(
+            `🔄 Retrying Brevo API with alternative sender "${altEmail}"...`,
           );
-          return true;
-        }
 
-        const retryErr = (await response.json().catch(() => ({}))) as {
-          message?: string;
-        };
-        this.logger.error(
-          `❌ Brevo API Retry Error (${response.status}): ${JSON.stringify(retryErr)}`,
-        );
+          response = await sendBrevo(altEmail);
+          if (response.ok) {
+            this.logger.log(
+              `📧 Email sent successfully via Brevo HTTPS API to ${to} using sender "${altEmail}"`,
+            );
+            return true;
+          }
+
+          const retryErr = (await response.json().catch(() => ({}))) as {
+            message?: string;
+          };
+          this.logger.error(
+            `❌ Brevo API Retry Error (${response.status}): ${JSON.stringify(retryErr)}`,
+          );
+        }
       } catch (err: unknown) {
         const error = err as { message?: string };
         this.logger.error(`❌ Brevo API Request Failed: ${error?.message}`);
+      }
+
+      if (!this.transporter) {
+        this.logFallback(to, subject);
+        return false;
       }
     }
 

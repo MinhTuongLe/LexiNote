@@ -14,6 +14,7 @@ describe('ManagementService account bans', () => {
   const prisma = {
     user: { findUnique, update },
     refreshToken: { deleteMany },
+    $transaction: jest.fn((cb: (tx: unknown) => Promise<unknown>) => cb(prisma)),
   } as unknown as PrismaService;
   const auditService = { logAction } as unknown as AuditService;
   const mailService = {

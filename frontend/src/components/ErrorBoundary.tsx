@@ -1,4 +1,5 @@
 import React from 'react';
+import i18n from '../i18n';
 import Button from './Button';
 import Card from './Card';
 
@@ -35,12 +36,17 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
         <div className="app-container loading-container">
           <Card className="empty-card" style={{ maxWidth: 460, textAlign: 'center' }}>
             <div style={{ fontSize: '3rem', marginBottom: 12 }}>😿</div>
-            <h2 style={{ marginBottom: 8 }}>Something went wrong</h2>
+            <h2 style={{ marginBottom: 8 }}>
+              {i18n.t('common.error_boundary_title', 'Something went wrong')}
+            </h2>
             <p style={{ marginBottom: 20, color: 'var(--text-muted)' }}>
-              An unexpected error occurred. Please reload the page to continue.
+              {i18n.t(
+                'common.error_boundary_desc',
+                'An unexpected error occurred. Please reload the page to continue.',
+              )}
             </p>
             <Button variant="primary" onClick={this.handleReload}>
-              Reload page
+              {i18n.t('common.reload_page', 'Reload page')}
             </Button>
           </Card>
         </div>

@@ -7,13 +7,17 @@ interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title?: string;
+  ariaLabelledBy?: string;
   children: React.ReactNode;
 }
 
-const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
+const openModalStack: symbol[] = [];
+
+const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, ariaLabelledBy, children }) => {
   const { t } = useTranslation();
   const titleId = useId();
   const hasTitle = Boolean(title && title.trim().length > 0);
+  const effectiveLabelledBy = hasTitle ? titleId : ariaLabelledBy;
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -24,16 +28,24 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
 
   useEffect(() => {
     if (!isOpen) return undefined;
+    const modalToken = Symbol('modal');
+    openModalStack.push(modalToken);
     const previousOverflow = document.body.style.overflow;
     const previouslyFocused = document.activeElement as HTMLElement | null;
     document.body.style.overflow = 'hidden';
     closeButtonRef.current?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCloseRef.current();
+      const isTopModal = openModalStack[openModalStack.length - 1] === modalToken;
+      if (!isTopModal) return;
+
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault();
+        onCloseRef.current();
+      }
       if (event.key === 'Tab') {
         const focusable = Array.from(modalRef.current?.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
         ) || []);
         if (focusable.length === 0) return;
         const first = focusable[0];
@@ -51,7 +63,13 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
 
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = previousOverflow;
+      const index = openModalStack.lastIndexOf(modalToken);
+      if (index !== -1) {
+        openModalStack.splice(index, 1);
+      }
+      if (openModalStack.length === 0) {
+        document.body.style.overflow = previousOverflow;
+      }
       previouslyFocused?.focus();
     };
   }, [isOpen]);
@@ -70,7 +88,7 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
         className="modal-content cute-card"
         role="dialog"
         aria-modal="true"
-        aria-labelledby={hasTitle ? titleId : undefined}
+        aria-labelledby={effectiveLabelledBy}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="modal-header">

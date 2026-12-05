@@ -448,6 +448,7 @@ const StudyModeSession: React.FC<StudyModeSessionProps> = ({
             aria-pressed={isFlipped}
             onClick={handleFlipCard}
             onKeyDown={(event) => {
+              if (event.target !== event.currentTarget) return;
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
                 handleFlipCard();

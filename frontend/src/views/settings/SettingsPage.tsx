@@ -33,6 +33,12 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
   const [goalDraft, setGoalDraft] = useState<string | null>(null);
   const [goalError, setGoalError] = useState('');
   const goalTimerRef = useRef<number | null>(null);
+  const pendingGoalRef = useRef<number | null>(null);
+  const updateSettingsRef = useRef(updateSettings);
+
+  useEffect(() => {
+    updateSettingsRef.current = updateSettings;
+  }, [updateSettings]);
 
   const displayedGoal = goalDraft ?? String(remoteMonthlyGoal);
 
@@ -40,25 +46,37 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
     return () => {
       if (goalTimerRef.current !== null) {
         window.clearTimeout(goalTimerRef.current);
+        goalTimerRef.current = null;
+      }
+      if (pendingGoalRef.current !== null) {
+        const valueToFlush = pendingGoalRef.current;
+        pendingGoalRef.current = null;
+        void updateSettingsRef.current({ learning: { monthlyGoalDays: valueToFlush } });
       }
     };
   }, []);
 
-  const saveSettings = async (payload: UpdateSettingsPayload) => {
+  const saveSettings = async (payload: UpdateSettingsPayload): Promise<boolean> => {
     try {
       await updateSettings(payload).unwrap();
+      return true;
     } catch (error: unknown) {
       showAlert(
         t('common.error'),
         getApiErrorMessage(error, t('settings.update_error', 'Failed to update settings')),
         'error',
       );
+      return false;
     }
   };
 
-  const handleLanguageChange = (lng: string) => {
-    void i18n?.changeLanguage(lng);
-    void saveSettings({ language: lng });
+  const handleLanguageChange = async (lng: string) => {
+    const previousLang = currentLang;
+    await i18n?.changeLanguage(lng);
+    const saved = await saveSettings({ language: lng });
+    if (!saved && previousLang && previousLang !== lng) {
+      await i18n?.changeLanguage(previousLang);
+    }
   };
 
   const handleMonthlyGoalChange = (rawValue: string) => {
@@ -67,6 +85,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
       window.clearTimeout(goalTimerRef.current);
       goalTimerRef.current = null;
     }
+    pendingGoalRef.current = null;
 
     if (rawValue.trim() === '') {
       setGoalError(t('settings.monthly_goal_range_error', 'Please enter a value between 1 and 31.'));
@@ -80,8 +99,10 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
     }
 
     setGoalError('');
+    pendingGoalRef.current = parsed;
     goalTimerRef.current = window.setTimeout(() => {
       goalTimerRef.current = null;
+      pendingGoalRef.current = null;
       void saveSettings({ learning: { monthlyGoalDays: parsed } }).then(() => {
         setGoalDraft(null);
       });

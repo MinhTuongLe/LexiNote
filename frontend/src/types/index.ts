@@ -49,7 +49,7 @@ export interface UserSettings {
   language?: string;
 }
 
-export type UpdateSettingsPayload = Partial<Omit<UserSettings, 'wordTypes' | 'preferences'>> & {
+export type UpdateSettingsPayload = Partial<Omit<UserSettings, 'wordTypes' | 'preferences' | 'profile'>> & {
   darkTheme?: boolean;
   soundEnabled?: boolean;
   flashcardFront?: 'en' | 'vi';

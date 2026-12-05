@@ -4,6 +4,7 @@ import {
   IsOptional,
   IsString,
   Max,
+  MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
@@ -11,6 +12,7 @@ import {
 export class AiExtractDto {
   @IsString()
   @MinLength(20)
+  @MaxLength(10000)
   text!: string;
 
   @IsOptional()

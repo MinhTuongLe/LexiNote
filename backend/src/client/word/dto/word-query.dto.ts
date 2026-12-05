@@ -30,7 +30,6 @@ export class WordQueryDto {
 
   @ApiPropertyOptional({ minimum: 1, default: 1 })
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) => (value === 'all' ? 200 : value))
   @Type(() => Number)
   @IsInt()
   @Min(1)
@@ -39,6 +38,7 @@ export class WordQueryDto {
 
   @ApiPropertyOptional({ minimum: 1, maximum: 200, default: 20 })
   @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === 'all' ? 200 : value))
   @Type(() => Number)
   @IsInt()
   @Min(1)
