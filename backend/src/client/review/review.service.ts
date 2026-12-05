@@ -98,15 +98,31 @@ export class ReviewService {
     if (verifiedIds.length === 0) return { count: 0 };
 
     const now = BigInt(Date.now());
-    const updated = await this.prisma.review.updateMany({
-      where: {
-        wordId: { in: verifiedIds },
-        word: { ownerId: userId },
-      },
-      data: {
-        lastReviewed: now,
-        updatedAt: now,
-      },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.review.updateMany({
+        where: {
+          wordId: { in: verifiedIds },
+          word: { ownerId: userId },
+        },
+        data: {
+          lastReviewed: now,
+          updatedAt: now,
+        },
+      });
+
+      if (tx.reviewLog) {
+        await tx.reviewLog.createMany({
+          data: verifiedIds.map((wordId) => ({
+            userId,
+            wordId,
+            quality: 4,
+            isCorrect: true,
+            reviewedAt: now,
+          })),
+        });
+      }
+
+      return result;
     });
 
     return { count: updated.count };
@@ -121,25 +137,28 @@ export class ReviewService {
 
       if (!review) throw new NotFoundException('error.review.not_found');
 
-      let { interval, easeFactor, correctCount, wrongCount } = review;
+      let { interval, easeFactor, repetitions, correctCount, wrongCount } =
+        review;
 
-      // SM-2 Logic
+      // SM-2 Logic: repetitions tracks consecutive correct streak; correctCount tracks lifetime correct answers
       if (quality >= 3) {
-        if (correctCount === 0) interval = 1;
-        else if (correctCount === 1) interval = 6;
+        if (repetitions === 0) interval = 1;
+        else if (repetitions === 1) interval = 6;
         else interval = Math.round(interval * easeFactor);
 
+        repetitions++;
         correctCount++;
         easeFactor =
           easeFactor + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02));
         if (easeFactor < 1.3) easeFactor = 1.3;
       } else {
-        correctCount = 0;
+        repetitions = 0;
         interval = 1;
         wrongCount++;
       }
 
       const now = Date.now();
+      const nowBigInt = BigInt(now);
       const nextReview = BigInt(now + interval * 24 * 60 * 60 * 1000);
 
       const updateResult = await tx.review.updateMany({
@@ -147,16 +166,29 @@ export class ReviewService {
         data: {
           interval,
           easeFactor,
+          repetitions,
           correctCount,
           wrongCount,
           nextReview,
-          lastReviewed: BigInt(now),
-          updatedAt: BigInt(now),
+          lastReviewed: nowBigInt,
+          updatedAt: nowBigInt,
         },
       });
 
       if (updateResult.count === 0) {
         throw new ConflictException('Review was updated concurrently');
+      }
+
+      if (tx.reviewLog) {
+        await tx.reviewLog.create({
+          data: {
+            userId,
+            wordId: review.wordId,
+            quality,
+            isCorrect: quality >= 3,
+            reviewedAt: nowBigInt,
+          },
+        });
       }
 
       const updated = await tx.review.findUnique({ where: { id: reviewId } });
@@ -194,6 +226,7 @@ export class ReviewService {
           nextReview: BigInt(Date.now() - 3600000),
           interval: 0,
           easeFactor: 2.5,
+          repetitions: 0,
           correctCount: 0,
           wrongCount: 0,
         })),
@@ -204,13 +237,14 @@ export class ReviewService {
   }
 
   async getStudyStats(userId: number, year?: number, month?: number) {
-    const [reviews, user, totalWords] = await Promise.all([
+    const [reviews, reviewLogs, user, totalWords] = await Promise.all([
       this.prisma.review.findMany({
         where: { word: { ownerId: userId } },
         select: {
           wordId: true,
           interval: true,
           easeFactor: true,
+          repetitions: true,
           correctCount: true,
           wrongCount: true,
           lastReviewed: true,
@@ -219,6 +253,13 @@ export class ReviewService {
           },
         },
       }),
+      this.prisma.reviewLog?.findMany({
+        where: { userId },
+        select: {
+          reviewedAt: true,
+          isCorrect: true,
+        },
+      }) ?? Promise.resolve([]),
       this.prisma.user?.findUnique({
         where: { id: userId },
         select: { settings: true },
@@ -226,9 +267,11 @@ export class ReviewService {
       this.prisma.word.count({ where: { ownerId: userId } }),
     ]);
 
-    const streak = this.computeStreakFromReviews(reviews);
+    const useLogs = reviewLogs.length > 0;
+    const activitySource = useLogs ? reviewLogs : reviews;
+    const streak = this.computeStreakFromReviews(activitySource);
     const weeklyActivity = this.computeActivityDataFromReviews(
-      reviews,
+      activitySource,
       year,
       month,
     );
@@ -266,10 +309,14 @@ export class ReviewService {
       const typeStats = typesMap.get(type);
       typeStats.total++;
 
-      if (r.correctCount >= 4 && r.interval >= 14) {
+      const reps = r.repetitions ?? r.correctCount ?? 0;
+      const hasBeenReviewed =
+        r.lastReviewed !== null || r.correctCount > 0 || (r.wrongCount ?? 0) > 0;
+
+      if (reps >= 4 && r.interval >= 14) {
         masteredCount++;
         typeStats.mastered++;
-      } else if (r.correctCount > 0) {
+      } else if (hasBeenReviewed) {
         learningCount++;
         typeStats.learning++;
       } else {
@@ -278,7 +325,7 @@ export class ReviewService {
       }
 
       totalCorrect += r.correctCount;
-      totalWrong += r.wrongCount;
+      totalWrong += r.wrongCount ?? 0;
     });
 
     const reviewedWords = reviews.filter((r: any) => r.lastReviewed !== null);
@@ -297,29 +344,56 @@ export class ReviewService {
 
     const now = Date.now();
     const weekMs = 7 * 24 * 60 * 60 * 1000;
-    const currentPeriod = reviews.filter(
-      (review) =>
-        review.lastReviewed !== null &&
-        Number(review.lastReviewed) >= now - weekMs,
-    );
-    const previousPeriod = reviews.filter(
-      (review) =>
-        review.lastReviewed !== null &&
-        Number(review.lastReviewed) >= now - weekMs * 2 &&
-        Number(review.lastReviewed) < now - weekMs,
-    );
-    const periodAccuracy = (period: typeof reviews): number | null => {
+    const periodAccuracyFromLogs = (
+      period: typeof reviewLogs,
+    ): number | null => {
+      if (period.length === 0) return null;
+      const correct = period.filter((log) => log.isCorrect).length;
+      return Math.round((correct / period.length) * 100);
+    };
+    const periodAccuracyFromReviews = (
+      period: typeof reviews,
+    ): number | null => {
       const correct = period.reduce(
         (sum, review) => sum + review.correctCount,
         0,
       );
-      const wrong = period.reduce((sum, review) => sum + review.wrongCount, 0);
+      const wrong = period.reduce(
+        (sum, review) => sum + (review.wrongCount ?? 0),
+        0,
+      );
       return correct + wrong > 0
         ? Math.round((correct / (correct + wrong)) * 100)
         : null;
     };
-    const currentAccuracy = periodAccuracy(currentPeriod);
-    const previousAccuracy = periodAccuracy(previousPeriod);
+
+    const currentAccuracy = useLogs
+      ? periodAccuracyFromLogs(
+          reviewLogs.filter((log) => Number(log.reviewedAt) >= now - weekMs),
+        )
+      : periodAccuracyFromReviews(
+          reviews.filter(
+            (review) =>
+              review.lastReviewed !== null &&
+              Number(review.lastReviewed) >= now - weekMs,
+          ),
+        );
+    const previousAccuracy = useLogs
+      ? periodAccuracyFromLogs(
+          reviewLogs.filter(
+            (log) =>
+              Number(log.reviewedAt) >= now - weekMs * 2 &&
+              Number(log.reviewedAt) < now - weekMs,
+          ),
+        )
+      : periodAccuracyFromReviews(
+          reviews.filter(
+            (review) =>
+              review.lastReviewed !== null &&
+              Number(review.lastReviewed) >= now - weekMs * 2 &&
+              Number(review.lastReviewed) < now - weekMs,
+          ),
+        );
     const nextMilestone =
       [80, 90, 95, 100].find((milestone) => milestone > accuracy) || 100;
     const settings =
@@ -338,6 +412,17 @@ export class ReviewService {
           )
         : 20;
     const accuracyByDay = weeklyActivity.map((activity) => {
+      if (useLogs) {
+        const dayLogs = reviewLogs.filter(
+          (log) =>
+            this.formatLocalDate(new Date(Number(log.reviewedAt))) ===
+            activity.date,
+        );
+        return {
+          date: activity.date,
+          accuracy: periodAccuracyFromLogs(dayLogs) ?? 0,
+        };
+      }
       const dayReviews = reviews.filter((review) => {
         if (review.lastReviewed === null) return false;
         return (
@@ -345,7 +430,10 @@ export class ReviewService {
           activity.date
         );
       });
-      return { date: activity.date, accuracy: periodAccuracy(dayReviews) ?? 0 };
+      return {
+        date: activity.date,
+        accuracy: periodAccuracyFromReviews(dayReviews) ?? 0,
+      };
     });
 
     const totalTimeSpentMinutes = Math.round(
@@ -400,6 +488,17 @@ export class ReviewService {
   }
 
   async getStreak(userId: number): Promise<number> {
+    if (this.prisma.reviewLog) {
+      const logs = await this.prisma.reviewLog.findMany({
+        where: { userId },
+        select: { reviewedAt: true },
+        orderBy: { reviewedAt: 'desc' },
+      });
+      if (logs.length > 0) {
+        return this.computeStreakFromReviews(logs);
+      }
+    }
+
     const reviews = await this.prisma.review.findMany({
       where: {
         word: { ownerId: userId },
@@ -413,11 +512,15 @@ export class ReviewService {
   }
 
   computeStreakFromReviews(
-    reviews: Array<{ lastReviewed: bigint | number | null }>,
+    records: Array<{
+      lastReviewed?: bigint | number | null;
+      reviewedAt?: bigint | number | null;
+    }>,
   ): number {
-    const reviewedTimestamps = reviews
-      .filter((r) => r.lastReviewed !== null)
-      .map((r) => Number(r.lastReviewed))
+    const reviewedTimestamps = records
+      .map((r) => r.reviewedAt ?? r.lastReviewed ?? null)
+      .filter((ts): ts is bigint | number => ts !== null)
+      .map((ts) => Number(ts))
       .sort((a, b) => b - a);
 
     if (reviewedTimestamps.length === 0) return 0;
@@ -463,6 +566,22 @@ export class ReviewService {
   ): Promise<{ date: string; count: number }[]> {
     const { startDate, endDate } = this.getActivityDateRange(year, month);
 
+    if (this.prisma.reviewLog) {
+      const logsInRange = await this.prisma.reviewLog.findMany({
+        where: {
+          userId,
+          reviewedAt: {
+            gte: BigInt(startDate.getTime()),
+            lt: BigInt(endDate.getTime()),
+          },
+        },
+        select: { reviewedAt: true },
+      });
+      if (logsInRange.length > 0) {
+        return this.computeActivityDataFromReviews(logsInRange, year, month);
+      }
+    }
+
     const reviewsInRange = await this.prisma.review.findMany({
       where: {
         word: { ownerId: userId },
@@ -502,7 +621,10 @@ export class ReviewService {
   }
 
   private computeActivityDataFromReviews(
-    reviews: Array<{ lastReviewed: bigint | number | null }>,
+    records: Array<{
+      lastReviewed?: bigint | number | null;
+      reviewedAt?: bigint | number | null;
+    }>,
     year?: number,
     month?: number,
   ): { date: string; count: number }[] {
@@ -518,9 +640,10 @@ export class ReviewService {
     });
 
     const countsMap = new Map<string, number>();
-    reviews.forEach((r) => {
-      if (r.lastReviewed === null) return;
-      const ts = Number(r.lastReviewed);
+    records.forEach((r) => {
+      const rawTs = r.reviewedAt ?? r.lastReviewed ?? null;
+      if (rawTs === null) return;
+      const ts = Number(rawTs);
       if (ts < startMs || ts >= endMs) return;
       const dateStr = this.formatLocalDate(new Date(ts));
       countsMap.set(dateStr, (countsMap.get(dateStr) || 0) + 1);

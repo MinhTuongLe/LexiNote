@@ -38,6 +38,7 @@ export class GameService {
         dto.timeSpentSeconds < previousBest.timeSpentSeconds);
 
     const session = await this.prisma.$transaction(async (tx) => {
+      const now = BigInt(Date.now());
       const created = await tx.gameSession.create({
         data: {
           userId,
@@ -50,10 +51,21 @@ export class GameService {
       await tx.review.updateMany({
         where: { wordId: { in: wordIds }, word: { ownerId: userId } },
         data: {
-          lastReviewed: BigInt(Date.now()),
+          lastReviewed: now,
           correctCount: { increment: 1 },
         },
       });
+      if (tx.reviewLog && wordIds.length > 0) {
+        await tx.reviewLog.createMany({
+          data: wordIds.map((wordId) => ({
+            userId,
+            wordId,
+            quality: 4,
+            isCorrect: true,
+            reviewedAt: now,
+          })),
+        });
+      }
       return created;
     });
 

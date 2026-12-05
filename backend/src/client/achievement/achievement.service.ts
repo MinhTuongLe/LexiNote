@@ -95,23 +95,32 @@ export class AchievementService {
   private async getProgress(
     userId: number,
   ): Promise<Record<AchievementId, number>> {
-    const [wordCount, reviews] = await Promise.all([
+    const [wordCount, reviews, reviewLogs] = await Promise.all([
       this.prisma.word.count({ where: { ownerId: userId } }),
       this.prisma.review.findMany({
         where: { word: { ownerId: userId } },
         select: {
+          repetitions: true,
           correctCount: true,
           wrongCount: true,
           interval: true,
           lastReviewed: true,
         },
       }),
+      this.prisma.reviewLog?.findMany({
+        where: { userId },
+        select: { reviewedAt: true },
+      }) ?? Promise.resolve([]),
     ]);
 
-    const streak = this.reviewService.computeStreakFromReviews(reviews);
+    const streak = this.reviewService.computeStreakFromReviews(
+      reviewLogs.length > 0 ? reviewLogs : reviews,
+    );
 
     const masteredWords = reviews.filter(
-      (review) => review.correctCount >= 4 && review.interval >= 14,
+      (review) =>
+        (review.repetitions ?? review.correctCount) >= 4 &&
+        review.interval >= 14,
     ).length;
     const totalCorrect = reviews.reduce(
       (total, review) => total + review.correctCount,

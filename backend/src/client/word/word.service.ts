@@ -276,23 +276,29 @@ export class WordService {
       if (status === 'mastered') {
         where.reviews = {
           some: {
-            correctCount: { gte: 4 },
+            repetitions: { gte: 4 },
             interval: { gte: 14 },
           },
         };
       } else if (status === 'learning') {
         where.reviews = {
           some: {
-            correctCount: { gt: 0 },
+            OR: [
+              { lastReviewed: { not: null } },
+              { correctCount: { gt: 0 } },
+              { wrongCount: { gt: 0 } },
+            ],
             NOT: {
-              AND: [{ correctCount: { gte: 4 } }, { interval: { gte: 14 } }],
+              AND: [{ repetitions: { gte: 4 } }, { interval: { gte: 14 } }],
             },
           },
         };
       } else if (status === 'new') {
         where.reviews = {
           some: {
+            lastReviewed: null,
             correctCount: 0,
+            wrongCount: 0,
           },
         };
       }
@@ -599,7 +605,10 @@ export class WordService {
     const formattedRecentWords = recentWords.map((w: any) => {
       const review = w.reviews[0];
       const progress = review
-        ? Math.min(Math.round((review.correctCount / 5) * 100), 100)
+        ? Math.min(
+            Math.round(((review.repetitions ?? review.correctCount) / 5) * 100),
+            100,
+          )
         : 0;
 
       return {

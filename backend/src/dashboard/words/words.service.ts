@@ -239,6 +239,7 @@ export class DashboardWordsService {
         wordId,
         interval: 0,
         easeFactor: 2.5,
+        repetitions: 0,
         correctCount: 0,
         wrongCount: 0,
         lastReviewed: null,
@@ -248,6 +249,7 @@ export class DashboardWordsService {
       update: {
         interval: 0,
         easeFactor: 2.5,
+        repetitions: 0,
         correctCount: 0,
         wrongCount: 0,
         lastReviewed: null,

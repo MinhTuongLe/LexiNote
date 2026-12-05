@@ -52,8 +52,14 @@ model User {
   achievementUnlocks       AchievementUnlock[]
   gameSessions             GameSession[]
   createdDecks             Deck[]
+  reviewLogs               ReviewLog[]
 
   @@index([createdAt])
+  @@index([status])
+  @@index([isActive])
+  @@index([role])
+  @@index([emailVerificationToken])
+  @@index([resetPasswordToken])
   @@map("user")
 }
 
@@ -75,10 +81,16 @@ model Word {
   owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   relations   WordRelation[]
   reviews     Review[]
+  reviewLogs  ReviewLog[]
 
   @@unique([word, ownerId])
   @@index([ownerId])
+  @@index([ownerId, createdAt])
   @@index([createdAt])
+  @@index([moderationStatus])
+  @@index([moderationStatus, createdAt])
+  @@index([flagReason])
+  @@index([type])
   @@map("word")
 }
 
@@ -138,6 +150,7 @@ model Review {
   wordId         Int      @unique @map("word")
   interval       Int      @default(0)
   easeFactor     Float    @default(2.5) @map("ease_factor")
+  repetitions    Int      @default(0)
   correctCount   Int      @default(0) @map("correct_count")
   wrongCount     Int      @default(0) @map("wrong_count")
   lastReviewed   BigInt?  @map("last_reviewed")
@@ -149,7 +162,25 @@ model Review {
 
   @@index([nextReview])
   @@index([lastReviewed])
+  @@index([wrongCount])
   @@map("review")
+}
+
+model ReviewLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int      @map("user_id")
+  wordId     Int      @map("word_id")
+  quality    Int
+  isCorrect  Boolean  @map("is_correct")
+  reviewedAt BigInt   @default(dbgenerated("extract(epoch from now()) * 1000")) @map("reviewed_at")
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  word       Word     @relation(fields: [wordId], references: [id], onDelete: Cascade)
+
+  @@index([userId, reviewedAt])
+  @@index([wordId, reviewedAt])
+  @@index([reviewedAt])
+  @@map("review_log")
 }
 
 model archive {
@@ -173,6 +204,7 @@ model RefreshToken {
 
   @@index([userId])
   @@index([hashedToken])
+  @@index([expiresAt])
   @@map("refresh_token")
 }
 
@@ -219,6 +251,8 @@ model AuditLog {
   @@index([actorId])
   @@index([action])
   @@index([createdAt])
+  @@index([targetType])
+  @@index([targetId])
   @@map("audit_log")
 }
 
