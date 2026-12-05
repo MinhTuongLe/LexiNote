@@ -28,5 +28,8 @@
   "session_expired": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
   "maintenance_title": "🚧 Đang Bảo Trì Hệ Thống",
   "maintenance_notice": "Hệ thống đang trong thời gian bảo trì định kỳ. Vui lòng thử lại sau.",
-  "server_error": "Máy chủ phản hồi lỗi. Vui lòng thử lại sau."
+  "server_error": "Máy chủ phản hồi lỗi. Vui lòng thử lại sau.",
+  "error_boundary_title": "Đã xảy ra sự cố ngoài ý muốn 😿",
+  "error_boundary_desc": "Có lỗi xảy ra khi hiển thị trang này. Vui lòng tải lại trang và thử lại.",
+  "reload_page": "Tải lại trang"
 }

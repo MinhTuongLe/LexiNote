@@ -17,5 +17,8 @@
   "extract_error": "Could not extract vocabulary from the text. Please try again!",
   "no_selection": "Please select at least 1 word to add to your library!",
   "import_success": "Successfully added {{count}} new words to your personal library!",
-  "import_error": "Could not import words into your library. Please try again!"
+  "import_error": "Could not import words into your library. Please try again!",
+  "min_length_error": "Please enter at least 10 characters for AI extraction.",
+  "no_words_found": "No vocabulary words were extracted from this text.",
+  "all_duplicates": "All selected words already exist in your library."
 }

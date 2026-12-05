@@ -43,5 +43,6 @@
   "update_success": "Your profile has been updated!",
   "update_error": "Failed to update profile.",
   "password_changed_success": "Your password has been changed!",
+  "password_changed_relogin": "Your password has been changed! Please log in again with your new password.",
   "password_change_error": "Failed to change password."
 }

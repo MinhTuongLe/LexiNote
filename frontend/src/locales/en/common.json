@@ -28,5 +28,8 @@
   "session_expired": "Your session has expired. Please log in again.",
   "maintenance_title": "🚧 System Maintenance",
   "maintenance_notice": "The system is under scheduled maintenance. Please try again later.",
-  "server_error": "Server returned an error. Please try again later."
+  "server_error": "Server returned an error. Please try again later.",
+  "error_boundary_title": "Something went wrong 😿",
+  "error_boundary_desc": "An unexpected error occurred while rendering this page. Please reload and try again.",
+  "reload_page": "Reload Page"
 }

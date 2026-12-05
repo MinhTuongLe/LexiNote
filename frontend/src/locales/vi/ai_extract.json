@@ -17,5 +17,8 @@
   "extract_error": "Không thể trích xuất từ vựng từ văn bản. Vui lòng thử lại!",
   "no_selection": "Vui lòng chọn ít nhất 1 từ vựng để thêm vào thư viện!",
   "import_success": "Đã thêm thành công {{count}} từ vựng mới vào Thư viện cá nhân của bạn!",
-  "import_error": "Không thể import từ vựng vào thư viện. Vui lòng thử lại!"
+  "import_error": "Không thể import từ vựng vào thư viện. Vui lòng thử lại!",
+  "min_length_error": "Vui lòng nhập ít nhất 10 ký tự để AI trích xuất từ vựng.",
+  "no_words_found": "Không tìm thấy từ vựng phù hợp nào từ đoạn văn bản này.",
+  "all_duplicates": "Tất cả các từ đã chọn đều đã tồn tại trong thư viện của bạn."
 }

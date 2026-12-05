@@ -33,5 +33,6 @@
   "invalid_file_type": "Please select a valid CSV or Excel file!",
   "file_read_error": "Could not read this file. Please try another CSV or Excel file.",
   "file_parse_error": "This file could not be parsed. Check its format and try again.",
-  "format_hint": "Format: word, meaning_vi, type, example"
+  "format_hint": "Format: word, meaning_vi, type, example",
+  "no_valid_rows": "No valid vocabulary rows found. Ensure each row has both word and Vietnamese meaning."
 }
