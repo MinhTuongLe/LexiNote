@@ -54,8 +54,12 @@ const DashboardPage: React.FC = () => {
     return Array.from({ length: 7 }, (_, i) => {
       const currentDay = new Date(monday);
       currentDay.setDate(monday.getDate() + i);
+      const yyyy = currentDay.getFullYear();
+      const mm = String(currentDay.getMonth() + 1).padStart(2, '0');
+      const dd = String(currentDay.getDate()).padStart(2, '0');
       return {
         index: i,
+        dateKey: `${yyyy}-${mm}-${dd}`,
         dayLabel: currentDay.toLocaleDateString(i18n.language, { weekday: 'narrow' }),
         isToday: i === diffToMon,
         isPast: i <= diffToMon,
@@ -127,12 +131,13 @@ const DashboardPage: React.FC = () => {
         </div>
 
         <div className="streak-tracker">
-          {weekTrackerDays.map(({ index, dayLabel, isToday, isPast }) => {
-            const activity = stats?.weeklyActivity ? stats.weeklyActivity[index] : null;
+          {weekTrackerDays.map(({ index, dateKey, dayLabel, isToday, isPast }) => {
+            const activityByDate = stats?.weeklyActivity?.find((entry) => entry.date === dateKey);
+            const activity = activityByDate ?? (stats?.weeklyActivity ? stats.weeklyActivity[index] : null);
             const isStudied = Boolean(activity && activity.count > 0);
             return (
               <div
-                key={index}
+                key={dateKey}
                 className={`tracker-day ${isStudied ? 'active' : ''} ${isToday ? 'today' : ''} ${!isPast ? 'future' : ''}`}
               >
                 <span className="day-name">{dayLabel}</span>

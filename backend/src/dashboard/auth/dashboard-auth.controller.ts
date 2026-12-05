@@ -60,25 +60,27 @@ export class DashboardAuthController {
     @Body() body: RefreshTokenDto,
     @Req() req: Record<string, unknown>,
   ) {
-    const result = await this.authService.refresh(body.refreshToken, req);
-    if (result.user.role !== Role.ADMIN) {
-      throw new UnauthorizedException('error.auth.not_admin_access');
-    }
-    return result;
+    return this.authService.refresh(body.refreshToken, req, {
+      requiredRole: Role.ADMIN,
+    });
   }
 
   @Post('forgot-password')
   @Throttle({ default: { limit: 3, ttl: 15 * 60_000 } })
   @ApiOperation({ summary: 'Request password reset code for admin account' })
   forgotPassword(@Body() body: ForgotPasswordDto) {
-    return this.authService.forgotPassword(body.email);
+    return this.authService.forgotPassword(body.email, {
+      requiredRole: Role.ADMIN,
+    });
   }
 
   @Post('reset-password')
   @Throttle({ default: { limit: 10, ttl: 15 * 60_000 } })
   @ApiOperation({ summary: 'Reset admin password using verification code' })
   resetPassword(@Body() body: ResetPasswordDto) {
-    return this.authService.resetPassword(body);
+    return this.authService.resetPassword(body, {
+      requiredRole: Role.ADMIN,
+    });
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)

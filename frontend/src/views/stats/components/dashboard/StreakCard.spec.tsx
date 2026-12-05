@@ -9,16 +9,20 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
+vi.mock('../../../../components/CountUp', () => ({
+  default: ({ end }: { end: number }) => <>{end}</>,
+}));
+
 describe('StreakCard', () => {
   it('renders correctly with streak count', () => {
-    render(<StreakCard streak={5} mounted={true} />);
-    
+    render(<StreakCard streak={5} mounted={true} onClick={vi.fn()} />);
+
     expect(screen.getByText('5')).toBeDefined();
-    expect(screen.getByText('stats.streak_days')).toBeDefined();
+    expect(screen.getByText('stats.days')).toBeDefined();
   });
 
   it('renders fire emojis based on streak', () => {
-    render(<StreakCard streak={3} mounted={true} />);
+    render(<StreakCard streak={3} mounted={true} onClick={vi.fn()} />);
     const emojis = screen.getAllByText('🔥');
     expect(emojis.length).toBe(3);
   });

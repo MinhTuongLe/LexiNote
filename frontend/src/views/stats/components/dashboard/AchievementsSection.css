@@ -55,6 +55,16 @@
 .achievement-badge-card.unlocked {
   box-shadow: 3px 3px 0px var(--border);
   opacity: 1;
+  color: #1e293b;
+}
+
+.achievement-badge-card.unlocked .achievement-badge-name {
+  color: #1e293b;
+}
+
+.achievement-badge-card.unlocked .achievement-badge-desc,
+.achievement-badge-card.unlocked .achievement-progress-header {
+  color: #334155;
 }
 
 .achievement-badge-top {

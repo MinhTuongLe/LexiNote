@@ -61,6 +61,7 @@ const MatchGame: React.FC<MatchGameProps> = ({ onBack }) => {
   const [gameCompleted, setGameCompleted] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [recordingError, setRecordingError] = useState(false);
+  const [newPersonalBest, setNewPersonalBest] = useState(false);
   const [lastSessionPayload, setLastSessionPayload] = useState<ReturnType<typeof createMatchGameSessionPayload> | null>(null);
 
   const clearPendingTimers = useCallback(() => {
@@ -78,7 +79,8 @@ const MatchGame: React.FC<MatchGameProps> = ({ onBack }) => {
 
   const saveGameSession = useCallback(async (payload: ReturnType<typeof createMatchGameSessionPayload>) => {
     try {
-      await recordGameSessionFull(payload).unwrap();
+      const res = await recordGameSessionFull(payload).unwrap();
+      setNewPersonalBest(Boolean(res?.newPersonalBest));
       setRecordingError(false);
     } catch {
       setRecordingError(true);
@@ -118,6 +120,7 @@ const MatchGame: React.FC<MatchGameProps> = ({ onBack }) => {
     setGameCompleted(false);
     setElapsedSeconds(0);
     setRecordingError(false);
+    setNewPersonalBest(false);
     setLastSessionPayload(null);
     sessionSubmittedRef.current = false;
     gameStartedAtRef.current = Date.now();
@@ -132,6 +135,7 @@ const MatchGame: React.FC<MatchGameProps> = ({ onBack }) => {
   useEffect(() => {
     if (gameCompleted || items.length === 0) return undefined;
     const interval = window.setInterval(() => {
+      if (sessionSubmittedRef.current) return;
       if (gameStartedAtRef.current !== null) {
         setElapsedSeconds(Math.floor((Date.now() - gameStartedAtRef.current) / 1000));
       }
@@ -275,7 +279,7 @@ const MatchGame: React.FC<MatchGameProps> = ({ onBack }) => {
     const isMatched = matchedItemIds.has(item.id);
     const isErrorItem = errorIds?.includes(item.id);
 
-    let className = `match-item clickable ${item.type}-card `;
+    let className = `match-item ${isMatched ? '' : 'clickable'} ${item.type}-card `;
     if (isMatched) className += 'matched ';
     if (isSelected) className += 'selected ';
     if (isErrorItem) className += 'error ';
@@ -284,7 +288,7 @@ const MatchGame: React.FC<MatchGameProps> = ({ onBack }) => {
       <Card
         key={item.id}
         className={className}
-        onClick={() => handleItemClick(item)}
+        onClick={isMatched ? undefined : () => handleItemClick(item)}
       >
         {item.text}
       </Card>
@@ -322,7 +326,13 @@ const MatchGame: React.FC<MatchGameProps> = ({ onBack }) => {
           <p style={{ fontWeight: 700, color: 'var(--primary)' }}>
             <Timer size={16} style={{ verticalAlign: 'middle', marginRight: 4 }} />
             {t('games.timer_label', { seconds: elapsedSeconds, defaultValue: `Time: ${elapsedSeconds}s` })}
+            {lastSessionPayload ? ` · ${t('games.score_label', { score: lastSessionPayload.score, defaultValue: `Score: ${lastSessionPayload.score}` })}` : ''}
           </p>
+          {newPersonalBest && (
+            <p style={{ fontWeight: 800, color: '#d97706', marginTop: 4 }}>
+              🏆 {t('games.new_personal_best', 'New Personal Best!')}
+            </p>
+          )}
           {recordingError && (
             <div role="alert" className="session-recording-error" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
               <span>{t('games.save_score_error', 'Could not save your score to the leaderboard.')}</span>

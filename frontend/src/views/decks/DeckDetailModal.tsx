@@ -48,19 +48,35 @@ const DeckDetailModal: React.FC<DeckDetailModalProps> = ({ deckId, isOpen, onClo
     setSelection({ deckId, words: Array.from(next) });
   };
 
+  const handleClose = () => {
+    setSelection({ deckId: null, words: [] });
+    onClose();
+  };
+
   const handleImportSelected = async () => {
     if (!deckId || selectedWords.length === 0) return;
     try {
-      const res = await importDeck({ id: deckId, words: selectedWords }).unwrap();
+      let totalImported = 0;
+      if (allSelected) {
+        const res = await importDeck({ id: deckId }).unwrap();
+        totalImported = res.importedCount ?? 0;
+      } else {
+        const CHUNK_SIZE = 100;
+        for (let i = 0; i < selectedWords.length; i += CHUNK_SIZE) {
+          const chunk = selectedWords.slice(i, i + CHUNK_SIZE);
+          const res = await importDeck({ id: deckId, words: chunk }).unwrap();
+          totalImported += res.importedCount ?? 0;
+        }
+      }
       showAlert(
         t('common.success'),
-        res.message || t('decks.import_success', {
-          count: res.importedCount,
-          defaultValue: `Successfully imported ${res.importedCount} words into your personal library!`,
+        t('decks.import_success', {
+          count: totalImported,
+          defaultValue: `Successfully imported ${totalImported} words into your personal library!`,
         }),
         'success'
       );
-      onClose();
+      handleClose();
     } catch {
       showAlert(t('common.error'), t('decks.import_error', 'Could not import the vocabulary deck. Please try again!'), 'error');
     }
@@ -71,7 +87,7 @@ const DeckDetailModal: React.FC<DeckDetailModalProps> = ({ deckId, isOpen, onClo
     : t('decks.import_selected_btn', { count: selectedWords.length, defaultValue: `Import ${selectedWords.length} Selected Words` });
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={deck?.title || t('decks.modal_default_title', 'Vocabulary Deck')}>
+    <Modal isOpen={isOpen} onClose={handleClose} title={deck?.title || t('decks.modal_default_title', 'Vocabulary Deck')}>
       {isLoading ? (
         <div style={{ textAlign: 'center', padding: '2rem 0', color: 'var(--text-muted)' }}>
           {t('decks.detail_loading', 'Loading deck words...')}
@@ -91,7 +107,9 @@ const DeckDetailModal: React.FC<DeckDetailModalProps> = ({ deckId, isOpen, onClo
               <h3 style={{ margin: '0 0 4px 0', fontSize: '1.2rem', fontWeight: 800, color: 'var(--text)' }}>{deck.title}</h3>
               <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>{deck.description}</p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-                <span className="deck-badge-category" style={{ position: 'static' }}>{deck.category}</span>
+                <span className="deck-badge-category" style={{ position: 'static' }}>
+                  {t(`decks.categories.${deck.category.toLowerCase()}`, deck.category)}
+                </span>
                 {deck.level && <span className="deck-badge-level" style={{ position: 'static' }}>{deck.level}</span>}
               </div>
             </div>
@@ -134,7 +152,9 @@ const DeckDetailModal: React.FC<DeckDetailModalProps> = ({ deckId, isOpen, onClo
                     <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                       <span className="deck-word-title">{word.word}</span>
                       {word.phonetic && <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>{word.phonetic}</span>}
-                      <span className="deck-word-type">{word.type}</span>
+                      <span className="deck-word-type">
+                        {t(`library.word_types.${word.type}`, word.type)}
+                      </span>
                       <button
                         type="button"
                         aria-label={t('decks.pronounce_word_aria', { word: word.word, defaultValue: `Pronounce ${word.word}` })}
@@ -162,7 +182,7 @@ const DeckDetailModal: React.FC<DeckDetailModalProps> = ({ deckId, isOpen, onClo
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 12, marginTop: 12 }}>
-            <Button variant="secondary" onClick={onClose}>{t('common.close', 'Close')}</Button>
+            <Button variant="secondary" onClick={handleClose}>{t('common.close', 'Close')}</Button>
             <Button
               variant="primary"
               onClick={handleImportSelected}

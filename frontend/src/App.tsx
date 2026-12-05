@@ -52,7 +52,7 @@ function App() {
   const { t, i18n } = useTranslation();
 
   // Always sync user profile when authenticated (apiSlice.getMe.onQueryStarted dispatches updateUser)
-  const { data: meData, error: meError, isLoading: meLoading } = useGetMeQuery(undefined, {
+  const { data: meData, error: meError, isLoading: meLoading, refetch: refetchMe } = useGetMeQuery(undefined, {
     skip: !isAuthenticated,
   });
 
@@ -60,15 +60,26 @@ function App() {
     skip: !isAuthenticated,
   });
 
+  const isAuthSessionError =
+    Boolean(meError) &&
+    typeof meError === 'object' &&
+    meError !== null &&
+    'status' in meError &&
+    (meError.status === 401 || meError.status === 403);
+
+  const hasTransientMeError = Boolean(meError) && !isAuthSessionError;
+
   useEffect(() => {
     if (meData) {
       dispatch(setInitialized());
     } else if (meError) {
-      dispatch(logout());
-      dispatch(apiSlice.util.resetApiState());
+      if (isAuthSessionError) {
+        dispatch(logout());
+        dispatch(apiSlice.util.resetApiState());
+      }
       dispatch(setInitialized());
     }
-  }, [meData, meError, dispatch]);
+  }, [meData, meError, isAuthSessionError, dispatch]);
 
   // Sync dark theme preference to document root
   useEffect(() => {
@@ -85,7 +96,8 @@ function App() {
   // Sync user's saved language across devices when settings load
   useEffect(() => {
     const remoteLang = settingsData?.language;
-    if (remoteLang && (remoteLang === 'en' || remoteLang === 'vi') && i18n.language !== remoteLang) {
+    const currentLang = (i18n.resolvedLanguage || i18n.language || 'en').slice(0, 2);
+    if (remoteLang && (remoteLang === 'en' || remoteLang === 'vi') && currentLang !== remoteLang) {
       void i18n.changeLanguage(remoteLang);
     }
   }, [settingsData?.language, i18n]);
@@ -135,7 +147,7 @@ function App() {
         location.pathname !== '/forgot' &&
         location.pathname !== '/verify-email'
       ) {
-        navigate('/login');
+        navigate('/login', { replace: true });
       }
     }
   }, [isAuthenticated, isInitialized, navigate, location.pathname]);
@@ -144,6 +156,28 @@ function App() {
   if (isAuthenticated && !isInitialized && meLoading) {
     return <PageLoader label={t('common.loading')} />;
   }
+
+  const maintenanceModal = (
+    <Modal
+      isOpen={Boolean(maintenanceNotice)}
+      onClose={() => setMaintenanceNotice(null)}
+      title={t('common.maintenance_title', '🚧 System Maintenance')}
+    >
+      <div style={{ textAlign: 'center', padding: '1rem 0' }}>
+        <p style={{ fontSize: '1rem', lineHeight: '1.6', marginBottom: '1.5rem', color: 'var(--text-muted, #64748b)' }}>
+          {maintenanceNotice}
+        </p>
+        <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
+          <Button variant="outline" onClick={() => setMaintenanceNotice(null)}>
+            {t('common.close', 'Close')}
+          </Button>
+          <Button variant="primary" onClick={() => window.location.reload()}>
+            {t('common.retry', 'Retry')} 🔄
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
 
   if (!isAuthenticated) {
     return (
@@ -161,6 +195,7 @@ function App() {
               </Routes>
             </Suspense>
           </main>
+          {maintenanceModal}
         </div>
       </ErrorBoundary>
     );
@@ -175,10 +210,34 @@ function App() {
 
         {location.pathname !== '/welcome' && <Navbar />}
 
+        {hasTransientMeError && (
+          <div
+            role="status"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.75rem',
+              padding: '0.65rem 1rem',
+              background: 'var(--accent-soft, #fff3e0)',
+              color: '#1e293b',
+              fontSize: '0.9rem',
+              fontWeight: 600,
+              borderBottom: '1px solid var(--border-color, #e2e8f0)',
+            }}
+          >
+            <span>{t('common.server_error', 'Unable to sync session. Please retry.')}</span>
+            <Button size="sm" variant="outline" onClick={() => void refetchMe()}>
+              {t('common.retry', 'Retry')}
+            </Button>
+          </div>
+        )}
+
         <main className="main-content">
           <Suspense fallback={<PageLoader label={t('common.loading')} />}>
             <Routes>
               <Route path="/welcome" element={<WelcomePage />} />
+              <Route path="/verify-email" element={<VerifyEmail />} />
               <Route path="/profile" element={<ProfilePage onBack={() => navigate('/dashboard')} />} />
               <Route path="/settings" element={<SettingsPage onBack={() => navigate('/dashboard')} />} />
               <Route path="/settings/language" element={<LanguageSettingsPage onBack={() => navigate('/settings')} />} />
@@ -200,25 +259,7 @@ function App() {
           </Suspense>
         </main>
 
-        <Modal
-          isOpen={Boolean(maintenanceNotice)}
-          onClose={() => setMaintenanceNotice(null)}
-          title={t('common.maintenance_title', '🚧 System Maintenance')}
-        >
-          <div style={{ textAlign: 'center', padding: '1rem 0' }}>
-            <p style={{ fontSize: '1rem', lineHeight: '1.6', marginBottom: '1.5rem', color: 'var(--text-muted, #64748b)' }}>
-              {maintenanceNotice}
-            </p>
-            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
-              <Button variant="outline" onClick={() => setMaintenanceNotice(null)}>
-                {t('common.close', 'Close')}
-              </Button>
-              <Button variant="primary" onClick={() => window.location.reload()}>
-                {t('common.retry', 'Retry')} 🔄
-              </Button>
-            </div>
-          </div>
-        </Modal>
+        {maintenanceModal}
 
         <ScrollToTop />
       </div>

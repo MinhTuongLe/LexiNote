@@ -1,5 +1,6 @@
 import React from 'react';
 import Card from '../../../../components/Card';
+import Button from '../../../../components/Button';
 import { Trophy, Medal, Crown, Timer, Flame, AlertCircle } from 'lucide-react';
 import { useGetGameLeaderboardQuery } from '../../../../store/apiSlice';
 import { useSelector } from 'react-redux';
@@ -17,7 +18,7 @@ const isImageAvatarUrl = (avatar?: string | null): boolean =>
 
 export const LeaderboardSection: React.FC<LeaderboardSectionProps> = ({ mounted }) => {
   const { t } = useTranslation();
-  const { data: leaderboard = [], isLoading, isError } = useGetGameLeaderboardQuery({ gameType: 'MATCH_GAME', limit: 10 });
+  const { data: leaderboard = [], isLoading, isError, refetch } = useGetGameLeaderboardQuery({ gameType: 'MATCH_GAME', limit: 10 });
   const currentUserId = useSelector((state: RootState) => state.auth.user?.id);
   const [failedAvatarIds, setFailedAvatarIds] = React.useState<Set<number>>(new Set());
 
@@ -76,6 +77,9 @@ export const LeaderboardSection: React.FC<LeaderboardSectionProps> = ({ mounted 
         <div className="leaderboard-error" role="alert">
           <AlertCircle size={22} aria-hidden="true" />
           <span>{t('stats.leaderboard_error', 'Unable to load the leaderboard right now.')}</span>
+          <Button variant="outline" size="sm" onClick={() => refetch()}>
+            {t('common.retry', 'Retry')}
+          </Button>
         </div>
       ) : leaderboard.length === 0 ? (
         <div className="leaderboard-empty" style={{ padding: '30px 20px', textAlign: 'center', background: 'var(--background-soft, #f8f9fa)', borderRadius: '16px' }}>

@@ -32,6 +32,7 @@ export const translations: Record<string, Record<string, string>> = {
     'error.auth.wrong_current_password':
       'Mật khẩu hiện tại không chính xác! ❌',
     'error.auth.nothing_to_update': 'Không có thông tin nào để cập nhật! 🤔',
+    'error.auth.invalid_full_name': 'Họ tên phải có ít nhất 2 ký tự! ✏️',
     'error.auth.not_admin_access': 'Tài khoản không có quyền quản trị viên! 🚫',
     'error.auth.account_deactivated': 'Tài khoản của bạn đã bị vô hiệu hóa! 🔒',
     'error.auth.account_inactive':
@@ -45,15 +46,15 @@ export const translations: Record<string, Record<string, string>> = {
     'error.review.not_found': 'Không tìm thấy phiên ôn tập',
 
     'success.auth.registered':
-      'Tạo tài khoản thành công! Vui lòng liên hệ admin để lấy mã xác thực. 🔑',
+      'Tạo tài khoản thành công! Vui lòng kiểm tra email để lấy mã xác thực. 📧',
     'success.auth.verified': 'Xác thực tài khoản thành công! 🎉',
     'success.auth.reset_code_generated':
-      'Mã khôi phục đã được tạo! Bạn có thể sử dụng mã Admin (nếu có) để đặt lại mật khẩu. 🔑',
+      'Mã khôi phục đã được tạo! Vui lòng kiểm tra email để đặt lại mật khẩu. 🔑',
     'success.auth.password_reset':
       'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay. 🎉',
     'success.auth.password_changed': 'Thay đổi mật khẩu thành công! 🎉',
     'success.auth.resend_verification':
-      'Vui lòng sử dụng mã xác thực do quản trị viên cung cấp. 🔑',
+      'Mã xác thực mới đã được gửi đến email của bạn! 📧',
     'success.auth.profile_updated': 'Cập nhật hồ sơ thành công! ✨',
     'success.auth.logged_out': 'Đăng xuất thành công! 👋',
 
@@ -91,6 +92,7 @@ export const translations: Record<string, Record<string, string>> = {
       'Current and new password required! 🔑',
     'error.auth.wrong_current_password': 'Current password is incorrect! ❌',
     'error.auth.nothing_to_update': 'Nothing to update! 🤔',
+    'error.auth.invalid_full_name': 'Full name must be at least 2 characters! ✏️',
     'error.auth.not_admin_access':
       'Access denied. Administrator privileges required! 🚫',
     'error.auth.account_deactivated': 'Your account has been deactivated! 🔒',
@@ -104,15 +106,15 @@ export const translations: Record<string, Record<string, string>> = {
     'error.review.not_found': 'Review session not found',
 
     'success.auth.registered':
-      'Account created! Please contact admin for verification code. 🔑',
+      'Account created! Please check your email for the verification code. 📧',
     'success.auth.verified': 'Account verified successfully! 🎉',
     'success.auth.reset_code_generated':
-      'Reset code generated! Please use the master verification code to reset. 🔑',
+      'Reset code generated! Please check your email to reset your password. 🔑',
     'success.auth.password_reset':
       'Password reset successfully! You can now login. 🎉',
     'success.auth.password_changed': 'Password changed successfully! 🎉',
     'success.auth.resend_verification':
-      'Please use the verification code provided by the administrator. 🔑',
+      'A new verification code has been sent to your email! 📧',
     'success.auth.profile_updated': 'Profile updated successfully! ✨',
     'success.auth.logged_out': 'Logged out successfully! 👋',
 

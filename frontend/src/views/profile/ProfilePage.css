@@ -117,7 +117,7 @@
   height: auto;
   border: 3px solid var(--border);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--card-bg);
   font-size: 1.5rem;
   display: flex;
   align-items: center;

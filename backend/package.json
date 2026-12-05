@@ -8,8 +8,8 @@
   "scripts": {
     "// build": "Build ứng dụng NestJS",
     "build": "npx nest build",
-    "// build:prod": "Cập nhật Prisma DB schema và build production",
-    "build:prod": "npx prisma db push && npx nest build",
+    "// build:prod": "Áp dụng Prisma migrations và build production",
+    "build:prod": "npx prisma migrate deploy && npx nest build",
     "// format": "Format mã nguồn với Prettier",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "// start": "Chạy ứng dụng NestJS",

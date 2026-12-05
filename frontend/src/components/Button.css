@@ -71,11 +71,11 @@
 
 .btn-purple {
   background-color: #E0C3FC;
-  color: var(--text);
+  color: #1e293b;
 }
 
 .btn-outline {
-  background-color: white;
+  background-color: var(--card-bg);
   color: var(--text);
 }
 

@@ -22,6 +22,7 @@ export class DeckService {
       },
       include: { _count: { select: { words: true } } },
       orderBy: { createdAt: 'desc' },
+      take: 100,
     });
 
     return {
@@ -30,12 +31,14 @@ export class DeckService {
     };
   }
 
-  async getById(id: number) {
+  async getById(id: number, includeDrafts = false) {
     const deck = await (this.prisma as any).deck.findUnique({
       where: { id },
       include: { words: { orderBy: { word: 'asc' } } },
     });
-    if (!deck) throw new NotFoundException('Deck not found.');
+    if (!deck || (!includeDrafts && !deck.isCurated)) {
+      throw new NotFoundException('Deck not found.');
+    }
 
     return {
       success: true,
@@ -68,7 +71,9 @@ export class DeckService {
       where: { id: deckId },
       include: { words: true },
     });
-    if (!deck) throw new NotFoundException('Deck not found.');
+    if (!deck || !deck.isCurated) {
+      throw new NotFoundException('Deck not found.');
+    }
 
     const normalizedSelection = selectedWords?.map((word) =>
       word.toLowerCase(),
@@ -104,6 +109,7 @@ export class DeckService {
           audioUrl: deckWord.audioUrl,
           ownerId: userId,
         })),
+        skipDuplicates: true,
         select: { id: true },
       });
       await tx.review.createMany({
@@ -125,7 +131,37 @@ export class DeckService {
     };
   }
 
+  private deduplicateDeckWords(words: CreateDeckDto['words']) {
+    const seen = new Set<string>();
+    const unique: Array<{
+      word: string;
+      meaningVi: string;
+      type: string;
+      phonetic?: string;
+      example?: string;
+      audioUrl?: string;
+    }> = [];
+
+    for (const item of words) {
+      const normalizedWord = item.word.trim();
+      const key = normalizedWord.toLowerCase();
+      if (!normalizedWord || seen.has(key)) continue;
+      seen.add(key);
+      unique.push({
+        word: normalizedWord,
+        meaningVi: item.meaningVi.trim(),
+        type: item.type || 'noun',
+        phonetic: item.phonetic,
+        example: item.example,
+        audioUrl: item.audioUrl,
+      });
+    }
+
+    return unique;
+  }
+
   async create(data: CreateDeckDto, creatorId: number) {
+    const uniqueWords = this.deduplicateDeckWords(data.words);
     const deck = await (this.prisma as any).deck.create({
       data: {
         title: data.title.trim(),
@@ -136,14 +172,7 @@ export class DeckService {
         isCurated: true,
         creatorId,
         words: {
-          create: data.words.map((word) => ({
-            word: word.word.trim(),
-            meaningVi: word.meaningVi.trim(),
-            type: word.type || 'noun',
-            phonetic: word.phonetic,
-            example: word.example,
-            audioUrl: word.audioUrl,
-          })),
+          create: uniqueWords,
         },
       },
       include: { words: true },
@@ -165,8 +194,12 @@ export class DeckService {
     });
     if (!existing) throw new NotFoundException('Deck not found.');
 
+    const uniqueWords = data.words
+      ? this.deduplicateDeckWords(data.words)
+      : undefined;
+
     const updated = await this.prisma.$transaction(async (tx) => {
-      if (data.words) {
+      if (uniqueWords) {
         await (tx as any).deckWord.deleteMany({ where: { deckId: id } });
       }
       return (tx as any).deck.update({
@@ -181,17 +214,11 @@ export class DeckService {
           ...(data.coverImage !== undefined
             ? { coverImage: data.coverImage || null }
             : {}),
-          ...(data.words
+          updatedAt: BigInt(Date.now()),
+          ...(uniqueWords
             ? {
                 words: {
-                  create: data.words.map((word) => ({
-                    word: word.word.trim(),
-                    meaningVi: word.meaningVi.trim(),
-                    type: word.type || 'noun',
-                    phonetic: word.phonetic,
-                    example: word.example,
-                    audioUrl: word.audioUrl,
-                  })),
+                  create: uniqueWords,
                 },
               }
             : {}),
@@ -199,7 +226,15 @@ export class DeckService {
         include: { words: true },
       });
     });
-    return { success: true, data: updated };
+    return {
+      success: true,
+      data: {
+        ...updated,
+        createdAt: Number(updated.createdAt),
+        updatedAt: Number(updated.updatedAt),
+        words: updated.words,
+      },
+    };
   }
 
   async remove(id: number) {

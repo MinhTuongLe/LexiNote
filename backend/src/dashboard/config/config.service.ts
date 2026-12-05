@@ -1,14 +1,38 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
 import { UpdateConfigDto } from './dto/update-config.dto';
+import { AuditService } from '../audit/audit.service';
+
+export interface ConfigActor {
+  id?: number;
+  email?: string;
+  ipAddress?: string;
+}
 
 @Injectable()
 export class DashboardConfigService {
+  private static readonly FLAGS_CACHE_TTL_MS = 10_000;
+  private flagsCache: {
+    isMaintenanceMode: boolean;
+    isRegistrationOpen: boolean;
+  } | null = null;
+  private flagsCacheExpiresAt = 0;
+
   constructor(
     private prisma: PrismaService,
     private configService: ConfigService,
+    @Optional() private auditService?: AuditService,
   ) {}
+
+  private buildActorFields(actor?: ConfigActor) {
+    if (!actor) return {};
+    return {
+      ...(actor.id !== undefined && { actorId: actor.id }),
+      ...(actor.email && { actorEmail: actor.email }),
+      ...(actor.ipAddress && { ipAddress: actor.ipAddress }),
+    };
+  }
 
   async getSystemConfig() {
     const database = await this.getDatabaseMetrics();
@@ -32,7 +56,7 @@ export class DashboardConfigService {
         environment:
           this.configService.get<string>('NODE_ENV') || 'development',
         gzip: true,
-        version: '1.0.4-node_alpha',
+        version: process.env.npm_package_version || '1.0.0',
       },
       security: {
         rateLimit: config.rateLimit,
@@ -41,13 +65,13 @@ export class DashboardConfigService {
         corsEnabled: config.corsEnabled,
         autoBackup: config.autoBackup,
         debugMode: config.debugMode,
-        jwtExpires: '7d',
+        jwtExpires: this.configService.get<string>('JWT_EXPIRES_IN') || '1d',
       },
       database,
     };
   }
 
-  async updateConfig(data: UpdateConfigDto) {
+  async updateConfig(data: UpdateConfigDto, actor?: ConfigActor) {
     const current = await this.getOrCreateConfig();
     const next = await (this.prisma as any).systemConfig.update({
       where: { id: current.id },
@@ -80,6 +104,24 @@ export class DashboardConfigService {
       },
     });
 
+    this.flagsCache = {
+      isMaintenanceMode: next.isMaintenanceMode,
+      isRegistrationOpen: next.isRegistrationOpen,
+    };
+    this.flagsCacheExpiresAt =
+      Date.now() + DashboardConfigService.FLAGS_CACHE_TTL_MS;
+
+    await this.auditService?.logAction({
+      ...this.buildActorFields(actor),
+      action: 'SYSTEM_CONFIG_UPDATE',
+      targetType: 'SYSTEM_CONFIG',
+      targetId: String(next.id),
+      details: {
+        previous: this.serializeConfig(current),
+        next: this.serializeConfig(next),
+      },
+    });
+
     return {
       success: true,
       message: 'System configuration updated successfully.',
@@ -88,17 +130,32 @@ export class DashboardConfigService {
   }
 
   async getFlags() {
+    const now = Date.now();
+    if (this.flagsCache && now < this.flagsCacheExpiresAt) {
+      return this.flagsCache;
+    }
     const config = await this.getOrCreateConfig();
-    return {
+    this.flagsCache = {
       isMaintenanceMode: config.isMaintenanceMode,
       isRegistrationOpen: config.isRegistrationOpen,
     };
+    this.flagsCacheExpiresAt =
+      now + DashboardConfigService.FLAGS_CACHE_TTL_MS;
+    return this.flagsCache;
   }
 
-  async purgeExpiredTokens() {
+  async purgeExpiredTokens(actor?: ConfigActor) {
     const result = await this.prisma.refreshToken.deleteMany({
       where: { expiresAt: { lt: BigInt(Date.now()) } },
     });
+
+    await this.auditService?.logAction({
+      ...this.buildActorFields(actor),
+      action: 'CLEANER_PURGE_EXPIRED_TOKENS',
+      targetType: 'REFRESH_TOKEN',
+      details: { deletedCount: result.count },
+    });
+
     return {
       success: true,
       deletedCount: result.count,
@@ -106,26 +163,40 @@ export class DashboardConfigService {
     };
   }
 
-  async cleanOrphanedRecords() {
-    const wordRows = await this.prisma.word.findMany({ select: { id: true } });
-    const wordIds = wordRows.map((word) => word.id);
-    const [relations, reviews] = await this.prisma.$transaction([
-      wordIds.length
-        ? this.prisma.wordRelation.deleteMany({
-            where: { wordId: { notIn: wordIds } },
-          })
-        : this.prisma.wordRelation.deleteMany(),
-      wordIds.length
-        ? this.prisma.review.deleteMany({
-            where: { wordId: { notIn: wordIds } },
-          })
-        : this.prisma.review.deleteMany(),
-    ]);
+  async cleanOrphanedRecords(actor?: ConfigActor) {
+    const [cleanedRelationsCount, cleanedReviewsCount] =
+      await this.prisma.$transaction([
+        this.prisma.$executeRaw`
+          DELETE FROM "wordrelation" wr
+          WHERE NOT EXISTS (
+            SELECT 1 FROM "word" w WHERE w.id = wr.word
+          )
+        `,
+        this.prisma.$executeRaw`
+          DELETE FROM "review" r
+          WHERE NOT EXISTS (
+            SELECT 1 FROM "word" w WHERE w.id = r.word
+          )
+        `,
+      ]);
+
+    const relationsCount = Number(cleanedRelationsCount);
+    const reviewsCount = Number(cleanedReviewsCount);
+
+    await this.auditService?.logAction({
+      ...this.buildActorFields(actor),
+      action: 'CLEANER_ORPHANED_RECORDS',
+      targetType: 'SYSTEM_CLEANER',
+      details: {
+        cleanedRelationsCount: relationsCount,
+        cleanedReviewsCount: reviewsCount,
+      },
+    });
 
     return {
       success: true,
-      cleanedRelationsCount: relations.count,
-      cleanedReviewsCount: reviews.count,
+      cleanedRelationsCount: relationsCount,
+      cleanedReviewsCount: reviewsCount,
       message: 'Orphaned relation records cleaned successfully.',
     };
   }
@@ -154,15 +225,6 @@ export class DashboardConfigService {
       autoBackup: config.autoBackup,
       debugMode: config.debugMode,
     };
-  }
-
-  private async checkDbHealth() {
-    try {
-      await this.prisma.$queryRaw`SELECT 1`;
-      return true;
-    } catch {
-      return false;
-    }
   }
 
   private async getDatabaseMetrics() {

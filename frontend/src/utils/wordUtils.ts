@@ -19,10 +19,18 @@ export const getTypeLabel = (typeValue: string, t: TFunction, userSettings?: Use
     return t(`library.word_types.${lowerType}`);
   }
 
-  // 2. Check custom user types if settings provided
+  // 2. Check custom user types if settings provided (supports both flat array and { custom } shapes)
   if (userSettings?.wordTypes) {
-    const customType = userSettings.wordTypes.custom?.find((ct) => ct.value === lowerType);
-    if (customType) return customType.label;
+    const rawWordTypes = userSettings.wordTypes as
+      | { custom?: Array<{ value: string; label: string }> }
+      | Array<{ value: string; label: string }>;
+    const customList = Array.isArray(rawWordTypes)
+      ? rawWordTypes
+      : Array.isArray(rawWordTypes.custom)
+        ? rawWordTypes.custom
+        : [];
+    const customType = customList.find((ct) => ct?.value?.toLowerCase().trim() === lowerType);
+    if (customType?.label) return customType.label;
   }
 
   // 3. Fallback to capitalized raw value

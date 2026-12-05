@@ -3,5 +3,6 @@
   "library": "Library",
   "decks": "Decks",
   "profile": "Profile",
-  "stats": "Stats"
+  "stats": "Stats",
+  "go_to_dashboard": "Go to dashboard"
 }

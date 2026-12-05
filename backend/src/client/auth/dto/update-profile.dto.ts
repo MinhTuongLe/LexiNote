@@ -33,11 +33,13 @@ export class UpdateProfileDto {
   @IsOptional()
   @IsString()
   @MinLength(2)
+  @MaxLength(100)
   fullName?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
+  @MaxLength(500)
   avatar?: string;
 
   @ApiPropertyOptional({ type: ProfileDetailsDto })

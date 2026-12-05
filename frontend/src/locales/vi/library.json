@@ -24,6 +24,7 @@
   "reset_confirm_msg": "Bạn có chắc muốn đặt lại tiến độ cho {{count}} từ đã chọn?",
   "reset_success_title": "Tuyệt! ✨",
   "reset_success_msg": "Đã đặt lại tiến độ học tập!",
+  "reset_progress": "Đặt lại tiến độ",
   "select_all": "Chọn tất cả",
   "deselect_all": "Bỏ chọn tất cả",
   "selected_count": "Đã chọn {{count}}",

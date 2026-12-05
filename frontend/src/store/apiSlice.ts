@@ -23,6 +23,22 @@ const rawBaseQuery = fetchBaseQuery({
 // Mutex to prevent concurrent 401 responses from triggering parallel /auth/refresh calls
 let refreshPromise: Promise<boolean> | null = null;
 
+const PUBLIC_AUTH_ROUTES = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+  '/auth/verify-email',
+  '/auth/resend-verification',
+];
+
+const isPublicAuthUrl = (args: string | FetchArgs): boolean => {
+  const rawUrl = typeof args === 'string' ? args : args.url;
+  const pathname = rawUrl.split('?')[0];
+  return PUBLIC_AUTH_ROUTES.includes(pathname);
+};
+
 // Wrapper: intercept 401 → try refresh (mutex-locked) → retry original request or handle system errors
 const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (
   args,
@@ -32,8 +48,8 @@ const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQue
   let result = await rawBaseQuery(args, api, extraOptions);
 
   if (result.error) {
-    // Handle 401 Unauthorized -> Refresh Token Flow (with single-flight mutex)
-    if (result.error.status === 401) {
+    // Handle 401 Unauthorized -> Refresh Token Flow (skip public auth routes like /auth/login)
+    if (result.error.status === 401 && !isPublicAuthUrl(args)) {
       const refreshToken = (api.getState() as RootState).auth.refreshToken;
 
       if (refreshToken) {
@@ -362,7 +378,7 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: ['User', 'Achievements'],
     }),
-    recordGameSessionFull: builder.mutation<{ success: boolean; sessionId: number; newPersonalBest: boolean }, { gameType?: GameType; score: number; timeSpentSeconds: number; wordIds: number[] }>({
+    recordGameSessionFull: builder.mutation<{ success: boolean; sessionId: number; newPersonalBest: boolean }, { gameType: GameType; score: number; timeSpentSeconds: number; wordIds: number[] }>({
       query: (data) => ({
         url: '/games/session',
         method: 'POST',

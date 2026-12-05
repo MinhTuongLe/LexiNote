@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Volume2, Languages, Plus, X, Tag,
@@ -27,11 +27,37 @@ const LanguageSettingsPage: React.FC<LanguageSettingsPageProps> = ({ onBack }) =
   const flashcardFront = settingsData?.preferences?.flashcardFront ?? 'en';
   const autoSpeak = settingsData?.audio?.autoSpeak ?? true;
   const voiceLang = settingsData?.audio?.voiceLang ?? 'en-US';
-  const rate = settingsData?.audio?.rate ?? 1;
-  const pitch = settingsData?.audio?.pitch ?? 1;
+  const remoteRate = settingsData?.audio?.rate ?? 1;
+  const remotePitch = settingsData?.audio?.pitch ?? 1;
+  const [draftRate, setDraftRate] = useState<number | null>(null);
+  const [draftPitch, setDraftPitch] = useState<number | null>(null);
+  const rate = draftRate ?? remoteRate;
+  const pitch = draftPitch ?? remotePitch;
+  const audioTimerRef = useRef<number | null>(null);
   const customWordTypes = settingsData?.wordTypes?.custom ?? [];
   const [newTypeName, setNewTypeName] = useState('');
   const [newTypeLabel, setNewTypeLabel] = useState('');
+
+  useEffect(() => {
+    return () => {
+      if (audioTimerRef.current !== null) {
+        window.clearTimeout(audioTimerRef.current);
+      }
+    };
+  }, []);
+
+  const scheduleAudioUpdate = (patch: { rate?: number; pitch?: number }) => {
+    if (audioTimerRef.current !== null) {
+      window.clearTimeout(audioTimerRef.current);
+    }
+    audioTimerRef.current = window.setTimeout(() => {
+      audioTimerRef.current = null;
+      void saveSettings({ audio: patch }).finally(() => {
+        if (patch.rate !== undefined) setDraftRate(null);
+        if (patch.pitch !== undefined) setDraftPitch(null);
+      });
+    }, 300);
+  };
 
   const saveSettings = async (payload: UpdateSettingsPayload) => {
     try {
@@ -46,7 +72,7 @@ const LanguageSettingsPage: React.FC<LanguageSettingsPageProps> = ({ onBack }) =
   };
 
   const handleAddWordType = async () => {
-    if (!newTypeName || !newTypeLabel) {
+    if (!newTypeName.trim() || !newTypeLabel.trim()) {
       showAlert(t('settings.missing_title'), t('settings.type_fields_required'), 'error');
       return;
     }
@@ -146,6 +172,7 @@ const LanguageSettingsPage: React.FC<LanguageSettingsPageProps> = ({ onBack }) =
                   <label className="cute-switch">
                     <input
                       type="checkbox"
+                      aria-label={t('profile.auto_speak', 'Auto pronunciation')}
                       checked={autoSpeak}
                       onChange={(event) => {
                         void saveSettings({ audio: { autoSpeak: event.target.checked } });
@@ -184,7 +211,9 @@ const LanguageSettingsPage: React.FC<LanguageSettingsPageProps> = ({ onBack }) =
                     value={rate}
                     aria-label={t('settings.speech_rate', 'Speech speed')}
                     onChange={(event) => {
-                      void saveSettings({ audio: { rate: Number(event.target.value) } });
+                      const nextRate = Number(event.target.value);
+                      setDraftRate(nextRate);
+                      scheduleAudioUpdate({ rate: nextRate });
                     }}
                     style={{ width: 140, padding: 0, border: 'none', boxShadow: 'none' }}
                   />
@@ -203,7 +232,9 @@ const LanguageSettingsPage: React.FC<LanguageSettingsPageProps> = ({ onBack }) =
                     value={pitch}
                     aria-label={t('settings.speech_pitch', 'Voice pitch')}
                     onChange={(event) => {
-                      void saveSettings({ audio: { pitch: Number(event.target.value) } });
+                      const nextPitch = Number(event.target.value);
+                      setDraftPitch(nextPitch);
+                      scheduleAudioUpdate({ pitch: nextPitch });
                     }}
                     style={{ width: 140, padding: 0, border: 'none', boxShadow: 'none' }}
                   />

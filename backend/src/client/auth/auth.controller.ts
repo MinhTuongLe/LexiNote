@@ -28,6 +28,7 @@ export class AuthController {
   constructor(private authService: AuthService) {}
 
   @Post('register')
+  @Throttle({ default: { limit: 5, ttl: 15 * 60_000 } })
   @ApiOperation({ summary: 'Register a new user' })
   async register(@Body() body: RegisterDto) {
     return this.authService.register(body);

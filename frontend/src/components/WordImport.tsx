@@ -28,7 +28,8 @@ const normalizeData = (jsonData: Record<string, unknown>[]): ImportedWord[] => {
     entry.audioUrl = getVal(['audiourl', 'audio', 'audio_url']);
     const rawType = getVal(['type', 'loaitu', 'category']).toLowerCase();
     const firstType = rawType.split(/[/,]/)[0].trim();
-    entry.type = normalizeWordType(firstType);
+    const normalized = normalizeWordType(firstType);
+    entry.type = firstType && normalized === 'other' && firstType !== 'other' ? firstType : normalized;
     return entry;
   }).filter(entry => entry.word && entry.meaningVi);
 };
@@ -101,6 +102,7 @@ const WordImport: React.FC<WordImportProps> = ({ onImport, onCancel, isLoading }
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0];
     if (selectedFile) processFile(selectedFile);
+    e.target.value = '';
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -125,15 +127,22 @@ const WordImport: React.FC<WordImportProps> = ({ onImport, onCancel, isLoading }
     reader.onload = async (e) => {
       try {
         const data = e.target?.result;
+        let parsed: ImportedWord[] = [];
         if (isExcel && data instanceof ArrayBuffer) {
           const XLSX = await import('xlsx');
           const workbook = XLSX.read(data, { type: 'array' });
           const sheetName = workbook.SheetNames[0];
           const worksheet = workbook.Sheets[sheetName];
           const jsonData = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet);
-          setFilePreview(normalizeData(jsonData));
+          parsed = normalizeData(jsonData);
         } else if (!isExcel && typeof data === 'string') {
-          setFilePreview(parsePastedText(data));
+          parsed = parsePastedText(data);
+        }
+        setFilePreview(parsed);
+        if (parsed.length === 0) {
+          setError(t('words.no_valid_rows', 'No valid vocabulary rows found. Make sure your file includes Word and Meaning columns.'));
+        } else {
+          setError('');
         }
       } catch {
         setError(t('words.file_parse_error', 'This file could not be parsed. Check its format and try again.'));

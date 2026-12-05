@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useId, useState, useEffect } from 'react';
 import { useForgotPasswordMutation, useResetPasswordMutation } from '../../store/apiSlice';
 import { useCuteDialog } from '../../context/useCuteDialog';
 import Button from '../../components/Button';
@@ -31,6 +31,11 @@ const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onBack }) => {
   const [resetPassword, { isLoading: isResetting }] = useResetPasswordMutation();
   const { showAlert } = useCuteDialog();
   const { t } = useTranslation();
+  const idPrefix = useId();
+  const emailId = `${idPrefix}-email`;
+  const resetCodeId = `${idPrefix}-reset-code`;
+  const newPasswordId = `${idPrefix}-new-password`;
+  const confirmPasswordId = `${idPrefix}-confirm-password`;
 
   useEffect(() => {
     if (countdown > 0) {
@@ -55,6 +60,11 @@ const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onBack }) => {
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (resetCode.length !== 6) {
+      showAlert(t('common.error'), t('auth.reset_code_length_error', 'Reset code must be 6 digits.'), 'error');
+      return;
+    }
 
     if (newPassword.length < 6) {
       showAlert(t('common.error'), t('auth.password_too_short') || 'Password must be at least 6 characters.', 'error');
@@ -93,8 +103,9 @@ const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onBack }) => {
 
             <form onSubmit={handleSendCode} className="auth-form">
               <div className="form-group">
-                <label>{t('auth.email')}</label>
+                <label htmlFor={emailId}>{t('auth.email')}</label>
                 <input
+                  id={emailId}
                   type="email"
                   placeholder="bunny@example.com"
                   value={email}
@@ -126,23 +137,26 @@ const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onBack }) => {
 
             <form onSubmit={handleResetPassword} className="auth-form">
               <div className="form-group">
-                <label>{t('auth.reset_code_label')}</label>
+                <label htmlFor={resetCodeId}>{t('auth.reset_code_label')}</label>
                 <input
+                  id={resetCodeId}
                   type="text"
                   inputMode="numeric"
                   placeholder="123456"
                   value={resetCode}
                   onChange={(e) => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   required
+                  minLength={6}
                   maxLength={6}
                   className="code-input"
                 />
               </div>
 
               <div className="form-group">
-                <label>{t('auth.new_password_label')}</label>
+                <label htmlFor={newPasswordId}>{t('auth.new_password_label')}</label>
                 <div className="password-input-wrapper">
                   <input
+                    id={newPasswordId}
                     type={showNewPassword ? 'text' : 'password'}
                     placeholder={t('auth.password_min_placeholder', 'At least 6 characters')}
                     value={newPassword}
@@ -153,7 +167,7 @@ const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onBack }) => {
                   <button 
                     type="button" 
                     className="password-toggle-btn" 
-                    aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
+                    aria-label={showNewPassword ? t('auth.hide_password', 'Hide password') : t('auth.show_password', 'Show password')}
                     onClick={() => setShowNewPassword(!showNewPassword)}
                   >
                     {showNewPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -162,9 +176,10 @@ const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onBack }) => {
               </div>
 
               <div className="form-group">
-                <label>{t('auth.confirm_password_label')}</label>
+                <label htmlFor={confirmPasswordId}>{t('auth.confirm_password_label')}</label>
                 <div className="password-input-wrapper">
                   <input
+                    id={confirmPasswordId}
                     type={showConfirmPassword ? 'text' : 'password'}
                     placeholder="••••••••"
                     value={confirmPassword}
@@ -175,7 +190,7 @@ const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onBack }) => {
                   <button 
                     type="button" 
                     className="password-toggle-btn" 
-                    aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                    aria-label={showConfirmPassword ? t('auth.hide_password', 'Hide password') : t('auth.show_password', 'Show password')}
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                   >
                     {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}

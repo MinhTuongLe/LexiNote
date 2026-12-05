@@ -116,7 +116,7 @@ const Navbar: React.FC = () => {
     <>
       <nav className={`navbar ${isScrolled ? 'scrolled' : ''}`}>
         <div className="navbar-content">
-          <button type="button" className="navbar-logo" onClick={() => navigate('/dashboard')} aria-label="Go to dashboard">
+          <button type="button" className="navbar-logo" onClick={() => navigate('/dashboard')} aria-label={t('nav.go_to_dashboard', 'Go to dashboard')}>
             <img src="/logo.png" alt="LexiNote Logo" className="logo-img" />
             <span>LexiNote</span>
           </button>
@@ -142,13 +142,15 @@ const Navbar: React.FC = () => {
                 </button>
                 
                 {showDropdown && (
-                  <div className="profile-dropdown">
+                  <div className="profile-dropdown" role="menu">
                     <div className="dropdown-header">
                       <p className="dropdown-name">{user?.fullName}</p>
                       <p className="dropdown-email">{user?.email}</p>
                     </div>
                     <div className="dropdown-divider"></div>
                     <button 
+                      type="button"
+                      role="menuitem"
                       className="dropdown-item" 
                       onClick={() => {
                         navigate('/profile');
@@ -158,6 +160,8 @@ const Navbar: React.FC = () => {
                       <UserIcon size={16} /> {t('nav.profile')}
                     </button>
                     <button 
+                      type="button"
+                      role="menuitem"
                       className="dropdown-item" 
                       onClick={() => {
                         navigate('/settings');
@@ -167,6 +171,8 @@ const Navbar: React.FC = () => {
                       <Settings size={16} /> {t('settings.title')}
                     </button>
                     <button 
+                      type="button"
+                      role="menuitem"
                       className="dropdown-item danger" 
                       onClick={handleLogout}
                     >

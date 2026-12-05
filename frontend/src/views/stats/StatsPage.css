@@ -65,7 +65,7 @@
   flex: 1;
   min-width: 300px;
   background: linear-gradient(135deg, #FF8BA7 0%, #FFC371 100%) !important;
-  color: white;
+  color: #0f172a;
 }
 
 .overview-stats-card {
@@ -192,7 +192,7 @@
 .meter-inner {
   width: 110px;
   height: 110px;
-  background: #fff;
+  background: var(--card-bg);
   border-radius: 50%;
   display: flex;
   flex-direction: column;
@@ -778,7 +778,7 @@
   display: flex;
   justify-content: space-between;
   padding: 16px;
-  background: white;
+  background: var(--card-bg);
   border-bottom: 1px solid var(--bg-hover);
   border-radius: 12px;
   margin-bottom: 8px;
@@ -997,7 +997,7 @@
 .avatar-placeholder {
   width: 80px;
   height: 80px;
-  background: white;
+  background: var(--card-bg);
   border-radius: 24px;
   display: flex;
   align-items: center;
@@ -1105,7 +1105,7 @@
   position: absolute;
   top: -6px;
   right: -6px;
-  background: white;
+  background: var(--card-bg);
   border-radius: 50%;
   width: 20px;
   height: 20px;
@@ -1195,7 +1195,7 @@
 .log-icon {
   width: 32px;
   height: 32px;
-  background: white;
+  background: var(--card-bg);
   border-radius: 10px;
   display: flex;
   align-items: center;
@@ -1343,7 +1343,7 @@
   left: 50%;
   transform: translateX(-50%); /* Center relative to parent */
   width: 280px;
-  background: white;
+  background: var(--card-bg);
   border-radius: 20px;
   box-shadow: 0 15px 40px rgba(0,0,0,0.15);
   z-index: 1000;
@@ -1487,7 +1487,7 @@
   aspect-ratio: 1 / 1 !important;
   flex-shrink: 0 !important;
   border-radius: 50% !important;
-  background: white !important;
+  background: var(--card-bg) !important;
   border: 1.5px solid var(--border-color) !important;
   color: var(--text-main) !important;
   display: flex !important;
@@ -1520,7 +1520,7 @@
 
 .calendar-v2-day {
   aspect-ratio: 1;
-  background: white;
+  background: var(--card-bg);
   border: 1px solid var(--bg-hover);
   border-radius: 8px;
   display: flex;
@@ -1681,7 +1681,7 @@
 
 .tip-icon {
   font-size: 24px;
-  background: white;
+  background: var(--card-bg);
   width: 44px;
   height: 44px;
   border-radius: 12px;
@@ -1730,7 +1730,7 @@
   align-items: center;
   gap: 30px;
   padding: 30px !important;
-  background: white !important;
+  background: var(--card-bg) !important;
 }
 
 .gauge-container {
@@ -1877,7 +1877,7 @@
   top: -4px;
   width: 20px;
   height: 20px;
-  background: white;
+  background: var(--card-bg);
   border: 4px solid var(--primary);
   border-radius: 50%;
   transform: translateX(-50%);
@@ -2143,7 +2143,7 @@
 
 .garden-stages-grid .stage-card:hover {
   transform: translateY(-12px);
-  background: white !important;
+  background: var(--card-bg) !important;
   box-shadow: 0 20px 40px rgba(0,0,0,0.08) !important;
 }
 
@@ -2228,7 +2228,7 @@
 .garden-btn.learn {
   border: 2px solid var(--primary);
   color: var(--primary);
-  background: white;
+  background: var(--card-bg);
 }
 
 /* Focus Zone Styles */
@@ -2259,7 +2259,7 @@
 
 .focus-icon-big {
   font-size: 50px;
-  background: white;
+  background: var(--card-bg);
   width: 80px;
   height: 80px;
   border-radius: 24px;
@@ -2515,7 +2515,7 @@
 
 .types-icon-big {
   font-size: 50px;
-  background: white;
+  background: var(--card-bg);
   width: 80px;
   height: 80px;
   border-radius: 24px;
@@ -2832,7 +2832,7 @@
 /* Goal Card v2 */
 .goal-card-v2 {
   padding: 24px !important;
-  background: white !important;
+  background: var(--card-bg) !important;
   border: 4px solid var(--border) !important;
   box-shadow: 6px 6px 0px var(--border) !important;
 }
@@ -2939,8 +2939,8 @@
   padding: 16px !important;
 }
 
-.fun-stat-card.yellow { background: #fffbeb; border: 3px solid #fde68a; }
-.fun-stat-card.purple { background: #f5f3ff; border: 3px solid #ddd6fe; }
+.fun-stat-card.yellow { background: #fffbeb; border: 3px solid #fde68a; color: #1e293b; }
+.fun-stat-card.purple { background: #f5f3ff; border: 3px solid #ddd6fe; color: #1e293b; }
 
 .fun-stat-card .icon {
   font-size: 1.8rem;
@@ -2968,7 +2968,7 @@
   align-items: center;
   gap: 15px;
   padding: 12px;
-  background: white;
+  background: var(--card-bg);
   border: 2px solid var(--border);
   border-radius: 12px;
   margin-bottom: 10px;

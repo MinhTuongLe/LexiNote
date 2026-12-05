@@ -5,6 +5,14 @@
  * - Typography & Layout: Playful, clean, responsive HTML email design matching LexiNote frontend.
  */
 
+const escapeHtml = (value: string): string =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+
 export const renderBaseTemplate = (contentHtml: string): string => {
   const currentYear = new Date().getFullYear();
   return `
@@ -69,15 +77,17 @@ export const renderVerificationEmailTemplate = (
   fullName: string,
   verificationCode: string,
 ): string => {
+  const safeName = escapeHtml(fullName);
+  const safeCode = escapeHtml(verificationCode);
   const content = `
-    <h2 style="margin: 0 0 16px; color: #33272A; font-size: 22px; font-weight: 700;">Chào mừng bạn đến với LexiNote, ${fullName}! 🌸</h2>
+    <h2 style="margin: 0 0 16px; color: #33272A; font-size: 22px; font-weight: 700;">Chào mừng bạn đến với LexiNote, ${safeName}! 🌸</h2>
     <p style="color: #594A4E; font-size: 15px; line-height: 1.6; margin-bottom: 24px;">
       Cảm ơn bạn đã đăng ký tài khoản. Để hoàn tất kích hoạt tài khoản của bạn, vui lòng nhập mã xác nhận 6 chữ số dưới đây:
     </p>
     
     <div style="background: linear-gradient(180deg, #FFF0F4 0%, #FFE4EC 100%); border: 2px dashed #FF8BA7; border-radius: 16px; padding: 22px; text-align: center; margin: 24px 0;">
       <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: #D64567; letter-spacing: 1.5px; margin-bottom: 8px;">MÃ XÁC THỰC CỦA BẠN</div>
-      <div style="font-size: 38px; font-weight: 800; color: #C23355; letter-spacing: 10px; font-family: monospace;">${verificationCode}</div>
+      <div style="font-size: 38px; font-weight: 800; color: #C23355; letter-spacing: 10px; font-family: monospace;">${safeCode}</div>
       <div style="font-size: 12px; color: #D64567; margin-top: 8px; font-weight: 600;">⏱️ Mã có hiệu lực trong 30 phút</div>
     </div>
 
@@ -95,16 +105,18 @@ export const renderForgotPasswordTemplate = (
   fullName: string,
   resetCode: string,
 ): string => {
+  const safeName = escapeHtml(fullName);
+  const safeCode = escapeHtml(resetCode);
   const content = `
     <h2 style="margin: 0 0 16px; color: #33272A; font-size: 22px; font-weight: 700;">Yêu cầu đặt lại mật khẩu 🔑</h2>
     <p style="color: #594A4E; font-size: 15px; line-height: 1.6; margin-bottom: 24px;">
-      Xin chào <strong>${fullName}</strong>,<br>
+      Xin chào <strong>${safeName}</strong>,<br>
       Chúng tôi nhận được yêu cầu khôi phục mật khẩu cho tài khoản LexiNote của bạn. Mã xác thực đặt lại mật khẩu của bạn là:
     </p>
     
     <div style="background: linear-gradient(180deg, #FFF5F0 0%, #FFE8DE 100%); border: 2px dashed #FF7096; border-radius: 16px; padding: 22px; text-align: center; margin: 24px 0;">
       <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: #D64567; letter-spacing: 1.5px; margin-bottom: 8px;">MÃ KHÔI PHỤC MẬT KHẨU</div>
-      <div style="font-size: 38px; font-weight: 800; color: #C23355; letter-spacing: 10px; font-family: monospace;">${resetCode}</div>
+      <div style="font-size: 38px; font-weight: 800; color: #C23355; letter-spacing: 10px; font-family: monospace;">${safeCode}</div>
       <div style="font-size: 12px; color: #D64567; margin-top: 8px; font-weight: 600;">⏱️ Mã có hiệu lực trong 15 phút</div>
     </div>
 
@@ -122,16 +134,18 @@ export const renderAdminPasswordResetTemplate = (
   fullName: string,
   newDefaultPassword: string,
 ): string => {
+  const safeName = escapeHtml(fullName);
+  const safePassword = escapeHtml(newDefaultPassword);
   const content = `
     <h2 style="margin: 0 0 16px; color: #33272A; font-size: 22px; font-weight: 700;">Thông báo Đặt lại Mật khẩu từ Quản trị viên 🛡️</h2>
     <p style="color: #594A4E; font-size: 15px; line-height: 1.6; margin-bottom: 24px;">
-      Xin chào <strong>${fullName}</strong>,<br>
+      Xin chào <strong>${safeName}</strong>,<br>
       Quản trị viên hệ thống đã hỗ trợ cấp lại mật khẩu cho tài khoản LexiNote của bạn. Mật khẩu đăng nhập mặc định tạm thời là:
     </p>
     
     <div style="background: linear-gradient(180deg, #FFF0F4 0%, #FFE4EC 100%); border: 2px dashed #FF7096; border-radius: 16px; padding: 22px; text-align: center; margin: 24px 0;">
       <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: #D64567; letter-spacing: 1.5px; margin-bottom: 8px;">MẬT KHẨU MẶC ĐỊNH MỚI</div>
-      <div style="font-size: 34px; font-weight: 800; color: #C23355; letter-spacing: 6px; font-family: monospace;">${newDefaultPassword}</div>
+      <div style="font-size: 34px; font-weight: 800; color: #C23355; letter-spacing: 6px; font-family: monospace;">${safePassword}</div>
     </div>
 
     <div style="background-color: #FFF5E6; border: 1.5px solid #FFD3B6; border-radius: 12px; padding: 14px 16px; color: #8A4F2A; font-size: 13px; font-weight: 600; margin-top: 20px;">
@@ -149,16 +163,19 @@ export const renderWelcomeNewUserTemplate = (
   email: string,
   rawPassword: string,
 ): string => {
+  const safeName = escapeHtml(fullName);
+  const safeEmail = escapeHtml(email);
+  const safePassword = escapeHtml(rawPassword);
   const content = `
     <h2 style="margin: 0 0 16px; color: #33272A; font-size: 22px; font-weight: 700;">Chào mừng bạn đến với hệ thống LexiNote! 🎉</h2>
     <p style="color: #594A4E; font-size: 15px; line-height: 1.6; margin-bottom: 24px;">
-      Xin chào <strong>${fullName}</strong>,<br>
+      Xin chào <strong>${safeName}</strong>,<br>
       Tài khoản của bạn đã được Quản trị viên khởi tạo thành công trên hệ thống LexiNote. Thông tin đăng nhập tài khoản của bạn như sau:
     </p>
     
     <div style="background: linear-gradient(180deg, #FFF0F4 0%, #FFE4EC 100%); border: 2px dashed #FF8BA7; border-radius: 16px; padding: 22px; text-align: left; margin: 24px 0;">
-      <div style="font-size: 14px; color: #33272A; margin-bottom: 10px;"><strong>📧 Email đăng nhập:</strong> <span style="color: #C23355;">${email}</span></div>
-      <div style="font-size: 14px; color: #33272A;"><strong>🔑 Mật khẩu ban đầu:</strong> <span style="font-family: monospace; font-size: 18px; font-weight: 800; color: #C23355; background: #ffffff; padding: 2px 8px; border-radius: 6px; border: 1px solid #FF8BA7;">${rawPassword}</span></div>
+      <div style="font-size: 14px; color: #33272A; margin-bottom: 10px;"><strong>📧 Email đăng nhập:</strong> <span style="color: #C23355;">${safeEmail}</span></div>
+      <div style="font-size: 14px; color: #33272A;"><strong>🔑 Mật khẩu ban đầu:</strong> <span style="font-family: monospace; font-size: 18px; font-weight: 800; color: #C23355; background: #ffffff; padding: 2px 8px; border-radius: 6px; border: 1px solid #FF8BA7;">${safePassword}</span></div>
     </div>
 
     <div style="background-color: #FFF5E6; border: 1.5px solid #FFD3B6; border-radius: 12px; padding: 14px 16px; color: #8A4F2A; font-size: 13px; font-weight: 600; margin-top: 20px;">
@@ -172,10 +189,11 @@ export const renderWelcomeNewUserTemplate = (
  * User Changed Password Security Notice Template
  */
 export const renderPasswordChangedTemplate = (fullName: string): string => {
+  const safeName = escapeHtml(fullName);
   const content = `
     <h2 style="margin: 0 0 16px; color: #33272A; font-size: 22px; font-weight: 700;">Thông báo Bảo mật: Mật khẩu vừa thay đổi 🛡️</h2>
     <p style="color: #594A4E; font-size: 15px; line-height: 1.6; margin-bottom: 24px;">
-      Xin chào <strong>${fullName}</strong>,<br>
+      Xin chào <strong>${safeName}</strong>,<br>
       Chúng tôi gửi email này để xác nhận rằng mật khẩu cho tài khoản LexiNote của bạn vừa được thay đổi thành công.
     </p>
 
@@ -214,10 +232,11 @@ export const renderAccountStatusChangedTemplate = (
     ? 'Nếu bạn cho rằng đây là một sự nhầm lẫn, vui lòng liên hệ trực tiếp với bộ phận hỗ trợ của LexiNote để được trợ giúp.'
     : 'Cảm ơn bạn đã đồng hành cùng LexiNote. Chúc bạn có những giờ phút học từ vựng thật hiệu quả!';
 
+  const safeName = escapeHtml(fullName);
   const content = `
     <h2 style="margin: 0 0 16px; color: #33272A; font-size: 22px; font-weight: 700;">${title}</h2>
     <p style="color: #594A4E; font-size: 15px; line-height: 1.6; margin-bottom: 24px;">
-      Xin chào <strong>${fullName}</strong>,<br>
+      Xin chào <strong>${safeName}</strong>,<br>
       ${bodyText}
     </p>
 
@@ -232,10 +251,11 @@ export const renderAccountStatusChangedTemplate = (
  * Account Deleted Notification Template
  */
 export const renderAccountDeletedTemplate = (fullName: string): string => {
+  const safeName = escapeHtml(fullName);
   const content = `
     <h2 style="margin: 0 0 16px; color: #33272A; font-size: 22px; font-weight: 700;">Thông báo Xóa tài khoản 🗑️</h2>
     <p style="color: #594A4E; font-size: 15px; line-height: 1.6; margin-bottom: 24px;">
-      Xin chào <strong>${fullName}</strong>,<br>
+      Xin chào <strong>${safeName}</strong>,<br>
       Tài khoản LexiNote của bạn vừa được xóa khỏi hệ thống bởi Quản trị viên.
     </p>
 
@@ -257,10 +277,11 @@ export const renderUserRoleUpdatedTemplate = (
   const roleTitle = isTargetAdmin
     ? 'Quản trị viên (ADMIN)'
     : 'Thành viên (MEMBER)';
+  const safeName = escapeHtml(fullName);
   const content = `
     <h2 style="margin: 0 0 16px; color: #33272A; font-size: 22px; font-weight: 700;">Cập nhật Quyền hạn Tài khoản 🎖️</h2>
     <p style="color: #594A4E; font-size: 15px; line-height: 1.6; margin-bottom: 24px;">
-      Xin chào <strong>${fullName}</strong>,<br>
+      Xin chào <strong>${safeName}</strong>,<br>
       Quyền hạn tài khoản LexiNote của bạn vừa được Quản trị viên cập nhật thành: <strong>${roleTitle}</strong>.
     </p>
 
@@ -276,10 +297,11 @@ export const renderUserRoleUpdatedTemplate = (
  * All Active Sessions Revoked Template
  */
 export const renderSessionsRevokedTemplate = (fullName: string): string => {
+  const safeName = escapeHtml(fullName);
   const content = `
     <h2 style="margin: 0 0 16px; color: #33272A; font-size: 22px; font-weight: 700;">Cảnh báo Bảo mật: Thu hồi tất cả phiên đăng nhập 🔐</h2>
     <p style="color: #594A4E; font-size: 15px; line-height: 1.6; margin-bottom: 24px;">
-      Xin chào <strong>${fullName}</strong>,<br>
+      Xin chào <strong>${safeName}</strong>,<br>
       Tất cả các phiên đăng nhập của bạn trên các thiết bị vừa bị <strong>Đăng xuất từ xa / Thu hồi (Revoked)</strong> bởi Quản trị viên vì lý do bảo mật.
     </p>
 
@@ -318,11 +340,3 @@ export const renderWordModerationNotificationTemplate = (
   `;
   return renderBaseTemplate(content);
 };
-
-const escapeHtml = (value: string): string =>
-  value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');

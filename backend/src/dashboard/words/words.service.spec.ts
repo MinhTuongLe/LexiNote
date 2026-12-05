@@ -34,7 +34,7 @@ describe('DashboardWordsService ownership', () => {
 
     expect(updateWord).toHaveBeenCalledWith({
       where: { id: 4 },
-      data: { ownerId: 2 },
+      data: { ownerId: 2, updatedAt: expect.any(BigInt) },
     });
     expect(logAction).toHaveBeenCalledWith({
       action: 'WORD_TRANSFER_OWNERSHIP',

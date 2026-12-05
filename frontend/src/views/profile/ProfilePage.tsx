@@ -92,12 +92,24 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ onBack }) => {
 
     try {
       await changePassword({ currentPassword, newPassword }).unwrap();
-      
-      showAlert(t('common.success'), t('profile.password_changed_success', 'Your password has been changed!'), 'success');
+
       setIsPasswordModalOpen(false);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+
+      // Backend invalidates all refresh tokens on password change; sign out cleanly to avoid stale-token 401 loops
+      dispatch(logout());
+      dispatch(apiSlice.util.resetApiState());
+      navigate('/login', { replace: true });
+      showAlert(
+        t('common.success'),
+        t(
+          'profile.password_changed_relogin',
+          'Your password has been changed! Please sign in again with your new password.',
+        ),
+        'success',
+      );
     } catch (error: unknown) {
       showAlert(t('common.error'), getApiErrorMessage(error, t('profile.password_change_error', 'Failed to change password.')), 'error');
     }
@@ -107,6 +119,8 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ onBack }) => {
   const hasSavedProfileFields = Boolean(
     savedProfile?.bio || savedProfile?.phone || savedProfile?.location || savedProfile?.timezone,
   );
+  const displayedAvatar = isEditingProfile ? selectedAvatar : user?.avatar || '🐰';
+  const isAvatarImageUrl = /^https?:\/\//i.test(displayedAvatar) || displayedAvatar.startsWith('/');
 
   return (
     <div className="profile-page">
@@ -117,7 +131,15 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ onBack }) => {
       <Card className="profile-card">
         <div className="profile-hero">
           <div className="profile-avatar-large">
-            {isEditingProfile ? selectedAvatar : user?.avatar || '🐰'}
+            {isAvatarImageUrl ? (
+              <img
+                src={displayedAvatar}
+                alt={user?.fullName || 'User avatar'}
+                style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
+              />
+            ) : (
+              displayedAvatar
+            )}
           </div>
           <h2>{user?.fullName}</h2>
           <p className="profile-email">
@@ -280,24 +302,26 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ onBack }) => {
       >
         <form onSubmit={handleChangePassword} className="password-form">
           <div className="form-group">
-            <label>{t('profile.current_password')}</label>
+            <label htmlFor="profile-current-password">{t('profile.current_password')}</label>
             <div className="password-input-wrapper">
               <input
+                id="profile-current-password"
                 type={showCurrentPassword ? 'text' : 'password'}
                 placeholder="••••••••"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 required
               />
-              <button type="button" className="password-toggle-btn" aria-label={showCurrentPassword ? 'Hide current password' : 'Show current password'} onClick={() => setShowCurrentPassword(!showCurrentPassword)}>
+              <button type="button" className="password-toggle-btn" aria-label={showCurrentPassword ? t('auth.hide_password', 'Hide password') : t('auth.show_password', 'Show password')} onClick={() => setShowCurrentPassword(!showCurrentPassword)}>
                 {showCurrentPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
           </div>
           <div className="form-group">
-            <label>{t('profile.new_password')}</label>
+            <label htmlFor="profile-new-password">{t('profile.new_password')}</label>
             <div className="password-input-wrapper">
               <input
+                id="profile-new-password"
                 type={showNewPassword ? 'text' : 'password'}
                 placeholder={t('auth.password_min_placeholder', 'At least 6 characters')}
                 value={newPassword}
@@ -305,15 +329,16 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ onBack }) => {
                 required
                 minLength={6}
               />
-              <button type="button" className="password-toggle-btn" aria-label={showNewPassword ? 'Hide new password' : 'Show new password'} onClick={() => setShowNewPassword(!showNewPassword)}>
+              <button type="button" className="password-toggle-btn" aria-label={showNewPassword ? t('auth.hide_password', 'Hide password') : t('auth.show_password', 'Show password')} onClick={() => setShowNewPassword(!showNewPassword)}>
                 {showNewPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
           </div>
           <div className="form-group">
-            <label>{t('profile.confirm_new_password')}</label>
+            <label htmlFor="profile-confirm-password">{t('profile.confirm_new_password')}</label>
             <div className="password-input-wrapper">
               <input
+                id="profile-confirm-password"
                 type={showConfirmPassword ? 'text' : 'password'}
                 placeholder="••••••••"
                 value={confirmPassword}
@@ -321,7 +346,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ onBack }) => {
                 required
                 minLength={6}
               />
-              <button type="button" className="password-toggle-btn" aria-label={showConfirmPassword ? 'Hide password confirmation' : 'Show password confirmation'} onClick={() => setShowConfirmPassword(!showConfirmPassword)}>
+              <button type="button" className="password-toggle-btn" aria-label={showConfirmPassword ? t('auth.hide_password', 'Hide password') : t('auth.show_password', 'Show password')} onClick={() => setShowConfirmPassword(!showConfirmPassword)}>
                 {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>

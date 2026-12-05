@@ -8,8 +8,8 @@ export class PrismaService
   extends PrismaClient
   implements OnModuleInit, OnModuleDestroy
 {
-  private static pool: Pool;
-  private static adapter: PrismaPg;
+  private static pool?: Pool;
+  private static adapter?: PrismaPg;
 
   constructor() {
     if (!PrismaService.pool) {
@@ -19,7 +19,7 @@ export class PrismaService
       PrismaService.adapter = new PrismaPg(PrismaService.pool as any);
     }
     super({
-      adapter: PrismaService.adapter,
+      adapter: PrismaService.adapter!,
     });
   }
 
@@ -29,6 +29,11 @@ export class PrismaService
 
   async onModuleDestroy() {
     await this.$disconnect();
-    await PrismaService.pool.end();
+    if (PrismaService.pool) {
+      const pool = PrismaService.pool;
+      PrismaService.pool = undefined;
+      PrismaService.adapter = undefined;
+      await pool.end();
+    }
   }
 }

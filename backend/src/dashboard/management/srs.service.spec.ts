@@ -26,7 +26,9 @@ describe('ManagementService SRS controls', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    transaction.mockResolvedValue([]);
+    transaction.mockImplementation((arg: unknown) =>
+      typeof arg === 'function' ? arg(prisma) : Promise.all(arg as Promise<unknown>[]),
+    );
     service = new ManagementService(prisma, auditService, mailService);
   });
 
@@ -38,7 +40,17 @@ describe('ManagementService SRS controls', () => {
     const result = await service.resetUserSrs(5, 99, 'admin@example.com');
 
     expect(transaction).toHaveBeenCalledTimes(1);
-    expect(transaction.mock.calls[0][0]).toHaveLength(2);
+    expect(updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { word: { ownerId: 5 } },
+      }),
+    );
+    expect(createMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: [expect.objectContaining({ wordId: 11 })],
+        skipDuplicates: true,
+      }),
+    );
     expect(logAction).toHaveBeenCalledWith(
       expect.objectContaining({
         actorId: 99,
@@ -59,11 +71,13 @@ describe('ManagementService SRS controls', () => {
   it('returns zero when the user owns no words', async () => {
     findUser.mockResolvedValue({ id: 5 });
     findWords.mockResolvedValue([]);
+    findReviews.mockResolvedValue([]);
 
     await expect(service.resetUserSrs(5)).resolves.toEqual(
       expect.objectContaining({ resetCount: 0 }),
     );
-    expect(transaction).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+    expect(createMany).not.toHaveBeenCalled();
   });
 
   it('rejects resetting progress for a missing user', async () => {
