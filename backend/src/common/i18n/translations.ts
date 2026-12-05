@@ -11,6 +11,7 @@ export const translations: Record<string, Record<string, string>> = {
     'error.auth.invalid_refresh':
       'Refresh token không hợp lệ hoặc đã hết hạn! ❌',
     'error.auth.invalid_token_structure': 'Cấu trúc token không hợp lệ! ❌',
+    'error.auth.invalid_token': 'Phiên đăng nhập không hợp lệ! ❌',
     'error.auth.session_expired_not_found':
       'Phiên đăng nhập hết hạn hoặc không tìm thấy người dùng! 🏜️',
     'error.auth.session_expired': 'Phiên đăng nhập đã hết hạn! ⏰',
@@ -42,6 +43,8 @@ export const translations: Record<string, Record<string, string>> = {
 
     'error.word.not_found': 'Không tìm thấy từ vựng',
     'error.word.no_ids': 'Không có ID từ vựng nào được cung cấp',
+    'error.word.required': 'Vui lòng nhập đầy đủ từ vựng và nghĩa tiếng Việt!',
+    'error.word.duplicate': 'Từ vựng này đã tồn tại trong thư viện của bạn!',
 
     'error.review.not_found': 'Không tìm thấy phiên ôn tập',
 
@@ -73,6 +76,7 @@ export const translations: Record<string, Record<string, string>> = {
     'error.auth.refresh_required': 'Refresh token is required! 🔄',
     'error.auth.invalid_refresh': 'Invalid or expired refresh token! ❌',
     'error.auth.invalid_token_structure': 'Invalid token structure! ❌',
+    'error.auth.invalid_token': 'Invalid authentication token! ❌',
     'error.auth.session_expired_not_found':
       'Session expired or user not found! 🏜️',
     'error.auth.session_expired': 'Session expired! ⏰',
@@ -102,6 +106,8 @@ export const translations: Record<string, Record<string, string>> = {
 
     'error.word.not_found': 'Word not found',
     'error.word.no_ids': 'No word IDs provided',
+    'error.word.required': 'Word and Vietnamese meaning are required!',
+    'error.word.duplicate': 'This word already exists in your library!',
 
     'error.review.not_found': 'Review session not found',
 

@@ -10,5 +10,7 @@
   "column_vi": "Vietnamese 🇻🇳",
   "load_error": "Could not load vocabulary for Match Game.",
   "save_score_error": "Could not save your score to the leaderboard.",
-  "timer_label": "Time: {{seconds}}s"
+  "timer_label": "Time: {{seconds}}s",
+  "score_label": "Score: {{score}}",
+  "new_personal_best": "New Personal Best! 🏆"
 }

@@ -33,5 +33,6 @@
   "invalid_file_type": "Vui lòng chọn tệp CSV hoặc Excel hợp lệ!",
   "file_read_error": "Không thể đọc tệp này. Vui lòng thử tệp CSV hoặc Excel khác.",
   "file_parse_error": "Không thể phân tích nội dung tệp. Hãy kiểm tra định dạng và thử lại.",
-  "format_hint": "Định dạng: word, meaning_vi, type, example"
+  "format_hint": "Định dạng: word, meaning_vi, type, example",
+  "no_valid_rows": "Không tìm thấy dòng từ vựng hợp lệ nào. Hãy đảm bảo mỗi dòng có đủ từ vựng và nghĩa tiếng Việt."
 }
