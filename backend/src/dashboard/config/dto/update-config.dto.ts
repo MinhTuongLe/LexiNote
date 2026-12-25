@@ -27,10 +27,5 @@ export class UpdateConfigDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()
-  autoBackup?: boolean;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsBoolean()
   debugMode?: boolean;
 }

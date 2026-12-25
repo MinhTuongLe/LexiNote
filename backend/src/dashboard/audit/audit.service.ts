@@ -464,8 +464,13 @@ export class AuditService {
       deleted = await this.prisma.archive.delete({
         where: { id: archiveId },
       });
-    } catch (error: any) {
-      if (error?.code === 'P2025') {
+    } catch (error: unknown) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        (error as { code?: unknown }).code === 'P2025'
+      ) {
         throw new NotFoundException('Archive record not found.');
       }
       throw error;

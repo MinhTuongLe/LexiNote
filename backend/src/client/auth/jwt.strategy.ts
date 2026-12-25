@@ -24,8 +24,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(payload: any) {
-    if (payload?.type !== 'access') {
+  async validate(payload: { id?: number; type?: string }) {
+    if (payload?.type !== 'access' || typeof payload.id !== 'number') {
       throw new UnauthorizedException('error.auth.invalid_token');
     }
 

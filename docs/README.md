@@ -19,11 +19,7 @@ docs/
 ├── dashboard/
 │   └── README.md                        # Chi tiết Admin Dashboard App (dashboard/)
 ├── bugs/
-│   ├── README.md                        # Quy ước log bug, độ ưu tiên (P0-P3) & quy trình dọn task
-│   ├── frontend-backlog.md              # Backlog rà soát đợt 2 theo cấu trúc thư mục frontend/
-│   ├── frontend-functionality-audit.md  # Các hạng mục tồn đọng từ đợt audit chức năng frontend
-│   ├── dashboard-backlog.md             # Backlog rà soát đợt 2 (sau PR #54) cho dashboard/
-│   └── backend-backlog.md               # Backlog rà soát bảo mật, DB, API & hiệu năng cho backend/
+│   └── README.md                        # Quy ước log bug, độ ưu tiên (P0-P3) & quy trình dọn task (hiện không còn backlog mở)
 └── postman/
     ├── README.md                        # Hướng dẫn import & test API qua Postman
     └── LexiNote.postman_collection.json # Collection đầy đủ Client + Dashboard APIs

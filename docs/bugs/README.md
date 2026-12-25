@@ -6,14 +6,9 @@ Thư mục này lưu toàn bộ danh sách lỗi, thiếu sót API mapping, vấ
 
 ## Danh sách file backlog hiện có
 
-| File | Phạm vi | Mô tả |
-| --- | --- | --- |
-| [frontend-backlog.md](frontend-backlog.md) | `frontend/` (Client Web) | Báo cáo rà soát đợt 2 theo cấu trúc thư mục `frontend/` (P0–P3). |
-| [frontend-functionality-audit.md](frontend-functionality-audit.md) | `frontend/` ↔ `backend/src/client/` | Hạng mục mở rộng bảo mật Profile còn tồn đọng từ đợt kiểm toán chức năng trước. |
-| [dashboard-backlog.md](dashboard-backlog.md) | `dashboard/` (Admin Dashboard) | Báo cáo rà soát đợt 2 sau PR #54 theo cấu trúc thư mục `dashboard/` (P0–P3). |
-| [backend-backlog.md](backend-backlog.md) | `backend/` (NestJS + Prisma API) | Báo cáo rà soát bảo mật, toàn vẹn dữ liệu, logic, hiệu năng & tooling toàn bộ `backend/` (P0–P3). |
-
-> Các báo cáo đã hoàn thành 100% ở các đợt trước (`frontend-e2e-bug-report.md` 12/12 bug, `dashboard-e2e-bug-report.md` 13/13 bug, backlog dashboard đợt 1 ở PR #54) đã được dọn gọn khỏi repo để tránh nhiễu ngữ cảnh.
+> Hiện tại **không còn hạng mục backlog mở nào** trong `docs/bugs/`.
+> Toàn bộ báo cáo rà soát & backlog đợt 1 và đợt 2 (`frontend-backlog.md`, `frontend-functionality-audit.md`, `dashboard-backlog.md`, `backend-backlog.md`, `frontend-e2e-bug-report.md`, `dashboard-e2e-bug-report.md`) đã hoàn thành, kiểm chứng và được dọn gọn khỏi repo để tránh nhiễu ngữ cảnh.
+> Khi phát sinh lỗi hoặc hạng mục cải thiện mới, hãy tạo lại file backlog tương ứng theo phạm vi (`frontend-backlog.md`, `dashboard-backlog.md`, `backend-backlog.md`) và liệt kê vào đây.
 
 ---
 

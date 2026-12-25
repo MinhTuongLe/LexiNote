@@ -147,7 +147,7 @@ export const wordsApi = dashboardApi.injectEndpoints({
     }),
     importWords: builder.mutation<
       { success: boolean; importedCount: number; skippedCount?: number; importedWords?: { id: number; word: string }[] },
-      { rawWords: string; type?: string; autoEnrich?: boolean }
+      { rawWords: string; type?: string }
     >({
       query: (data) => ({
         url: '/words/import',

@@ -1,13 +1,36 @@
 import React, { useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { updateUser, logout } from '../../store/authSlice';
-import { apiSlice, useUpdateProfileMutation, useChangePasswordMutation, useDeactivateAccountMutation } from '../../store/apiSlice';
+import { updateUser, updateTokens, logout } from '../../store/authSlice';
+import {
+  apiSlice,
+  useUpdateProfileMutation,
+  useChangePasswordMutation,
+  useDeactivateAccountMutation,
+  useGetMySessionsQuery,
+  useRevokeSessionMutation,
+  useRevokeOtherSessionsMutation,
+  useRequestEmailChangeMutation,
+  useConfirmEmailChangeMutation,
+} from '../../store/apiSlice';
 import { useCuteDialog } from '../../context/useCuteDialog';
 import Button from '../../components/Button';
 import Card from '../../components/Card';
 import Modal from '../../components/Modal';
-import { User, Mail, Lock, Pencil, Check, Eye, EyeOff, ShieldAlert, Trash2 } from 'lucide-react';
+import {
+  User,
+  Mail,
+  Lock,
+  Pencil,
+  Check,
+  Eye,
+  EyeOff,
+  ShieldAlert,
+  Trash2,
+  Monitor,
+  LogOut,
+  KeyRound,
+} from 'lucide-react';
 import BackButton from '../../components/BackButton';
 import { useTranslation } from 'react-i18next';
 import './ProfilePage.css';
@@ -17,15 +40,36 @@ import type { UserProfile } from '../../types';
 
 const AVATAR_OPTIONS = ['🐰', '🐱', '🐶', '🦊', '🐼', '🐨', '🐸', '🦄', '🐻', '🐧', '🦁', '🐯', '🐮', '🐷', '🐵', '🦋', '🌸', '🌟', '⭐', '🔥', '💎', '🎯', '🎨', '🎭'];
 
+const formatSessionDevice = (userAgent: string | null, fallback: string): string => {
+  if (!userAgent) return fallback;
+  const browser =
+    /Edg\//i.test(userAgent) ? 'Edge'
+    : /Chrome\//i.test(userAgent) ? 'Chrome'
+    : /Firefox\//i.test(userAgent) ? 'Firefox'
+    : /Safari\//i.test(userAgent) ? 'Safari'
+    : null;
+  const os =
+    /Windows/i.test(userAgent) ? 'Windows'
+    : /iPhone|iPad/i.test(userAgent) ? 'iOS'
+    : /Android/i.test(userAgent) ? 'Android'
+    : /Mac OS X|Macintosh/i.test(userAgent) ? 'macOS'
+    : /Linux/i.test(userAgent) ? 'Linux'
+    : null;
+
+  if (browser && os) return `${browser} on ${os}`;
+  if (browser) return browser;
+  return userAgent.length > 48 ? `${userAgent.slice(0, 48)}…` : userAgent;
+};
+
 interface ProfilePageProps {
   onBack: () => void;
 }
 
 const ProfilePage: React.FC<ProfilePageProps> = ({ onBack }) => {
-  const { user } = useSelector((state: RootState) => state.auth);
+  const { user, refreshToken } = useSelector((state: RootState) => state.auth);
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { showAlert, showConfirm } = useCuteDialog();
   const [deactivateAccount] = useDeactivateAccountMutation();
 
@@ -46,11 +90,40 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ onBack }) => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [changePassword, { isLoading: isChangingPassword }] = useChangePasswordMutation();
 
+  // Email change modal (2-step OTP)
+  const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
+  const [emailStep, setEmailStep] = useState<'request' | 'confirm'>('request');
+  const [newEmail, setNewEmail] = useState('');
+  const [emailCurrentPassword, setEmailCurrentPassword] = useState('');
+  const [showEmailPassword, setShowEmailPassword] = useState(false);
+  const [emailOtp, setEmailOtp] = useState('');
+  const [pendingEmail, setPendingEmail] = useState('');
+  const [requestEmailChange, { isLoading: isRequestingEmailChange }] = useRequestEmailChangeMutation();
+  const [confirmEmailChange, { isLoading: isConfirmingEmailChange }] = useConfirmEmailChangeMutation();
+
+  // Active sessions
+  const { data: sessions = [], isLoading: isLoadingSessions } = useGetMySessionsQuery(
+    { refreshToken },
+    { skip: !user },
+  );
+  const [revokeSession, { isLoading: isRevokingSession }] = useRevokeSessionMutation();
+  const [revokeOtherSessions, { isLoading: isRevokingOtherSessions }] = useRevokeOtherSessionsMutation();
+
   const openEditProfile = () => {
     setFullName(user?.fullName || '');
     setSelectedAvatar(user?.avatar || '🐰');
     setProfile(user?.settings?.profile || {});
     setIsEditingProfile(true);
+  };
+
+  const resetEmailModal = () => {
+    setIsEmailModalOpen(false);
+    setEmailStep('request');
+    setNewEmail('');
+    setEmailCurrentPassword('');
+    setShowEmailPassword(false);
+    setEmailOtp('');
+    setPendingEmail('');
   };
 
   const handleSaveProfile = async () => {
@@ -115,12 +188,121 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ onBack }) => {
     }
   };
 
+  const handleRequestEmailChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const result = await requestEmailChange({
+        newEmail: newEmail.trim(),
+        currentPassword: emailCurrentPassword,
+      }).unwrap();
+      setPendingEmail(result.pendingEmail);
+      setEmailStep('confirm');
+      setEmailCurrentPassword('');
+      showAlert(
+        t('common.success'),
+        t('profile.change_email_requested', {
+          email: result.pendingEmail,
+          defaultValue: `Verification code sent to ${result.pendingEmail}.`,
+        }),
+        'success',
+      );
+    } catch (error: unknown) {
+      showAlert(
+        t('common.error'),
+        getApiErrorMessage(error, t('profile.change_email_error', 'Failed to change email address.')),
+        'error',
+      );
+    }
+  };
+
+  const handleConfirmEmailChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const result = await confirmEmailChange({
+        newEmail: pendingEmail,
+        token: emailOtp.trim(),
+        refreshToken: refreshToken || undefined,
+      }).unwrap();
+      dispatch(updateUser(result.user));
+      if (result.token && refreshToken) {
+        dispatch(updateTokens({ token: result.token, refreshToken }));
+      }
+      resetEmailModal();
+      showAlert(
+        t('common.success'),
+        t('profile.change_email_success', 'Your email address has been updated!'),
+        'success',
+      );
+    } catch (error: unknown) {
+      showAlert(
+        t('common.error'),
+        getApiErrorMessage(error, t('profile.change_email_error', 'Failed to change email address.')),
+        'error',
+      );
+    }
+  };
+
+  const handleRevokeSession = async (sessionId: number, isCurrent: boolean) => {
+    try {
+      await revokeSession(sessionId).unwrap();
+      if (isCurrent) {
+        dispatch(logout());
+        dispatch(apiSlice.util.resetApiState());
+        navigate('/login', { replace: true });
+        return;
+      }
+      showAlert(
+        t('common.success'),
+        t('profile.revoke_session_success', 'Session revoked successfully.'),
+        'success',
+      );
+    } catch (error: unknown) {
+      showAlert(
+        t('common.error'),
+        getApiErrorMessage(error, t('profile.revoke_session_error', 'Failed to revoke session.')),
+        'error',
+      );
+    }
+  };
+
+  const handleRevokeOtherSessions = () => {
+    showConfirm(
+      t('profile.revoke_other_sessions_confirm_title', 'Sign out other devices?'),
+      t(
+        'profile.revoke_other_sessions_confirm_msg',
+        'All other browsers and devices will be signed out immediately. This device will stay signed in.',
+      ),
+      async () => {
+        try {
+          const result = await revokeOtherSessions({
+            refreshToken: refreshToken || undefined,
+          }).unwrap();
+          showAlert(
+            t('common.success'),
+            t('profile.revoke_other_sessions_success', {
+              count: result.revokedCount,
+              defaultValue: `Signed out from ${result.revokedCount} other device(s).`,
+            }),
+            'success',
+          );
+        } catch (error: unknown) {
+          showAlert(
+            t('common.error'),
+            getApiErrorMessage(error, t('profile.revoke_session_error', 'Failed to revoke session.')),
+            'error',
+          );
+        }
+      },
+    );
+  };
+
   const savedProfile = user?.settings?.profile;
   const hasSavedProfileFields = Boolean(
     savedProfile?.bio || savedProfile?.phone || savedProfile?.location || savedProfile?.timezone,
   );
   const displayedAvatar = isEditingProfile ? selectedAvatar : user?.avatar || '🐰';
   const isAvatarImageUrl = /^https?:\/\//i.test(displayedAvatar) || displayedAvatar.startsWith('/');
+  const otherSessionsCount = sessions.filter((s) => !s.isCurrent).length;
 
   return (
     <div className="profile-page">
@@ -245,11 +427,79 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ onBack }) => {
               <Button variant="primary" onClick={openEditProfile}>
                 <Pencil size={18} /> {t('profile.edit_profile')}
               </Button>
+              <Button variant="outline" onClick={() => setIsEmailModalOpen(true)}>
+                <Mail size={18} /> {t('profile.change_email', 'Change Email')}
+              </Button>
               <Button variant="outline" onClick={() => setIsPasswordModalOpen(true)}>
                 <Lock size={18} /> {t('profile.change_password')}
               </Button>
             </div>
           </>
+        )}
+      </Card>
+
+      <Card className="profile-card profile-sessions-card">
+        <div className="profile-sessions-header">
+          <div className="profile-sessions-title">
+            <Monitor size={20} />
+            <div>
+              <h3>{t('profile.active_sessions', 'Active Sessions & Devices')}</h3>
+              <p>{t('profile.active_sessions_desc', 'Manage devices currently signed into your account.')}</p>
+            </div>
+          </div>
+          {otherSessionsCount > 0 && (
+            <Button
+              variant="outline"
+              onClick={handleRevokeOtherSessions}
+              disabled={isRevokingOtherSessions}
+            >
+              <LogOut size={16} /> {t('profile.revoke_other_sessions', 'Sign out other devices')}
+            </Button>
+          )}
+        </div>
+
+        {isLoadingSessions ? (
+          <p className="profile-sessions-empty">{t('common.loading')}</p>
+        ) : sessions.length === 0 ? (
+          <p className="profile-sessions-empty">{t('profile.no_active_sessions', 'No active sessions found.')}</p>
+        ) : (
+          <ul className="profile-sessions-list">
+            {sessions.map((session) => (
+              <li key={session.id} className="profile-session-item">
+                <div className="profile-session-info">
+                  <div className="profile-session-device">
+                    <span>
+                      {formatSessionDevice(
+                        session.userAgent,
+                        t('profile.unknown_device', 'Unknown browser or device'),
+                      )}
+                    </span>
+                    {session.isCurrent && (
+                      <span className="profile-session-badge">
+                        {t('profile.current_device', 'Current device')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="profile-session-meta">
+                    {session.ipAddress && <span>{session.ipAddress}</span>}
+                    <span>
+                      {t('profile.signed_in_at', 'Signed in')}:{' '}
+                      {new Date(session.createdAt).toLocaleString(i18n.language === 'vi' ? 'vi-VN' : 'en-US')}
+                    </span>
+                  </div>
+                </div>
+                {!session.isCurrent && (
+                  <Button
+                    variant="outline"
+                    onClick={() => handleRevokeSession(session.id, session.isCurrent)}
+                    disabled={isRevokingSession}
+                  >
+                    {t('profile.revoke_session', 'Revoke')}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
         )}
       </Card>
 
@@ -288,6 +538,99 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ onBack }) => {
           </div>
         </div>
       </Card>
+
+      {/* Change Email Modal (2-step OTP) */}
+      <Modal
+        isOpen={isEmailModalOpen}
+        onClose={resetEmailModal}
+        title={`${t('profile.change_email', 'Change Email')} 📧`}
+      >
+        {emailStep === 'request' ? (
+          <form onSubmit={handleRequestEmailChange} className="password-form">
+            <div className="form-group">
+              <label htmlFor="profile-new-email">{t('profile.new_email', 'New Email Address')}</label>
+              <input
+                id="profile-new-email"
+                type="email"
+                placeholder={t('profile.new_email_placeholder', 'you@example.com')}
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="profile-email-current-password">{t('profile.current_password')}</label>
+              <div className="password-input-wrapper">
+                <input
+                  id="profile-email-current-password"
+                  type={showEmailPassword ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  value={emailCurrentPassword}
+                  onChange={(e) => setEmailCurrentPassword(e.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  className="password-toggle-btn"
+                  aria-label={showEmailPassword ? t('auth.hide_password', 'Hide password') : t('auth.show_password', 'Show password')}
+                  onClick={() => setShowEmailPassword(!showEmailPassword)}
+                >
+                  {showEmailPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+            <div className="password-form-actions">
+              <Button variant="primary" type="submit" disabled={isRequestingEmailChange}>
+                {isRequestingEmailChange
+                  ? t('common.loading')
+                  : t('profile.send_verification_code', 'Send Verification Code')}
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <form onSubmit={handleConfirmEmailChange} className="password-form">
+            <p className="field-help">
+              {t('profile.email_otp_hint', {
+                email: pendingEmail,
+                defaultValue: `Enter the 6-digit code sent to ${pendingEmail}.`,
+              })}
+            </p>
+            <div className="form-group">
+              <label htmlFor="profile-email-otp">
+                <KeyRound size={16} /> {t('profile.email_otp_label', '6-Digit Verification Code')}
+              </label>
+              <input
+                id="profile-email-otp"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                placeholder="123456"
+                value={emailOtp}
+                onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                required
+              />
+            </div>
+            <div className="password-form-actions profile-email-otp-actions">
+              <Button variant="primary" type="submit" disabled={isConfirmingEmailChange || emailOtp.length !== 6}>
+                {isConfirmingEmailChange
+                  ? t('common.loading')
+                  : t('profile.confirm_email_change', 'Confirm Email Change')}
+              </Button>
+              <Button
+                variant="outline"
+                type="button"
+                onClick={() => {
+                  setEmailStep('request');
+                  setEmailOtp('');
+                }}
+              >
+                {t('profile.back_to_email_step', 'Use a different email')}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
 
       {/* Change Password Modal */}
       <Modal

@@ -27,6 +27,7 @@ import { ChangePasswordDto } from '../../client/auth/dto/change-password.dto';
 import { ForgotPasswordDto } from '../../client/auth/dto/forgot-password.dto';
 import { ResetPasswordDto } from '../../client/auth/dto/reset-password.dto';
 import { PrismaService } from '../../prisma/prisma.service';
+import type { HttpMetadataRequest } from '../../common/types/request.types';
 
 @ApiTags('Dashboard Auth')
 @Controller('auth')
@@ -39,11 +40,11 @@ export class DashboardAuthController {
   @Post('login')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiOperation({ summary: 'Admin login for dashboard' })
-  async login(@Body() loginDto: LoginDto, @Req() req: Record<string, unknown>) {
-    const user = (await this.authService.validateUser(
+  async login(@Body() loginDto: LoginDto, @Req() req: HttpMetadataRequest) {
+    const user = await this.authService.validateUser(
       loginDto.email,
       loginDto.password,
-    )) as { id: number; email: string; role: Role };
+    );
 
     // Explicitly check for ADMIN role
     if (user.role !== Role.ADMIN) {
@@ -58,7 +59,7 @@ export class DashboardAuthController {
   @ApiOperation({ summary: 'Refresh dashboard admin tokens' })
   async refresh(
     @Body() body: RefreshTokenDto,
-    @Req() req: Record<string, unknown>,
+    @Req() req: HttpMetadataRequest,
   ) {
     return this.authService.refresh(body.refreshToken, req, {
       requiredRole: Role.ADMIN,

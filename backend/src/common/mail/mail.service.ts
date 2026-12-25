@@ -289,6 +289,19 @@ export class MailService {
   }
 
   /**
+   * Send Email Change Verification OTP Code
+   */
+  async sendEmailChangeVerificationCode(
+    to: string,
+    fullName: string,
+    verificationCode: string,
+  ) {
+    const subject = '📧 [LexiNote] Mã xác thực thay đổi địa chỉ email';
+    const html = renderVerificationEmailTemplate(fullName, verificationCode);
+    return this.sendMail(to, subject, html);
+  }
+
+  /**
    * Send Forgot Password Verification OTP / Code
    */
   async sendForgotPasswordCode(

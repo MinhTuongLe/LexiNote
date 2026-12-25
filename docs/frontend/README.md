@@ -80,8 +80,7 @@ frontend/src/
 ## 4. Lưu ý quan trọng cho Agent khi chỉnh sửa `frontend/`
 
 - **Design system:** Dùng các CSS variables trong `src/index.css` (`--primary`, `--secondary`, `--accent`, `--background`, `--card-bg`, `--text`, `--text-muted`, `--border`). Tránh dùng class Tailwind (dự án `frontend/` **không cài Tailwind CSS**, khác với `dashboard/`).
-- **Quirks kỹ thuật cần biết:**
-  - `package.json` có xung đột peer dependency `typescript@~6.0.2` vs `typescript-eslint@^8.56.1` → khi chạy npm install cần `--legacy-peer-deps`.
-  - Đã có các file `*.spec.ts(x)` và `src/test/setup.ts` nhưng `vitest` & script `test` chưa được cài trong `frontend/package.json`.
-  - `apiSlice.ts` hiện ép `limit: 'all'` thành `100`; backend `BulkImportWordsDto`/`BulkDeleteWordsDto` giới hạn tối đa `100` phần tử/request.
-- **Danh sách lỗi & cải thiện đang mở:** Xem chi tiết tại [`docs/bugs/frontend-backlog.md`](../bugs/frontend-backlog.md) và [`docs/bugs/frontend-functionality-audit.md`](../bugs/frontend-functionality-audit.md).
+- **Ghi chú kỹ thuật:**
+  - `npm --prefix frontend install` sạch không cần `--legacy-peer-deps`; unit test chạy qua Vitest (`npm --prefix frontend test -- --run`).
+  - `apiSlice.ts` map `limit: 'all'` thành `200`; backend `BulkImportWordsDto`/`BulkDeleteWordsDto` giới hạn tối đa `100` phần tử/request.
+- **Danh sách lỗi & cải thiện:** Xem quy ước và trạng thái backlog tại [`docs/bugs/README.md`](../bugs/README.md) (toàn bộ backlog đợt 2 và audit chức năng đã hoàn tất).

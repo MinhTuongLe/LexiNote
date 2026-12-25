@@ -16,7 +16,11 @@ export class PrismaService
       PrismaService.pool = new Pool({
         connectionString: process.env.DATABASE_URL,
       });
-      PrismaService.adapter = new PrismaPg(PrismaService.pool as any);
+      PrismaService.adapter = new PrismaPg(
+        PrismaService.pool as unknown as ConstructorParameters<
+          typeof PrismaPg
+        >[0],
+      );
     }
     super({
       adapter: PrismaService.adapter!,

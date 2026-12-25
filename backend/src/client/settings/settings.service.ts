@@ -1,14 +1,45 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { VALID_WORD_TYPES } from '../word/word.constants';
+import type {
+  CustomWordTypeItem,
+  UpdateSettingsDto,
+} from './dto/update-settings.dto';
+
+interface StoredSettings {
+  darkTheme?: boolean;
+  soundEnabled?: boolean;
+  flashcardFront?: string;
+  hasSeenGuide?: boolean;
+  language?: string;
+  wordTypes?: CustomWordTypeItem[] | { custom?: CustomWordTypeItem[] };
+  audio?: {
+    autoSpeak?: boolean;
+    voiceLang?: string;
+    rate?: number;
+    pitch?: number;
+  };
+  learning?: {
+    monthlyGoalDays?: number;
+  };
+  profile?: Record<string, unknown>;
+  [key: string]: unknown;
+}
 
 @Injectable()
 export class SettingsService {
   constructor(private prisma: PrismaService) {}
 
-  private formatSettings(rawSettings: any) {
-    const currentSettings =
-      rawSettings && typeof rawSettings === 'object' ? rawSettings : {};
+  private toStoredSettings(raw: unknown): StoredSettings {
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      return raw as StoredSettings;
+    }
+    return {};
+  }
+
+  private formatSettings(rawSettings: unknown) {
+    const currentSettings = this.toStoredSettings(rawSettings);
 
     const storedWordTypes = currentSettings.wordTypes;
     const customWordTypes = Array.isArray(storedWordTypes)
@@ -51,34 +82,33 @@ export class SettingsService {
   }
 
   async getSettings(userId: number) {
-    const user = (await this.prisma.user.findUnique({
+    const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { settings: true } as any,
-    })) as any;
+      select: { settings: true },
+    });
 
     if (!user) throw new NotFoundException('User not found');
 
     return this.formatSettings(user.settings);
   }
 
-  async updateSettings(userId: number, settings: any) {
+  async updateSettings(userId: number, settings: UpdateSettingsDto) {
     const newSettings = await this.prisma.$transaction(async (tx) => {
-      const user = (await tx.user.findUnique({
+      const user = await tx.user.findUnique({
         where: { id: userId },
-        select: { settings: true } as any,
-      })) as any;
+        select: { settings: true },
+      });
 
       if (!user) throw new NotFoundException('User not found');
 
-      const currentSettings =
-        user.settings && typeof user.settings === 'object' ? user.settings : {};
-      const normalizedSettings = { ...settings };
+      const currentSettings = this.toStoredSettings(user.settings);
+      const normalizedSettings: Record<string, unknown> = { ...settings };
       if (settings.wordTypes && !Array.isArray(settings.wordTypes)) {
         normalizedSettings.wordTypes = Array.isArray(settings.wordTypes.custom)
           ? settings.wordTypes.custom
           : [];
       }
-      const mergedSettings = {
+      const mergedSettings: StoredSettings = {
         ...currentSettings,
         ...normalizedSettings,
         ...(settings.audio
@@ -101,7 +131,7 @@ export class SettingsService {
 
       await tx.user.update({
         where: { id: userId },
-        data: { settings: mergedSettings } as any,
+        data: { settings: mergedSettings as Prisma.InputJsonValue },
       });
 
       return mergedSettings;
@@ -114,13 +144,13 @@ export class SettingsService {
   }
 
   async getValidTypes(userId: number): Promise<string[]> {
-    const user = (await this.prisma.user.findUnique({
+    const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { settings: true } as any,
-    })) as any;
-    const settings = user?.settings;
-    const storedWordTypes = settings?.wordTypes;
-    const rawCustomTypes = Array.isArray(storedWordTypes)
+      select: { settings: true },
+    });
+    const settings = this.toStoredSettings(user?.settings);
+    const storedWordTypes = settings.wordTypes;
+    const rawCustomTypes: CustomWordTypeItem[] = Array.isArray(storedWordTypes)
       ? storedWordTypes
       : storedWordTypes &&
           typeof storedWordTypes === 'object' &&
@@ -129,12 +159,12 @@ export class SettingsService {
         : [];
     const customTypes = rawCustomTypes
       .filter(
-        (type: any) =>
+        (type) =>
           type &&
           typeof type.value === 'string' &&
           type.value.trim().length > 0,
       )
-      .map((type: any) => type.value.trim());
+      .map((type) => type.value.trim());
     return [...VALID_WORD_TYPES, ...customTypes];
   }
 

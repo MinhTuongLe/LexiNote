@@ -358,7 +358,6 @@ export class DashboardWordsService {
         ownerId,
         importedCount: importedWords.length,
         skippedCount: duplicateCount + words.length - importedWords.length,
-        autoEnrichRequested: dto.autoEnrich === true,
       },
     });
 

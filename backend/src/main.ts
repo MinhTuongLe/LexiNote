@@ -2,7 +2,9 @@ import 'dotenv/config'; // Add this at the top
 import { NestFactory } from '@nestjs/core';
 
 // Global BigInt serialization fix for Fastify/JSON.stringify
-(BigInt.prototype as any).toJSON = function () {
+(BigInt.prototype as unknown as { toJSON?: () => string }).toJSON = function (
+  this: bigint,
+) {
   return this.toString();
 };
 import {
@@ -95,6 +97,7 @@ async function bootstrap() {
       'Authorization',
       'Accept',
       'Accept-Language',
+      'X-Refresh-Token',
     ],
     credentials: true,
   });

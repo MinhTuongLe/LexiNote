@@ -8,7 +8,6 @@ export interface SystemConfig {
     isRegistrationOpen: boolean;
     rateLimit: number;
     corsEnabled: boolean;
-    autoBackup: boolean;
     debugMode: boolean;
   };
   infrastructure?: {
@@ -26,7 +25,6 @@ export interface SystemConfig {
     cors?: string[];
     rateLimit?: number;
     corsEnabled?: boolean;
-    autoBackup?: boolean;
     debugMode?: boolean;
     jwtExpires?: string;
     [key: string]: unknown;
@@ -44,7 +42,6 @@ export interface UpdateConfigPayload {
   isRegistrationOpen?: boolean;
   rateLimit?: number;
   corsEnabled?: boolean;
-  autoBackup?: boolean;
   debugMode?: boolean;
 }
 

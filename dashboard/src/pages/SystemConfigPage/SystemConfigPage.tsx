@@ -59,7 +59,6 @@ const SystemConfigPage: React.FC = () => {
 
   const [rateLimitInput, setRateLimitInput] = useState('100');
   const [corsEnabled, setCorsEnabled] = useState(true);
-  const [autoBackup, setAutoBackup] = useState(true);
   const [debugMode, setDebugMode] = useState(false);
   const [isMaintenanceMode, setIsMaintenanceMode] = useState(false);
   const [isRegistrationOpen, setIsRegistrationOpen] = useState(true);
@@ -73,7 +72,6 @@ const SystemConfigPage: React.FC = () => {
       corsEnabled: config?.config?.corsEnabled ?? config?.security?.corsEnabled ?? true,
       isMaintenanceMode: config?.config?.isMaintenanceMode ?? config?.isMaintenanceMode ?? false,
       isRegistrationOpen: config?.config?.isRegistrationOpen ?? config?.isRegistrationOpen ?? true,
-      autoBackup: config?.config?.autoBackup ?? config?.security?.autoBackup ?? true,
       debugMode: config?.config?.debugMode ?? config?.security?.debugMode ?? false,
     }),
     [config]
@@ -86,7 +84,6 @@ const SystemConfigPage: React.FC = () => {
         setCorsEnabled(serverValues.corsEnabled);
         setIsMaintenanceMode(serverValues.isMaintenanceMode);
         setIsRegistrationOpen(serverValues.isRegistrationOpen);
-        setAutoBackup(serverValues.autoBackup);
         setDebugMode(serverValues.debugMode);
       });
     }
@@ -105,7 +102,6 @@ const SystemConfigPage: React.FC = () => {
         corsEnabled !== serverValues.corsEnabled ||
         isMaintenanceMode !== serverValues.isMaintenanceMode ||
         isRegistrationOpen !== serverValues.isRegistrationOpen ||
-        autoBackup !== serverValues.autoBackup ||
         debugMode !== serverValues.debugMode),
     [
       config,
@@ -113,7 +109,6 @@ const SystemConfigPage: React.FC = () => {
       corsEnabled,
       isMaintenanceMode,
       isRegistrationOpen,
-      autoBackup,
       debugMode,
       serverValues,
     ]
@@ -122,7 +117,6 @@ const SystemConfigPage: React.FC = () => {
   const confirmReset = () => {
     setRateLimitInput('100');
     setCorsEnabled(true);
-    setAutoBackup(true);
     setDebugMode(false);
     setIsMaintenanceMode(false);
     setIsRegistrationOpen(true);
@@ -144,7 +138,6 @@ const SystemConfigPage: React.FC = () => {
         corsEnabled,
         isMaintenanceMode,
         isRegistrationOpen,
-        autoBackup,
         debugMode,
       }).unwrap();
       toast.success('Config Saved', 'System configuration updated safely.');
@@ -437,24 +430,8 @@ const SystemConfigPage: React.FC = () => {
               <div className="space-y-3.5 pt-3 border-t border-border/60">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold text-foreground">Automated Daily Backup</p>
-                    <p className="text-[11px] text-muted-foreground">Stored metadata flag (external scheduler)</p>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={autoBackup}
-                    aria-label="Toggle Automated Daily Backup"
-                    onClick={() => setAutoBackup(!autoBackup)}
-                    className={`w-9 h-5 rounded-full relative p-0.5 transition-colors cursor-pointer shrink-0 ${autoBackup ? 'bg-emerald-500' : 'bg-muted-foreground/30'}`}
-                  >
-                    <div className={`w-4 h-4 bg-white rounded-full shadow-xs transition-transform ${autoBackup ? 'translate-x-4' : 'translate-x-0'}`}></div>
-                  </button>
-                </div>
-                <div className="flex items-center justify-between">
-                  <div>
                     <p className="text-xs font-semibold text-foreground">Debug Verbosity</p>
-                    <p className="text-[11px] text-muted-foreground">Stored flag for verbose diagnostics</p>
+                    <p className="text-[11px] text-muted-foreground">Toggles NestJS debug & verbose runtime logging</p>
                   </div>
                   <button
                     type="button"

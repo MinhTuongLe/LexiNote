@@ -21,23 +21,53 @@ interface AuthState {
   isInitialized: boolean; // true after we've attempted to restore session
 }
 
+const safeStorage = {
+  getItem(key: string): string | null {
+    try {
+      return typeof globalThis.localStorage?.getItem === 'function'
+        ? globalThis.localStorage.getItem(key)
+        : null;
+    } catch {
+      return null;
+    }
+  },
+  setItem(key: string, value: string): void {
+    try {
+      if (typeof globalThis.localStorage?.setItem === 'function') {
+        globalThis.localStorage.setItem(key, value);
+      }
+    } catch {
+      // Ignore storage quota or private browsing errors
+    }
+  },
+  removeItem(key: string): void {
+    try {
+      if (typeof globalThis.localStorage?.removeItem === 'function') {
+        globalThis.localStorage.removeItem(key);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  },
+};
+
 const loadStoredUser = (): User | null => {
   try {
-    const raw = localStorage.getItem('user');
+    const raw = safeStorage.getItem('user');
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === 'object' ? (parsed as User) : null;
   } catch {
-    localStorage.removeItem('user');
+    safeStorage.removeItem('user');
     return null;
   }
 };
 
 const initialState: AuthState = {
   user: loadStoredUser(),
-  token: localStorage.getItem('token'),
-  refreshToken: localStorage.getItem('refreshToken'),
-  isAuthenticated: !!localStorage.getItem('token'),
+  token: safeStorage.getItem('token'),
+  refreshToken: safeStorage.getItem('refreshToken'),
+  isAuthenticated: !!safeStorage.getItem('token'),
   isInitialized: false,
 };
 
@@ -52,19 +82,19 @@ const authSlice = createSlice({
       state.refreshToken = refreshToken;
       state.isAuthenticated = true;
       state.isInitialized = true;
-      localStorage.setItem('token', token);
-      localStorage.setItem('refreshToken', refreshToken);
-      localStorage.setItem('user', JSON.stringify(user));
+      safeStorage.setItem('token', token);
+      safeStorage.setItem('refreshToken', refreshToken);
+      safeStorage.setItem('user', JSON.stringify(user));
     },
     updateUser: (state, action: PayloadAction<User>) => {
       state.user = action.payload;
-      localStorage.setItem('user', JSON.stringify(action.payload));
+      safeStorage.setItem('user', JSON.stringify(action.payload));
     },
     updateTokens: (state, action: PayloadAction<{ token: string; refreshToken: string }>) => {
       state.token = action.payload.token;
       state.refreshToken = action.payload.refreshToken;
-      localStorage.setItem('token', action.payload.token);
-      localStorage.setItem('refreshToken', action.payload.refreshToken);
+      safeStorage.setItem('token', action.payload.token);
+      safeStorage.setItem('refreshToken', action.payload.refreshToken);
     },
     setInitialized: (state) => {
       state.isInitialized = true;
@@ -75,10 +105,10 @@ const authSlice = createSlice({
       state.refreshToken = null;
       state.isAuthenticated = false;
       state.isInitialized = true;
-      localStorage.removeItem('token');
-      localStorage.removeItem('refreshToken');
-      localStorage.removeItem('user');
-      localStorage.removeItem('lexinote_creds');
+      safeStorage.removeItem('token');
+      safeStorage.removeItem('refreshToken');
+      safeStorage.removeItem('user');
+      safeStorage.removeItem('lexinote_creds');
     },
   },
 });

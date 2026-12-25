@@ -36,7 +36,7 @@ export default tseslint.config(
   },
   {
     rules: {
-      '@typescript-eslint/no-explicit-any': 'warn',
+      '@typescript-eslint/no-explicit-any': 'error',
       // Runtime request/Prisma boundaries are validated by Nest pipes and Prisma.
       // Keep the compiler/typecheck as the source of truth for these dynamic values.
       '@typescript-eslint/no-unsafe-assignment': 'off',

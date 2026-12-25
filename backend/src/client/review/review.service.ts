@@ -3,8 +3,20 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ModerationStatus } from '@prisma/client';
+import { ModerationStatus, Review, Word } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+
+type FormattableReview = Review & {
+  word?: Word & { owner?: number };
+};
+
+export interface WordTypeBreakdown {
+  type: string;
+  total: number;
+  mastered: number;
+  learning: number;
+  new: number;
+}
 
 @Injectable()
 export class ReviewService {
@@ -25,7 +37,7 @@ export class ReviewService {
         include: { word: true },
         take: 1,
       });
-      return reviews.map((r: any) => this.formatReview(r));
+      return reviews.map((r) => this.formatReview(r));
     }
 
     if (mode === 'weak') {
@@ -41,7 +53,7 @@ export class ReviewService {
         orderBy: [{ wrongCount: 'desc' }, { easeFactor: 'asc' }],
         take: 50,
       });
-      return reviews.map((r: any) => this.formatReview(r));
+      return reviews.map((r) => this.formatReview(r));
     }
 
     const reviews = await this.prisma.review.findMany({
@@ -61,12 +73,12 @@ export class ReviewService {
       take: 100, // Hard limit to prevent RAM exhaustion and payload blowout on massive backlogs
     });
 
-    return reviews.map((r: any) => this.formatReview(r));
+    return reviews.map((r) => this.formatReview(r));
   }
 
-  private formatReview(review: any) {
+  private formatReview(review: FormattableReview | null) {
     if (!review) return null;
-    const formatted: any = {
+    const base = {
       ...review,
       id: Number(review.id),
       wordId: Number(review.wordId),
@@ -77,54 +89,18 @@ export class ReviewService {
     };
 
     if (review.word) {
-      formatted.word = {
-        ...review.word,
-        id: Number(review.word.id),
-        ownerId: Number(review.word.ownerId || review.word.owner), // Support owner or ownerId
-        createdAt: Number(review.word.createdAt),
-        updatedAt: Number(review.word.updatedAt),
+      return {
+        ...base,
+        word: {
+          ...review.word,
+          id: Number(review.word.id),
+          ownerId: Number(review.word.ownerId || review.word.owner), // Support owner or ownerId
+          createdAt: Number(review.word.createdAt),
+          updatedAt: Number(review.word.updatedAt),
+        },
       };
     }
-    return formatted;
-  }
-
-  async recordGameSession(userId: number, wordIds: number[]) {
-    const verifiedWords = await this.prisma.word.findMany({
-      where: { id: { in: [...new Set(wordIds)] }, ownerId: userId },
-      select: { id: true },
-    });
-    const verifiedIds = verifiedWords.map((word) => word.id);
-    if (verifiedIds.length === 0) return { count: 0 };
-
-    const now = BigInt(Date.now());
-    const updated = await this.prisma.$transaction(async (tx) => {
-      const result = await tx.review.updateMany({
-        where: {
-          wordId: { in: verifiedIds },
-          word: { ownerId: userId },
-        },
-        data: {
-          lastReviewed: now,
-          updatedAt: now,
-        },
-      });
-
-      if (tx.reviewLog) {
-        await tx.reviewLog.createMany({
-          data: verifiedIds.map((wordId) => ({
-            userId,
-            wordId,
-            quality: 4,
-            isCorrect: true,
-            reviewedAt: now,
-          })),
-        });
-      }
-
-      return result;
-    });
-
-    return { count: updated.count };
+    return base;
   }
 
   async updateSRS(userId: number, reviewId: number, quality: number) {
@@ -281,9 +257,9 @@ export class ReviewService {
     let totalCorrect = 0;
     let totalWrong = 0;
 
-    const typesMap = new Map<string, any>();
+    const typesMap = new Map<string, WordTypeBreakdown>();
 
-    reviews.forEach((r: any) => {
+    reviews.forEach((r) => {
       const rawType = (r.word.type || 'other').toLowerCase().trim();
       const aliasMap: Record<string, string> = {
         adjective: 'adj',
@@ -305,7 +281,7 @@ export class ReviewService {
           new: 0,
         });
       }
-      const typeStats = typesMap.get(type);
+      const typeStats = typesMap.get(type)!;
       typeStats.total++;
 
       const reps = r.repetitions ?? r.correctCount ?? 0;
@@ -329,10 +305,10 @@ export class ReviewService {
       totalWrong += r.wrongCount ?? 0;
     });
 
-    const reviewedWords = reviews.filter((r: any) => r.lastReviewed !== null);
+    const reviewedWords = reviews.filter((r) => r.lastReviewed !== null);
     const totalReviewed = reviewedWords.length;
     const totalEaseFactorReviewed = reviewedWords.reduce(
-      (sum: number, r: any) => sum + r.easeFactor,
+      (sum, r) => sum + r.easeFactor,
       0,
     );
 
@@ -445,7 +421,7 @@ export class ReviewService {
       .filter((r) => r.wrongCount > 0)
       .sort((a, b) => b.wrongCount - a.wrongCount)
       .slice(0, 5)
-      .map((r: any) => ({
+      .map((r) => ({
         wordId: Number(r.word?.id ?? r.wordId),
         word: r.word.word,
         meaning: r.word.meaningVi,
