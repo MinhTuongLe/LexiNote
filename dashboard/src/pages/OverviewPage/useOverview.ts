@@ -8,6 +8,24 @@ export function useOverview() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
+  const dateRangeError = useMemo(() => {
+    if (!startDate && !endDate) return null;
+    if (!startDate || !endDate) return null;
+    const startMs = new Date(`${startDate}T00:00:00.000Z`).getTime();
+    const endMs = new Date(`${endDate}T00:00:00.000Z`).getTime();
+    if (Number.isNaN(startMs) || Number.isNaN(endMs)) {
+      return 'Invalid date format.';
+    }
+    if (startMs > endMs) {
+      return 'Start date must be on or before end date.';
+    }
+    const diffDays = (endMs - startMs) / (1000 * 60 * 60 * 24);
+    if (diffDays > 366) {
+      return 'Custom date range cannot exceed 366 days.';
+    }
+    return null;
+  }, [startDate, endDate]);
+
   const chartParams = useMemo(() => {
     if (startDate && endDate) {
       return { startDate, endDate };
@@ -25,7 +43,10 @@ export function useOverview() {
     data: chartData,
     isLoading: isChartLoading,
     error: chartError,
-  } = useGetChartDataQuery(chartParams);
+    refetch: refetchChart,
+  } = useGetChartDataQuery(chartParams, {
+    skip: Boolean(dateRangeError),
+  });
 
   const formatNumber = (num?: number | string | null) => {
     if (num == null) return '0';
@@ -109,7 +130,9 @@ export function useOverview() {
     setStartDate,
     endDate,
     setEndDate,
+    dateRangeError,
     refetchSummary,
+    refetchChart,
     isLoading: isSummaryLoading || isChartLoading,
     error: summaryError || chartError,
   };

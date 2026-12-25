@@ -122,10 +122,19 @@ const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQue
   return result;
 };
 
+export interface ActiveSession {
+  id: number;
+  userAgent: string | null;
+  ipAddress: string | null;
+  createdAt: number;
+  expiresAt: number;
+  isCurrent: boolean;
+}
+
 export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery: baseQueryWithReauth,
-  tagTypes: ['Words', 'Reviews', 'User', 'Leaderboard', 'Decks', 'Achievements'],
+  tagTypes: ['Words', 'Reviews', 'User', 'Sessions', 'Leaderboard', 'Decks', 'Achievements'],
   endpoints: (builder) => ({
     // Auth
     login: builder.mutation<{ user: User; token: string; refreshToken: string }, { email: string; password: string }>({
@@ -210,6 +219,52 @@ export const apiSlice = createApi({
         method: 'POST',
         body,
       }),
+    }),
+    getMySessions: builder.query<ActiveSession[], { refreshToken?: string | null } | void>({
+      query: (arg) => ({
+        url: '/auth/sessions',
+        headers: arg?.refreshToken ? { 'X-Refresh-Token': arg.refreshToken } : undefined,
+      }),
+      providesTags: ['Sessions'],
+    }),
+    revokeSession: builder.mutation<{ success: boolean; message: string }, number>({
+      query: (sessionId) => ({
+        url: `/auth/sessions/${sessionId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Sessions'],
+    }),
+    revokeOtherSessions: builder.mutation<
+      { success: boolean; revokedCount: number; keptCurrentSession: boolean; message: string },
+      { refreshToken?: string } | void
+    >({
+      query: (body) => ({
+        url: '/auth/sessions/revoke-others',
+        method: 'POST',
+        body: body || {},
+      }),
+      invalidatesTags: ['Sessions'],
+    }),
+    requestEmailChange: builder.mutation<
+      { message: string; pendingEmail: string },
+      { newEmail: string; currentPassword: string }
+    >({
+      query: (body) => ({
+        url: '/auth/request-email-change',
+        method: 'POST',
+        body,
+      }),
+    }),
+    confirmEmailChange: builder.mutation<
+      { message: string; user: User; token: string },
+      { newEmail: string; token: string; refreshToken?: string }
+    >({
+      query: (body) => ({
+        url: '/auth/confirm-email-change',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['User', 'Sessions'],
     }),
 
     // Dashboard
@@ -412,6 +467,11 @@ export const {
   useVerifyEmailMutation,
   useResendVerificationMutation,
   useLogoutServerMutation,
+  useGetMySessionsQuery,
+  useRevokeSessionMutation,
+  useRevokeOtherSessionsMutation,
+  useRequestEmailChangeMutation,
+  useConfirmEmailChangeMutation,
   useUpdateSettingsMutation,
   useGetSettingsQuery,
   useGetDashboardStatsQuery,

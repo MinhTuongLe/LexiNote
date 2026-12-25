@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   CheckCircle2,
   AlertCircle,
@@ -41,13 +42,19 @@ type ReasonFilter = 'ALL' | 'MISSING_EXAMPLE' | 'SHORT_MEANING';
 
 const ModerationPage: React.FC = () => {
   const { toast } = useToast();
+  const [searchParams] = useSearchParams();
+  const urlSearch = searchParams.get('search') || '';
+
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
   const [statusTab, setStatusTab] = useState<ModerationTab>('PENDING');
-  const [searchInput, setSearchInput] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [searchInput, setSearchInput] = useState(urlSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(urlSearch);
+  const [prevUrlSearch, setPrevUrlSearch] = useState(urlSearch);
   const [qualityFilter, setQualityFilter] = useState<ReasonFilter>('ALL');
   const [selectedWordIds, setSelectedWordIds] = useState<number[]>([]);
+  const [approvingId, setApprovingId] = useState<number | null>(null);
+  const [isEditApproving, setIsEditApproving] = useState(false);
 
   const [editingWord, setEditingWord] = useState<Word | null>(null);
   const [newMeaning, setNewMeaning] = useState('');
@@ -60,6 +67,14 @@ const ModerationPage: React.FC = () => {
   const [isBulkRejectOpen, setIsBulkRejectOpen] = useState(false);
   const [bulkRejectReason, setBulkRejectReason] = useState('');
 
+  if (urlSearch !== prevUrlSearch) {
+    setPrevUrlSearch(urlSearch);
+    setSearchInput(urlSearch);
+    setDebouncedSearch(urlSearch);
+    setPage(1);
+    setSelectedWordIds([]);
+  }
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchInput.trim());
@@ -69,7 +84,7 @@ const ModerationPage: React.FC = () => {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const { data, isLoading, isFetching, refetch } = useGetPendingModerationWordsQuery({
+  const { data, isLoading, isFetching, isError, error, refetch } = useGetPendingModerationWordsQuery({
     page,
     limit,
     search: debouncedSearch || undefined,
@@ -77,7 +92,7 @@ const ModerationPage: React.FC = () => {
     status: statusTab,
   });
 
-  const [updateWord, { isLoading: isSavingEdit }] = useUpdateWordMutation();
+  const [updateWord] = useUpdateWordMutation();
   const [approveWordApi] = useApproveWordMutation();
   const [rejectWordApi, { isLoading: isRejecting }] = useRejectWordMutation();
   const [requestEditWordApi, { isLoading: isRequestingEdit }] = useRequestEditWordMutation();
@@ -114,12 +129,16 @@ const ModerationPage: React.FC = () => {
   };
 
   const handleApprove = async (word: Word) => {
+    if (approvingId !== null) return;
+    setApprovingId(word.id);
     try {
       await approveWordApi(word.id).unwrap();
       setSelectedWordIds((prev) => prev.filter((id) => id !== word.id));
       toast.success('Approved & Verified', `"${word.word}" passed moderation standards.`);
     } catch (err: unknown) {
       toast.error('Approval Failed', getErrorMessage(err, `Could not approve "${word.word}".`));
+    } finally {
+      setApprovingId(null);
     }
   };
 
@@ -195,14 +214,15 @@ const ModerationPage: React.FC = () => {
   };
 
   const handleConfirmEditAndApprove = async () => {
-    if (!editingWord || !newMeaning.trim()) return;
+    if (!editingWord || !newMeaning.trim() || isEditApproving) return;
+    setIsEditApproving(true);
     try {
       await updateWord({
         id: editingWord.id,
         data: {
           meaningVi: newMeaning.trim(),
-          example: newExample.trim() || undefined,
-          phonetic: newPhonetic.trim() || undefined,
+          example: newExample.trim(),
+          phonetic: newPhonetic.trim(),
         },
       }).unwrap();
       await approveWordApi(editingWord.id).unwrap();
@@ -211,6 +231,8 @@ const ModerationPage: React.FC = () => {
       toast.success('Saved & Approved', `"${editingWord.word}" updated and approved.`);
     } catch (err: unknown) {
       toast.error('Save & Approve Failed', getErrorMessage(err, 'Could not update and approve word.'));
+    } finally {
+      setIsEditApproving(false);
     }
   };
 
@@ -278,11 +300,11 @@ const ModerationPage: React.FC = () => {
         description="Revise translation, phonetics, or example sentence and approve immediately."
         footer={
           <>
-            <Button variant="outline" size="sm" onClick={() => setIsEditModalOpen(false)} disabled={isSavingEdit}>
+            <Button variant="outline" size="sm" onClick={() => setIsEditModalOpen(false)} disabled={isEditApproving}>
               Cancel
             </Button>
-            <Button size="sm" onClick={handleConfirmEditAndApprove} disabled={isSavingEdit || !newMeaning.trim()}>
-              {isSavingEdit ? 'Saving...' : 'Save & Approve'}
+            <Button size="sm" onClick={handleConfirmEditAndApprove} disabled={isEditApproving || !newMeaning.trim()}>
+              {isEditApproving ? 'Saving & Approving...' : 'Save & Approve'}
             </Button>
           </>
         }
@@ -336,9 +358,10 @@ const ModerationPage: React.FC = () => {
               Cancel
             </Button>
             <Button
+              type="submit"
+              form="bulk-reject-moderation-form"
               variant="destructive"
               size="sm"
-              onClick={handleBulkReject}
               disabled={isBatchRejecting || !bulkRejectReason.trim()}
             >
               {isBatchRejecting ? 'Rejecting...' : `Reject (${selectedWordIds.length})`}
@@ -346,7 +369,7 @@ const ModerationPage: React.FC = () => {
           </>
         }
       >
-        <form onSubmit={handleBulkReject} className="space-y-3">
+        <form id="bulk-reject-moderation-form" onSubmit={handleBulkReject} className="space-y-3">
           <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
             Rejection Reason <span className="text-destructive">*</span>
           </label>
@@ -402,7 +425,7 @@ const ModerationPage: React.FC = () => {
                   qualityFilter === 'ALL' ? 'bg-background text-foreground font-bold shadow-2xs' : 'text-muted-foreground'
                 }`}
               >
-                All ({meta.total})
+                All{qualityFilter === 'ALL' ? ` (${meta.total})` : ''}
               </button>
               <button
                 type="button"
@@ -455,6 +478,15 @@ const ModerationPage: React.FC = () => {
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <ModerationCardSkeleton count={4} />
+        </div>
+      ) : isError ? (
+        <div role="alert" className="p-10 text-center border border-destructive/30 rounded-xl bg-destructive/5 space-y-2 text-xs">
+          <AlertCircle className="mx-auto text-destructive" size={28} />
+          <h3 className="text-sm font-bold text-destructive">Failed to load moderation queue</h3>
+          <p className="text-muted-foreground">{getErrorMessage(error, 'Could not fetch moderation entries.')}</p>
+          <Button size="xs" variant="outline" onClick={() => void refetch()}>
+            Retry
+          </Button>
         </div>
       ) : words.length === 0 ? (
         <div className="p-12 text-center border-2 border-dashed border-border/80 rounded-xl bg-card">
@@ -591,10 +623,11 @@ const ModerationPage: React.FC = () => {
                         <Button
                           size="xs"
                           variant="outline"
+                          disabled={approvingId === w.id}
                           onClick={() => handleApprove(w)}
                           className="h-7 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10 gap-1 font-semibold text-[11px]"
                         >
-                          <CheckCircle2 size={12} /> Approve Entry
+                          <CheckCircle2 size={12} /> {approvingId === w.id ? 'Approving...' : 'Approve Entry'}
                         </Button>
                       </div>
                     </div>

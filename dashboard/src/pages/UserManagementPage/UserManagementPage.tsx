@@ -51,6 +51,10 @@ const UserManagementPage: React.FC = () => {
   const {
     users,
     isLoading,
+    isError,
+    error,
+    refetch,
+    isUpdatingRole,
     search,
     debouncedSearch,
     setSearch,
@@ -80,7 +84,8 @@ const UserManagementPage: React.FC = () => {
   } = useUsers();
 
   const { toast } = useToast();
-  const [exportUsers] = useLazyExportUsersQuery();
+  const [exportUsers, { isFetching: isExporting }] = useLazyExportUsersQuery();
+  const [brokenAvatarIds, setBrokenAvatarIds] = useState<number[]>([]);
 
   const [selectedUserIds, setSelectedUserIds] = useState<number[]>([]);
   const [bulkAction, setBulkAction] = useState<'verify' | 'delete' | null>(null);
@@ -122,6 +127,7 @@ const UserManagementPage: React.FC = () => {
     if (!bulkAction || selectedUserIds.length === 0) return;
     setIsBulkRunning(true);
     let succeeded = 0;
+    let skipped = 0;
     let failed = 0;
     try {
       for (const id of selectedUserIds) {
@@ -129,23 +135,29 @@ const UserManagementPage: React.FC = () => {
         try {
           if (bulkAction === 'delete') {
             await handleDeleteUser(id);
+            succeeded += 1;
           } else if (bulkAction === 'verify') {
             const target = users.find((u) => u.id === id);
             if (target && !target.isEmailVerified) {
               await handleToggleVerify(id);
+              succeeded += 1;
+            } else {
+              skipped += 1;
             }
           }
-          succeeded += 1;
         } catch {
           failed += 1;
         }
       }
       setSelectedUserIds([]);
       setBulkAction(null);
+      const skippedText = skipped > 0 ? `, ${skipped} already verified` : '';
       if (failed > 0) {
-        toast.info('Bulk Action Completed with Warnings', `${succeeded} succeeded, ${failed} failed.`);
+        toast.info('Bulk Action Completed with Warnings', `${succeeded} succeeded, ${failed} failed${skippedText}.`);
+      } else if (succeeded === 0 && skipped > 0) {
+        toast.info('No Changes Needed', `All ${skipped} selected user(s) were already verified.`);
       } else {
-        toast.success('Bulk Action Complete', `Processed ${succeeded} selected user account(s).`);
+        toast.success('Bulk Action Complete', `Processed ${succeeded} selected user account(s)${skippedText}.`);
       }
     } finally {
       setIsBulkRunning(false);
@@ -163,6 +175,7 @@ const UserManagementPage: React.FC = () => {
       setResetConfirmUser(null);
     } catch (err: unknown) {
       toast.error('Reset Failed', getErrorMessage(err, 'Could not reset user password.'));
+      return false;
     }
   };
 
@@ -183,6 +196,7 @@ const UserManagementPage: React.FC = () => {
       setRoleConfirmUser(null);
     } catch (err: unknown) {
       toast.error('Action Failed', getErrorMessage(err, 'Could not update user role.'));
+      return false;
     }
   };
 
@@ -245,6 +259,7 @@ const UserManagementPage: React.FC = () => {
       setUnbanConfirmUser(null);
     } catch (err: unknown) {
       toast.error('Unban Failed', getErrorMessage(err, 'Could not restore user account.'));
+      return false;
     } finally {
       setIsActionLoading(false);
     }
@@ -260,6 +275,7 @@ const UserManagementPage: React.FC = () => {
       setIsDeleteModalOpen(false);
     } catch (err: unknown) {
       toast.error('Delete Failed', getErrorMessage(err, 'Security constraint prevented deletion.'));
+      return false;
     } finally {
       setIsActionLoading(false);
     }
@@ -269,7 +285,8 @@ const UserManagementPage: React.FC = () => {
     try {
       const csv = await exportUsers({
         search: debouncedSearch || undefined,
-        isActive: status === 'ACTIVE' ? true : status === 'INACTIVE' || status === 'BANNED' ? false : undefined,
+        status: status === 'ALL' ? undefined : (status.toLowerCase() as 'active' | 'inactive' | 'banned'),
+        isEmailVerified: verified === 'ALL' ? undefined : verified === 'VERIFIED',
         role: role === 'ALL' ? undefined : role,
       }).unwrap();
       downloadTextFile(csv, 'lexinote-users');
@@ -318,8 +335,9 @@ const UserManagementPage: React.FC = () => {
               size="sm"
               className="h-9 border-border/80 text-muted-foreground hover:text-foreground"
               onClick={handleExport}
+              disabled={isExporting}
             >
-              <Download size={14} className="mr-1.5" /> Export CSV
+              <Download size={14} className="mr-1.5" /> {isExporting ? 'Exporting...' : 'Export CSV'}
             </Button>
             <Button
               size="sm"
@@ -392,7 +410,7 @@ const UserManagementPage: React.FC = () => {
         isLoading={isBulkRunning}
       />
 
-      <Card className="border-border/60 bg-card shadow-xs overflow-hidden rounded-xl">
+      <Card className="border-border/60 bg-card shadow-xs overflow-hidden rounded-xl py-0 gap-0">
         {/* Search & Multi-Filter Toolbar */}
         <div className="p-4 border-b border-border/60 space-y-3 bg-muted/20">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -401,7 +419,10 @@ const UserManagementPage: React.FC = () => {
               <Input
                 placeholder="Search by name or email..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setSelectedUserIds([]);
+                }}
                 className="pl-9 h-9 bg-background border-border/80 text-xs font-medium text-foreground focus-visible:ring-1 focus-visible:ring-primary"
               />
             </div>
@@ -527,6 +548,20 @@ const UserManagementPage: React.FC = () => {
             <TableBody className="divide-y divide-border/60">
               {isLoading ? (
                 <UserTableSkeleton rows={5} />
+              ) : isError ? (
+                <TableRow>
+                  <TableCell colSpan={7} className="h-36 text-center">
+                    <div role="alert" className="flex flex-col items-center justify-center gap-2 text-xs">
+                      <p className="font-semibold text-destructive">Failed to load users</p>
+                      <p className="text-muted-foreground">
+                        {getErrorMessage(error, 'Could not fetch user accounts from the server.')}
+                      </p>
+                      <Button size="xs" variant="outline" onClick={() => void refetch()}>
+                        Retry
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
               ) : users.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={7} className="h-32 text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -556,9 +591,16 @@ const UserManagementPage: React.FC = () => {
                       <TableCell className="px-4 py-3.5">
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center font-bold text-primary text-xs shrink-0 overflow-hidden">
-                            {user.avatar ? (
+                            {user.avatar && !brokenAvatarIds.includes(user.id) ? (
                               /^(https?:\/\/|data:image\/|\/)/i.test(user.avatar) ? (
-                                <img src={user.avatar} alt={user.fullName} className="w-full h-full object-cover" />
+                                <img
+                                  src={user.avatar}
+                                  alt={user.fullName}
+                                  onError={() =>
+                                    setBrokenAvatarIds((prev) => (prev.includes(user.id) ? prev : [...prev, user.id]))
+                                  }
+                                  className="w-full h-full object-cover"
+                                />
                               ) : (
                                 <span className="text-base">{user.avatar}</span>
                               )
@@ -657,10 +699,18 @@ const UserManagementPage: React.FC = () => {
                             </Button>
                           </Tooltip>
 
-                          <Tooltip content="Generate a temporary password and force logout" side="top">
+                          <Tooltip
+                            content={
+                              isSelf
+                                ? 'Cannot reset your own password here'
+                                : 'Generate a temporary password and force logout'
+                            }
+                            side="top"
+                          >
                             <Button
                               variant="ghost"
                               size="icon"
+                              disabled={isSelf}
                               aria-label="Reset user password"
                               onClick={() => setResetConfirmUser(user)}
                               className="h-7 w-7 text-amber-500 hover:text-amber-600 hover:bg-amber-500/10"
@@ -770,6 +820,7 @@ const UserManagementPage: React.FC = () => {
         description={`Are you sure you want to change ${roleConfirmUser?.fullName || 'this user'}'s role to ${roleConfirmUser?.role === 'ADMIN' ? 'MEMBER' : 'ADMIN'}?`}
         confirmText="Change Role"
         variant="warning"
+        isLoading={isUpdatingRole}
       />
 
       <ConfirmModal

@@ -1,23 +1,199 @@
 import {
   Injectable,
+  Logger,
   NotFoundException,
   BadRequestException,
   ConflictException,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Prisma, ModerationStatus } from '@prisma/client';
+import {
+  Prisma,
+  ModerationStatus,
+  Review,
+  Word,
+  WordRelation,
+} from '@prisma/client';
 import { SettingsService } from '../settings/settings.service';
 import { ReviewService } from '../review/review.service';
+import type { CreateWordDto } from './dto/create-word.dto';
+import type { UpdateWordDto } from './dto/update-word.dto';
+
+type FormattableWord = Word & {
+  relations?: WordRelation[];
+  reviews?: Review[];
+};
+
+export interface ExtractedWordItem {
+  word: string;
+  meaningVi: string;
+  type: string;
+  phonetic: string;
+  example: string;
+  context: string;
+}
 
 @Injectable()
 export class WordService {
+  private readonly logger = new Logger(WordService.name);
+
   constructor(
     private prisma: PrismaService,
     private settingsService: SettingsService,
     private reviewService: ReviewService,
+    @Optional() private configService?: ConfigService,
   ) {}
 
-  extractVocabulary(text: string, maxWords = 10) {
+  async extractVocabulary(
+    text: string,
+    maxWords = 10,
+  ): Promise<{
+    success: true;
+    source: 'gemini' | 'heuristic';
+    words: ExtractedWordItem[];
+  }> {
+    const safeMax = Math.max(1, Math.min(30, Math.floor(maxWords || 10)));
+    const apiKey = (
+      this.configService?.get<string>('GEMINI_API_KEY') ||
+      process.env.GEMINI_API_KEY ||
+      ''
+    ).trim();
+
+    if (apiKey) {
+      try {
+        const geminiWords = await this.extractWithGemini(text, safeMax, apiKey);
+        if (geminiWords.length > 0) {
+          return {
+            success: true,
+            source: 'gemini',
+            words: geminiWords,
+          };
+        }
+      } catch (error) {
+        this.logger.warn(
+          `Gemini vocabulary extraction failed; falling back to heuristic extractor: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
+
+    return {
+      success: true,
+      source: 'heuristic',
+      words: this.extractVocabularyHeuristic(text, safeMax),
+    };
+  }
+
+  private async extractWithGemini(
+    text: string,
+    maxWords: number,
+    apiKey: string,
+  ): Promise<ExtractedWordItem[]> {
+    const model = (
+      this.configService?.get<string>('GEMINI_MODEL') ||
+      process.env.GEMINI_MODEL ||
+      'gemini-2.5-flash'
+    ).trim();
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
+    const prompt = [
+      `Extract up to ${maxWords} useful English vocabulary words or phrases from the text below for a Vietnamese English learner.`,
+      'Return ONLY a JSON array of objects with exact string fields: word, meaningVi, type, phonetic, example, context.',
+      'Allowed values for type: noun, verb, adj, adv, phrasal_verb, noun_phrase, verb_phrase, idiom, other.',
+      'Text:',
+      text,
+    ].join('\n');
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: 'application/json',
+        },
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Gemini API responded with HTTP ${response.status}`);
+    }
+
+    const payload = (await response.json()) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string }> };
+      }>;
+    };
+    const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    if (!rawText) {
+      return [];
+    }
+
+    const parsed: unknown = JSON.parse(rawText);
+    const list: unknown[] = Array.isArray(parsed)
+      ? parsed
+      : parsed &&
+          typeof parsed === 'object' &&
+          'words' in parsed &&
+          Array.isArray((parsed as { words: unknown }).words)
+        ? (parsed as { words: unknown[] }).words
+        : [];
+
+    const seen = new Set<string>();
+    const results: ExtractedWordItem[] = [];
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      const record = item as Record<string, unknown>;
+      const word = typeof record.word === 'string' ? record.word.trim() : '';
+      const meaningVi =
+        typeof record.meaningVi === 'string' ? record.meaningVi.trim() : '';
+      if (!word || !meaningVi) continue;
+      const lower = word.toLowerCase();
+      if (seen.has(lower)) continue;
+      seen.add(lower);
+
+      const rawType =
+        typeof record.type === 'string' && record.type.trim()
+          ? record.type.trim()
+          : this.inferWordType(lower);
+      const phonetic =
+        typeof record.phonetic === 'string' && record.phonetic.trim()
+          ? record.phonetic.trim()
+          : `/${lower}/`;
+      const example =
+        typeof record.example === 'string' && record.example.trim()
+          ? record.example.trim()
+          : this.findSentence(text, word) || text.trim();
+      const context =
+        typeof record.context === 'string' && record.context.trim()
+          ? record.context.trim()
+          : 'ngữ cảnh trong đoạn văn được cung cấp';
+
+      results.push({
+        word,
+        meaningVi,
+        type: this.normalizeWordTypeAlias(rawType),
+        phonetic,
+        example,
+        context,
+      });
+      if (results.length >= maxWords) break;
+    }
+
+    return results;
+  }
+
+  private extractVocabularyHeuristic(
+    text: string,
+    maxWords = 10,
+  ): ExtractedWordItem[] {
     const knownWords: Record<
       string,
       { meaningVi: string; type: string; phonetic: string; context: string }
@@ -78,27 +254,24 @@ export class WordService {
       )
       .slice(0, maxWords);
 
-    return {
-      success: true,
-      words: candidates.map((candidate) => {
-        const key = candidate.toLowerCase();
-        const metadata = knownWords[key] || {
-          meaningVi: `Từ vựng tiếng Anh: ${candidate}`,
-          type: this.inferWordType(key),
-          phonetic: `/${key}/`,
-          context: 'ngữ cảnh trong đoạn văn được cung cấp',
-        };
-        const example = this.findSentence(text, candidate) || text.trim();
-        return {
-          word: candidate,
-          meaningVi: metadata.meaningVi,
-          type: metadata.type,
-          phonetic: metadata.phonetic,
-          example,
-          context: metadata.context,
-        };
-      }),
-    };
+    return candidates.map((candidate) => {
+      const key = candidate.toLowerCase();
+      const metadata = knownWords[key] || {
+        meaningVi: `Từ vựng tiếng Anh: ${candidate}`,
+        type: this.inferWordType(key),
+        phonetic: `/${key}/`,
+        context: 'ngữ cảnh trong đoạn văn được cung cấp',
+      };
+      const example = this.findSentence(text, candidate) || text.trim();
+      return {
+        word: candidate,
+        meaningVi: metadata.meaningVi,
+        type: metadata.type,
+        phonetic: metadata.phonetic,
+        example,
+        context: metadata.context,
+      };
+    });
   }
 
   private inferWordType(word: string) {
@@ -110,7 +283,10 @@ export class WordService {
   }
 
   private normalizeWordTypeAlias(type: string) {
-    const normalized = type.trim().toLowerCase().replace(/[\s-]+/g, '_');
+    const normalized = type
+      .trim()
+      .toLowerCase()
+      .replace(/[\s-]+/g, '_');
     const aliases: Record<string, string> = {
       adjective: 'adj',
       adverb: 'adv',
@@ -134,8 +310,17 @@ export class WordService {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
-  async create(userId: number, data: any) {
-    const { word, meaningVi, example, type, phonetic, audioUrl, synonyms, antonyms } = data;
+  async create(userId: number, data: CreateWordDto) {
+    const {
+      word,
+      meaningVi,
+      example,
+      type,
+      phonetic,
+      audioUrl,
+      synonyms,
+      antonyms,
+    } = data;
 
     // Normalize type
     const validTypes = await this.getValidTypes(userId);
@@ -157,7 +342,8 @@ export class WordService {
         const newWord = await tx.word.create({
           data: {
             word: trimmedWord,
-            meaningVi: typeof meaningVi === 'string' ? meaningVi.trim() : meaningVi,
+            meaningVi:
+              typeof meaningVi === 'string' ? meaningVi.trim() : meaningVi,
             example,
             phonetic,
             audioUrl,
@@ -166,42 +352,42 @@ export class WordService {
           },
         });
 
-      // 2. Create relations if any
-      if (synonyms && synonyms.length > 0) {
-        await tx.wordRelation.createMany({
-          data: synonyms.map((val: string) => ({
-            type: 'synonym',
-            value: val,
+        // 2. Create relations if any
+        if (synonyms && synonyms.length > 0) {
+          await tx.wordRelation.createMany({
+            data: synonyms.map((val: string) => ({
+              type: 'synonym',
+              value: val,
+              wordId: newWord.id,
+            })),
+          });
+        }
+        if (antonyms && antonyms.length > 0) {
+          await tx.wordRelation.createMany({
+            data: antonyms.map((val: string) => ({
+              type: 'antonym',
+              value: val,
+              wordId: newWord.id,
+            })),
+          });
+        }
+
+        // 3. Initialize SRS Review state
+        await tx.review.create({
+          data: {
             wordId: newWord.id,
-          })),
+            nextReview: BigInt(Date.now()),
+            interval: 0,
+            easeFactor: 2.5,
+          },
         });
-      }
-      if (antonyms && antonyms.length > 0) {
-        await tx.wordRelation.createMany({
-          data: antonyms.map((val: string) => ({
-            type: 'antonym',
-            value: val,
-            wordId: newWord.id,
-          })),
+
+        const formattedResult = await tx.word.findUnique({
+          where: { id: newWord.id },
+          include: { relations: true, reviews: true },
         });
-      }
 
-      // 3. Initialize SRS Review state
-      await tx.review.create({
-        data: {
-          wordId: newWord.id,
-          nextReview: BigInt(Date.now()),
-          interval: 0,
-          easeFactor: 2.5,
-        },
-      });
-
-      const formattedResult = await tx.word.findUnique({
-        where: { id: newWord.id },
-        include: { relations: true, reviews: true },
-      });
-
-      return this.formatWord(formattedResult);
+        return this.formatWord(formattedResult);
       });
     } catch (error) {
       if (
@@ -214,7 +400,7 @@ export class WordService {
     }
   }
 
-  private formatWord(word: any) {
+  private formatWord(word: FormattableWord | null) {
     if (!word) return null;
     return {
       ...word,
@@ -222,14 +408,14 @@ export class WordService {
       ownerId: Number(word.ownerId),
       createdAt: Number(word.createdAt),
       updatedAt: Number(word.updatedAt),
-      relations: word.relations?.map((rel: any) => ({
+      relations: word.relations?.map((rel) => ({
         ...rel,
         id: Number(rel.id),
         wordId: Number(rel.wordId),
         createdAt: Number(rel.createdAt),
         updatedAt: Number(rel.updatedAt),
       })),
-      reviews: word.reviews?.map((rev: any) => ({
+      reviews: word.reviews?.map((rev) => ({
         ...rev,
         id: Number(rev.id),
         wordId: Number(rev.wordId),
@@ -348,7 +534,7 @@ export class WordService {
     return this.formatWord(word);
   }
 
-  async update(userId: number, id: number, data: any) {
+  async update(userId: number, id: number, data: UpdateWordDto) {
     const { word, meaningVi, example, type, phonetic, audioUrl } = data;
 
     // Normalize type if provided
@@ -363,7 +549,7 @@ export class WordService {
       if (!validTypes.includes(normalizedType)) normalizedType = 'other';
     }
 
-    const updateData: any = {
+    const updateData: Prisma.WordUpdateInput = {
       updatedAt: BigInt(Date.now()),
     };
     if (word !== undefined) {
@@ -403,43 +589,43 @@ export class WordService {
           data: updateData,
         });
 
-      // Update relations if provided
-      if (data.synonyms !== undefined) {
-        await tx.wordRelation.deleteMany({
-          where: { wordId: id, type: 'synonym' },
-        });
-        if (data.synonyms && data.synonyms.length > 0) {
-          await tx.wordRelation.createMany({
-            data: data.synonyms.map((val: string) => ({
-              type: 'synonym',
-              value: val,
-              wordId: id,
-            })),
+        // Update relations if provided
+        if (data.synonyms !== undefined) {
+          await tx.wordRelation.deleteMany({
+            where: { wordId: id, type: 'synonym' },
           });
+          if (data.synonyms && data.synonyms.length > 0) {
+            await tx.wordRelation.createMany({
+              data: data.synonyms.map((val: string) => ({
+                type: 'synonym',
+                value: val,
+                wordId: id,
+              })),
+            });
+          }
         }
-      }
 
-      if (data.antonyms !== undefined) {
-        await tx.wordRelation.deleteMany({
-          where: { wordId: id, type: 'antonym' },
-        });
-        if (data.antonyms && data.antonyms.length > 0) {
-          await tx.wordRelation.createMany({
-            data: data.antonyms.map((val: string) => ({
-              type: 'antonym',
-              value: val,
-              wordId: id,
-            })),
+        if (data.antonyms !== undefined) {
+          await tx.wordRelation.deleteMany({
+            where: { wordId: id, type: 'antonym' },
           });
+          if (data.antonyms && data.antonyms.length > 0) {
+            await tx.wordRelation.createMany({
+              data: data.antonyms.map((val: string) => ({
+                type: 'antonym',
+                value: val,
+                wordId: id,
+              })),
+            });
+          }
         }
-      }
 
-      const result = await tx.word.findUnique({
-        where: { id },
-        include: { relations: true, reviews: true },
-      });
+        const result = await tx.word.findUnique({
+          where: { id },
+          include: { relations: true, reviews: true },
+        });
 
-      return this.formatWord(result);
+        return this.formatWord(result);
       });
     } catch (error) {
       if (
@@ -539,24 +725,34 @@ export class WordService {
     const nextReview = BigInt(Date.now());
     const importedWords = await this.prisma.$transaction(async (tx) => {
       const created = await tx.word.createManyAndReturn({
-        data: pendingWords.map(({ word, meaningVi, example, contextVi, type, phonetic, audioUrl }) => {
-          let normalizedType = (type || 'other').toLowerCase().trim();
-          if (normalizedType.includes('/') || normalizedType.includes(',')) {
-            normalizedType = normalizedType.split(/[/,]/)[0].trim();
-          }
-          normalizedType = this.normalizeWordTypeAlias(normalizedType);
-          if (!validTypes.includes(normalizedType)) normalizedType = 'other';
-
-          return {
+        data: pendingWords.map(
+          ({
             word,
             meaningVi,
-            example: example?.trim() || contextVi?.trim() || '',
-            phonetic: phonetic || null,
-            audioUrl: audioUrl || null,
-            type: normalizedType,
-            ownerId: userId,
-          };
-        }),
+            example,
+            contextVi,
+            type,
+            phonetic,
+            audioUrl,
+          }) => {
+            let normalizedType = (type || 'other').toLowerCase().trim();
+            if (normalizedType.includes('/') || normalizedType.includes(',')) {
+              normalizedType = normalizedType.split(/[/,]/)[0].trim();
+            }
+            normalizedType = this.normalizeWordTypeAlias(normalizedType);
+            if (!validTypes.includes(normalizedType)) normalizedType = 'other';
+
+            return {
+              word,
+              meaningVi,
+              example: example?.trim() || contextVi?.trim() || '',
+              phonetic: phonetic || null,
+              audioUrl: audioUrl || null,
+              type: normalizedType,
+              ownerId: userId,
+            };
+          },
+        ),
         skipDuplicates: true,
         select: { id: true },
       });
@@ -602,7 +798,7 @@ export class WordService {
         this.reviewService.getStudyStats(userId),
       ]);
 
-    const formattedRecentWords = recentWords.map((w: any) => {
+    const formattedRecentWords = recentWords.map((w) => {
       const review = w.reviews[0];
       const progress = review
         ? Math.min(
@@ -616,12 +812,12 @@ export class WordService {
         progress,
         createdAt: Number(w.createdAt),
         updatedAt: Number(w.updatedAt),
-        relations: w.relations.map((rel: any) => ({
+        relations: w.relations.map((rel) => ({
           ...rel,
           createdAt: Number(rel.createdAt),
           updatedAt: Number(rel.updatedAt),
         })),
-        reviews: w.reviews.map((rev: any) => ({
+        reviews: w.reviews.map((rev) => ({
           ...rev,
           createdAt: Number(rev.createdAt),
           updatedAt: Number(rev.updatedAt),

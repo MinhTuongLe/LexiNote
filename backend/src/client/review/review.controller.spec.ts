@@ -14,7 +14,6 @@ describe('ReviewController', () => {
           useValue: {
             getDueWords: jest.fn(),
             updateSRS: jest.fn(),
-            recordGameSession: jest.fn(),
             resetBulk: jest.fn(),
             getStudyStats: jest.fn(),
           },

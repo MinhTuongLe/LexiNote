@@ -3,6 +3,10 @@ import {
   Post,
   Body,
   Get,
+  Delete,
+  Param,
+  ParseIntPipe,
+  Headers,
   UseGuards,
   Request,
   Patch,
@@ -21,6 +25,13 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { LogoutDto, RefreshTokenDto } from './dto/refresh-token.dto';
 import { EmailDto } from './dto/email.dto';
+import { RequestEmailChangeDto } from './dto/request-email-change.dto';
+import { ConfirmEmailChangeDto } from './dto/confirm-email-change.dto';
+import { RevokeOtherSessionsDto } from './dto/revoke-other-sessions.dto';
+import type {
+  AuthenticatedRequest,
+  HttpMetadataRequest,
+} from '../../common/types/request.types';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -37,7 +48,7 @@ export class AuthController {
   @Post('login')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiOperation({ summary: 'Login and receive tokens' })
-  async login(@Body() body: LoginDto, @Req() req: any) {
+  async login(@Body() body: LoginDto, @Req() req: HttpMetadataRequest) {
     const user = await this.authService.validateUser(body.email, body.password);
     return this.authService.login(user, req);
   }
@@ -46,14 +57,17 @@ export class AuthController {
   @ApiBearerAuth()
   @Get('me')
   @ApiOperation({ summary: 'Get current user profile' })
-  async me(@Request() req: any) {
+  async me(@Request() req: AuthenticatedRequest) {
     return { user: req.user };
   }
 
   @Post('refresh')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOperation({ summary: 'Refresh tokens' })
-  async refresh(@Body() body: RefreshTokenDto, @Req() req: any) {
+  async refresh(
+    @Body() body: RefreshTokenDto,
+    @Req() req: HttpMetadataRequest,
+  ) {
     return this.authService.refresh(body.refreshToken, req);
   }
 
@@ -89,7 +103,10 @@ export class AuthController {
   @ApiBearerAuth()
   @Post('change-password')
   @ApiOperation({ summary: 'Change password (authenticated)' })
-  async changePassword(@Request() req: any, @Body() body: ChangePasswordDto) {
+  async changePassword(
+    @Request() req: AuthenticatedRequest,
+    @Body() body: ChangePasswordDto,
+  ) {
     return this.authService.changePassword(req.user.userId, body);
   }
 
@@ -97,7 +114,7 @@ export class AuthController {
   @ApiBearerAuth()
   @Post('logout')
   @ApiOperation({ summary: 'Logout and invalidate refresh token' })
-  async logout(@Request() req: any, @Body() body?: LogoutDto) {
+  async logout(@Request() req: AuthenticatedRequest, @Body() body?: LogoutDto) {
     return this.authService.logout(req.user.userId, body?.refreshToken);
   }
 
@@ -105,7 +122,81 @@ export class AuthController {
   @ApiBearerAuth()
   @Patch('profile')
   @ApiOperation({ summary: 'Update user profile' })
-  async updateProfile(@Request() req: any, @Body() body: UpdateProfileDto) {
+  async updateProfile(
+    @Request() req: AuthenticatedRequest,
+    @Body() body: UpdateProfileDto,
+  ) {
     return this.authService.updateProfile(req.user.userId, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Get('sessions')
+  @ApiOperation({ summary: 'List active sessions for current user' })
+  async getMySessions(
+    @Request() req: AuthenticatedRequest,
+    @Headers('x-refresh-token') refreshToken?: string,
+  ) {
+    return this.authService.getMySessions(req.user.userId, refreshToken);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Delete('sessions/:sessionId')
+  @ApiOperation({ summary: 'Revoke a specific active session' })
+  async revokeSession(
+    @Request() req: AuthenticatedRequest,
+    @Param('sessionId', ParseIntPipe) sessionId: number,
+  ) {
+    return this.authService.revokeSession(req.user.userId, sessionId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Post('sessions/revoke-others')
+  @ApiOperation({ summary: 'Revoke all other active sessions' })
+  async revokeOtherSessions(
+    @Request() req: AuthenticatedRequest,
+    @Body() body?: RevokeOtherSessionsDto,
+  ) {
+    return this.authService.revokeOtherSessions(
+      req.user.userId,
+      body?.refreshToken,
+    );
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Delete('sessions')
+  @ApiOperation({ summary: 'Revoke all other active sessions (DELETE alias)' })
+  async deleteOtherSessions(
+    @Request() req: AuthenticatedRequest,
+    @Headers('x-refresh-token') refreshToken?: string,
+  ) {
+    return this.authService.revokeOtherSessions(req.user.userId, refreshToken);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Post('request-email-change')
+  @Throttle({ default: { limit: 5, ttl: 15 * 60_000 } })
+  @ApiOperation({ summary: 'Request OTP verification to change email address' })
+  async requestEmailChange(
+    @Request() req: AuthenticatedRequest,
+    @Body() body: RequestEmailChangeDto,
+  ) {
+    return this.authService.requestEmailChange(req.user.userId, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Post('confirm-email-change')
+  @Throttle({ default: { limit: 10, ttl: 15 * 60_000 } })
+  @ApiOperation({ summary: 'Confirm email change with OTP verification code' })
+  async confirmEmailChange(
+    @Request() req: AuthenticatedRequest,
+    @Body() body: ConfirmEmailChangeDto,
+  ) {
+    return this.authService.confirmEmailChange(req.user.userId, body);
   }
 }

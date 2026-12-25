@@ -58,4 +58,4 @@ dashboard/src/
 
 - Khác với `frontend/` (dùng Plain CSS), `dashboard/` dùng **Tailwind CSS 4 + shadcn/Base UI + RTK Query** và toàn bộ giao diện quản trị sử dụng tiếng Anh.
 - Toàn bộ 13 lỗi E2E Dashboard trước đó (`DASH-BUG-01` → `DASH-BUG-13`) và backlog đợt 1 đã được xử lý ở PR #54 (`7880665`).
-- **Danh sách lỗi & cải thiện đang mở (đợt 2):** Xem chi tiết tại [`docs/bugs/dashboard-backlog.md`](../bugs/dashboard-backlog.md).
+- **Danh sách lỗi & cải thiện:** Xem quy ước và trạng thái backlog tại [`docs/bugs/README.md`](../bugs/README.md) (toàn bộ backlog đợt 2 đã hoàn tất).

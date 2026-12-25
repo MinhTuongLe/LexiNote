@@ -3,6 +3,7 @@ import {
   UnauthorizedException,
   ForbiddenException,
   BadRequestException,
+  ConflictException,
   NotFoundException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -11,8 +12,34 @@ import { UserService } from '../user/user.service';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 
+import { Prisma, User } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { MailService } from '../../common/mail/mail.service';
+import type { HttpMetadataRequest } from '../../common/types/request.types';
+import type { RegisterDto } from './dto/register.dto';
+import type { ResetPasswordDto } from './dto/reset-password.dto';
+import type { ChangePasswordDto } from './dto/change-password.dto';
+import type { UpdateProfileDto } from './dto/update-profile.dto';
+import type { RequestEmailChangeDto } from './dto/request-email-change.dto';
+import type { ConfirmEmailChangeDto } from './dto/confirm-email-change.dto';
+
+export type UserWithoutPassword = Omit<User, 'password'>;
+
+export interface ActiveSessionItem {
+  id: number;
+  userAgent: string | null;
+  ipAddress: string | null;
+  createdAt: number;
+  expiresAt: number;
+  isCurrent: boolean;
+}
+
+interface RefreshTokenPayload {
+  id?: number;
+  sid?: number;
+  type?: string;
+  jti?: string;
+}
 
 @Injectable()
 export class AuthService {
@@ -24,7 +51,26 @@ export class AuthService {
     private mailService: MailService,
   ) {}
 
-  async validateUser(email: string, pass: string): Promise<any> {
+  private extractUserAgent(request?: HttpMetadataRequest): string | null {
+    const header = request?.headers?.['user-agent'];
+    if (Array.isArray(header)) {
+      return header[0] || null;
+    }
+    return header || null;
+  }
+
+  private getErrorCode(error: unknown): string | undefined {
+    if (typeof error === 'object' && error !== null && 'code' in error) {
+      const code = (error as { code?: unknown }).code;
+      return typeof code === 'string' ? code : undefined;
+    }
+    return undefined;
+  }
+
+  async validateUser(
+    email: string,
+    pass: string,
+  ): Promise<UserWithoutPassword> {
     const user = await this.userService.findOneByEmail(
       email.toLowerCase().trim(),
     );
@@ -41,13 +87,12 @@ export class AuthService {
       throw new UnauthorizedException('error.auth.account_deactivated');
     }
 
-    const result = Object.fromEntries(
-      Object.entries(user).filter(([key]) => key !== 'password'),
-    );
+    const { password: _password, ...result } = user;
+    void _password;
     return result;
   }
 
-  async login(user: any, request?: any) {
+  async login(user: UserWithoutPassword, request?: HttpMetadataRequest) {
     if (!user.isActive) {
       throw new ForbiddenException({
         message: 'error.auth.account_inactive',
@@ -77,7 +122,7 @@ export class AuthService {
         data: {
           userId: user.id,
           hashedToken: '', // Placeholder within transaction
-          userAgent: request?.headers?.['user-agent'] || null,
+          userAgent: this.extractUserAgent(request),
           ipAddress: request?.ip || null,
           expiresAt: BigInt(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
         },
@@ -101,10 +146,10 @@ export class AuthService {
     };
   }
 
-  async register(registrationData: any) {
+  async register(registrationData: RegisterDto) {
     const { email, password, fullName } = registrationData;
 
-    const systemConfig = await (this.prisma as any).systemConfig.findUnique({
+    const systemConfig = await this.prisma.systemConfig.findUnique({
       where: { id: 1 },
       select: { isRegistrationOpen: true },
     });
@@ -143,8 +188,8 @@ export class AuthService {
         emailVerificationToken: hashedVerification,
         emailVerificationExpires: verificationExpires,
       });
-    } catch (error: any) {
-      if (error?.code === 'P2002') {
+    } catch (error: unknown) {
+      if (this.getErrorCode(error) === 'P2002') {
         throw new BadRequestException('error.auth.email_exists');
       }
       throw error;
@@ -165,16 +210,16 @@ export class AuthService {
 
   async refresh(
     refreshToken: string,
-    request?: any,
+    request?: HttpMetadataRequest,
     options?: { requiredRole?: string },
   ) {
     if (!refreshToken) {
       throw new BadRequestException('error.auth.refresh_required');
     }
 
-    let decoded: any;
+    let decoded: RefreshTokenPayload;
     try {
-      decoded = this.jwtService.verify(refreshToken, {
+      decoded = this.jwtService.verify<RefreshTokenPayload>(refreshToken, {
         secret: this.getRefreshSecret(),
       });
     } catch {
@@ -241,7 +286,7 @@ export class AuthService {
       },
       data: {
         hashedToken: hashedRefresh,
-        userAgent: request?.headers?.['user-agent'] || session.userAgent,
+        userAgent: this.extractUserAgent(request) || session.userAgent,
         ipAddress: request?.ip || session.ipAddress,
         expiresAt: BigInt(Date.now() + 7 * 24 * 60 * 60 * 1000),
       },
@@ -377,7 +422,10 @@ export class AuthService {
     };
   }
 
-  async resetPassword(data: any, options?: { requiredRole?: string }) {
+  async resetPassword(
+    data: ResetPasswordDto,
+    options?: { requiredRole?: string },
+  ) {
     const { email, resetToken, newPassword } = data;
     if (!email || !resetToken || !newPassword) {
       throw new BadRequestException('error.auth.current_new_password_required');
@@ -435,7 +483,7 @@ export class AuthService {
     return { message: 'success.auth.password_reset' };
   }
 
-  async changePassword(userId: number, data: any) {
+  async changePassword(userId: number, data: ChangePasswordDto) {
     const { currentPassword, newPassword } = data;
     if (!currentPassword || !newPassword) {
       throw new BadRequestException('error.auth.current_new_password_required');
@@ -507,9 +555,9 @@ export class AuthService {
     };
   }
 
-  async updateProfile(userId: number, data: any) {
+  async updateProfile(userId: number, data: UpdateProfileDto) {
     const { fullName, avatar, profile } = data;
-    const baseUpdateData: any = {};
+    const baseUpdateData: Prisma.UserUpdateInput = {};
 
     if (fullName !== undefined) {
       const normalizedFullName = fullName.trim();
@@ -530,7 +578,7 @@ export class AuthService {
         throw new NotFoundException('error.auth.user_not_found');
       }
 
-      const updateData: any = { ...baseUpdateData };
+      const updateData: Prisma.UserUpdateInput = { ...baseUpdateData };
       if (profile !== undefined) {
         const currentSettings =
           currentUser.settings && typeof currentUser.settings === 'object'
@@ -543,7 +591,7 @@ export class AuthService {
         updateData.settings = {
           ...currentSettings,
           profile: { ...currentProfile, ...profile },
-        };
+        } as Prisma.InputJsonValue;
       }
 
       return tx.user.update({
@@ -577,14 +625,14 @@ export class AuthService {
         }
       } catch {
         // Fallback: try decoding sid safely only if it is a positive integer
-        const decoded: any = this.jwtService.decode(currentToken);
-        if (
-          typeof decoded?.sid === 'number' &&
-          Number.isInteger(decoded.sid) &&
-          decoded.sid > 0
-        ) {
+        const decoded: unknown = this.jwtService.decode(currentToken);
+        const sid =
+          typeof decoded === 'object' && decoded !== null && 'sid' in decoded
+            ? (decoded as { sid?: unknown }).sid
+            : undefined;
+        if (typeof sid === 'number' && Number.isInteger(sid) && sid > 0) {
           await this.prisma.refreshToken.deleteMany({
-            where: { id: decoded.sid, userId },
+            where: { id: sid, userId },
           });
         }
       }
@@ -593,6 +641,211 @@ export class AuthService {
       await this.prisma.refreshToken.deleteMany({ where: { userId } });
     }
     return { message: 'success.auth.logged_out' };
+  }
+
+  async getMySessions(
+    userId: number,
+    currentRefreshToken?: string,
+  ): Promise<ActiveSessionItem[]> {
+    const currentSid =
+      this.extractVerifiedSessionIdFromRefreshToken(currentRefreshToken);
+    const sessions = await this.prisma.refreshToken.findMany({
+      where: {
+        userId,
+        expiresAt: { gt: BigInt(Date.now()) },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        userAgent: true,
+        ipAddress: true,
+        createdAt: true,
+        expiresAt: true,
+      },
+    });
+
+    return sessions.map((session) => ({
+      id: session.id,
+      userAgent: session.userAgent,
+      ipAddress: session.ipAddress,
+      createdAt: Number(session.createdAt),
+      expiresAt: Number(session.expiresAt),
+      isCurrent: currentSid !== null && session.id === currentSid,
+    }));
+  }
+
+  async revokeSession(userId: number, sessionId: number) {
+    const result = await this.prisma.refreshToken.deleteMany({
+      where: { id: sessionId, userId },
+    });
+    if (result.count === 0) {
+      throw new NotFoundException('error.auth.session_not_found');
+    }
+    return {
+      success: true,
+      message: 'success.auth.session_revoked',
+    };
+  }
+
+  async revokeOtherSessions(userId: number, currentRefreshToken?: string) {
+    const currentSid =
+      this.extractVerifiedSessionIdFromRefreshToken(currentRefreshToken);
+    const result = await this.prisma.refreshToken.deleteMany({
+      where:
+        currentSid !== null ? { userId, id: { not: currentSid } } : { userId },
+    });
+    return {
+      success: true,
+      revokedCount: result.count,
+      keptCurrentSession: currentSid !== null,
+      message: 'success.auth.other_sessions_revoked',
+    };
+  }
+
+  async requestEmailChange(userId: number, data: RequestEmailChangeDto) {
+    const user = await this.userService.findOneById(userId);
+    if (!user) {
+      throw new NotFoundException('error.auth.user_not_found');
+    }
+
+    const isMatch = await bcrypt.compare(data.currentPassword, user.password);
+    if (!isMatch) {
+      throw new BadRequestException('error.auth.wrong_current_password');
+    }
+
+    const normalizedNewEmail = data.newEmail.toLowerCase().trim();
+    if (normalizedNewEmail === user.email.toLowerCase().trim()) {
+      throw new BadRequestException('error.auth.same_email');
+    }
+
+    const existing = await this.userService.findOneByEmail(normalizedNewEmail);
+    if (existing && existing.id !== userId) {
+      throw new ConflictException('error.auth.email_exists');
+    }
+
+    const verificationCode = crypto.randomInt(100000, 1000000).toString();
+    const hashedCode = await bcrypt.hash(verificationCode, 10);
+    const expiresAt = BigInt(Date.now() + 15 * 60 * 1000); // 15 minutes
+
+    await this.userService.update(userId, {
+      emailVerificationToken: `email_change:${normalizedNewEmail}:${hashedCode}`,
+      emailVerificationExpires: expiresAt,
+    });
+
+    await this.mailService.sendEmailChangeVerificationCode(
+      normalizedNewEmail,
+      user.fullName,
+      verificationCode,
+    );
+
+    return {
+      message: 'success.auth.email_change_requested',
+      pendingEmail: normalizedNewEmail,
+    };
+  }
+
+  async confirmEmailChange(userId: number, data: ConfirmEmailChangeDto) {
+    const user = await this.userService.findOneById(userId);
+    if (!user) {
+      throw new NotFoundException('error.auth.user_not_found');
+    }
+
+    const normalizedNewEmail = data.newEmail.toLowerCase().trim();
+    const expectedPrefix = `email_change:${normalizedNewEmail}:`;
+    if (
+      !user.emailVerificationToken ||
+      !user.emailVerificationToken.startsWith(expectedPrefix)
+    ) {
+      throw new BadRequestException('error.auth.email_change_not_requested');
+    }
+
+    const masterCode = this.getDevelopmentMasterCode();
+    const isMasterCode = Boolean(masterCode && data.token === masterCode);
+
+    if (!isMasterCode) {
+      if (
+        !user.emailVerificationExpires ||
+        Number(user.emailVerificationExpires) < Date.now()
+      ) {
+        throw new BadRequestException('error.auth.verification_expired');
+      }
+
+      const storedHash = user.emailVerificationToken.slice(
+        expectedPrefix.length,
+      );
+      const isValid = storedHash
+        ? await bcrypt.compare(data.token, storedHash)
+        : false;
+      if (!isValid) {
+        throw new BadRequestException('error.auth.invalid_verification');
+      }
+    }
+
+    const existing = await this.userService.findOneByEmail(normalizedNewEmail);
+    if (existing && existing.id !== userId) {
+      throw new ConflictException('error.auth.email_exists');
+    }
+
+    let updatedUser: User;
+    try {
+      updatedUser = await this.userService.update(userId, {
+        email: normalizedNewEmail,
+        isEmailVerified: true,
+        emailVerificationToken: null,
+        emailVerificationExpires: null,
+      });
+    } catch (error: unknown) {
+      if (this.getErrorCode(error) === 'P2002') {
+        throw new ConflictException('error.auth.email_exists');
+      }
+      throw error;
+    }
+
+    const currentSid = this.extractVerifiedSessionIdFromRefreshToken(
+      data.refreshToken,
+    );
+    await this.prisma.refreshToken.deleteMany({
+      where:
+        currentSid !== null ? { userId, id: { not: currentSid } } : { userId },
+    });
+
+    const newAccessToken = this.jwtService.sign({
+      id: updatedUser.id,
+      email: updatedUser.email,
+      role: updatedUser.role,
+      type: 'access',
+    });
+
+    return {
+      message: 'success.auth.email_changed',
+      user: this.sanitizeUser(updatedUser),
+      token: newAccessToken,
+    };
+  }
+
+  private extractVerifiedSessionIdFromRefreshToken(
+    refreshToken?: string,
+  ): number | null {
+    if (!refreshToken) return null;
+    try {
+      const decoded = this.jwtService.verify<RefreshTokenPayload>(
+        refreshToken,
+        {
+          secret: this.getRefreshSecret(),
+        },
+      );
+      if (
+        decoded.type === 'refresh' &&
+        typeof decoded.sid === 'number' &&
+        Number.isInteger(decoded.sid) &&
+        decoded.sid > 0
+      ) {
+        return decoded.sid;
+      }
+      return null;
+    } catch {
+      return null;
+    }
   }
 
   private getRefreshSecret(): string {
@@ -644,7 +897,7 @@ export class AuthService {
     return this.configService.get<string>('MASTER_VERIFY_CODE');
   }
 
-  private sanitizeUser(user: any) {
+  private sanitizeUser(user: UserWithoutPassword | User) {
     return {
       id: user.id,
       email: user.email,

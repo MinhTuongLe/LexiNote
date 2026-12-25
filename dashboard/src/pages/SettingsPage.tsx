@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Globe, Languages } from 'lucide-react';
+import { useDispatch } from 'react-redux';
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from '@/components/ui/Toast';
+import { dashboardApi } from '@/store/api/dashboardApi';
 
 interface EnvironmentSettings {
   lang: 'EN' | 'VN';
@@ -36,19 +38,40 @@ const readSettings = (): EnvironmentSettings => {
 
 const SettingsPage: React.FC = () => {
   const { toast } = useToast();
+  const dispatch = useDispatch();
   const [savedSettings, setSavedSettings] = useState<EnvironmentSettings>(readSettings);
   const [lang, setLang] = useState<'EN' | 'VN'>(savedSettings.lang);
   const [toggles, setToggles] = useState(savedSettings.toggles);
+
+  const isDirty =
+    lang !== savedSettings.lang ||
+    toggles.density !== savedSettings.toggles.density ||
+    toggles.sync !== savedSettings.toggles.sync;
 
   const handleToggle = (key: keyof typeof toggles) => {
     setToggles((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
   const handleSave = () => {
+    const langChanged = lang !== savedSettings.lang;
     const nextSettings: EnvironmentSettings = { lang, toggles };
     localStorage.setItem('lexi_settings', JSON.stringify(nextSettings));
     setSavedSettings(nextSettings);
     window.dispatchEvent(new Event('lexi-settings-changed'));
+    if (langChanged) {
+      dispatch(
+        dashboardApi.util.invalidateTags([
+          'Stats',
+          'Users',
+          'Words',
+          'Config',
+          'Admin',
+          'AuditLogs',
+          'Health',
+          'Decks',
+        ])
+      );
+    }
     toast.success('Settings Saved', 'Local environment preferences applied across the dashboard.');
   };
 
@@ -68,7 +91,7 @@ const SettingsPage: React.FC = () => {
       </div>
 
       <div className="max-w-2xl space-y-6">
-        <Card className="border-border/60 bg-card shadow-xs overflow-hidden">
+        <Card className="border-border/60 bg-card shadow-xs overflow-hidden py-0 gap-0">
           <div className="p-4 border-b border-border/60 flex items-center justify-between bg-muted/20">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center border border-primary/20">
@@ -84,6 +107,7 @@ const SettingsPage: React.FC = () => {
             <div className="flex gap-3">
               <Button
                 variant="outline"
+                aria-pressed={lang === 'EN'}
                 onClick={() => setLang('EN')}
                 className={`flex-1 h-12 rounded-xl transition-all text-xs font-semibold ${
                   lang === 'EN'
@@ -95,6 +119,7 @@ const SettingsPage: React.FC = () => {
               </Button>
               <Button
                 variant="outline"
+                aria-pressed={lang === 'VN'}
                 onClick={() => setLang('VN')}
                 className={`flex-1 h-12 rounded-xl transition-all text-xs font-semibold ${
                   lang === 'VN'
@@ -108,7 +133,7 @@ const SettingsPage: React.FC = () => {
           </CardContent>
         </Card>
 
-        <Card className="border-border/60 bg-card shadow-xs overflow-hidden">
+        <Card className="border-border/60 bg-card shadow-xs overflow-hidden py-0 gap-0">
           <div className="p-4 border-b border-border/60 flex items-center justify-between bg-muted/20">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400 flex items-center justify-center border border-violet-500/20">
@@ -162,10 +187,16 @@ const SettingsPage: React.FC = () => {
         </Card>
 
         <div className="flex justify-end gap-2.5 pt-2">
-          <Button variant="outline" size="sm" className="px-5 text-muted-foreground hover:text-foreground" onClick={handleDiscard}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!isDirty}
+            className="px-5 text-muted-foreground hover:text-foreground"
+            onClick={handleDiscard}
+          >
             Discard
           </Button>
-          <Button size="sm" className="px-5 font-medium shadow-xs" onClick={handleSave}>
+          <Button size="sm" disabled={!isDirty} className="px-5 font-medium shadow-xs" onClick={handleSave}>
             Save Environment
           </Button>
         </div>

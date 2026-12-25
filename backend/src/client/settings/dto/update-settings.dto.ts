@@ -13,6 +13,12 @@ import {
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
+export interface CustomWordTypeItem {
+  value: string;
+  label: string;
+  color?: string;
+}
+
 function isValidCustomWordTypeList(items: unknown): boolean {
   if (!Array.isArray(items) || items.length > 50) return false;
   return items.every((item) => {
@@ -116,7 +122,7 @@ export class UpdateSettingsDto {
   @ApiPropertyOptional()
   @IsOptional()
   @Validate(IsValidWordTypesConstraint)
-  wordTypes?: any[] | { custom?: any[] };
+  wordTypes?: CustomWordTypeItem[] | { custom?: CustomWordTypeItem[] };
 
   @ApiPropertyOptional({ type: AudioSettingsDto })
   @IsOptional()

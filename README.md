@@ -8,7 +8,7 @@
 [![NestJS](https://img.shields.io/badge/NestJS-11-E0234E?logo=nestjs&logoColor=white)](https://nestjs.com/)
 [![Fastify](https://img.shields.io/badge/Fastify-5-000000?logo=fastify&logoColor=white)](https://fastify.dev/)
 [![Prisma](https://img.shields.io/badge/Prisma-7-3982CE?logo=prisma&logoColor=white)](https://www.prisma.io/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
 [Report a bug](https://github.com/MinhTuongLe/LexiNote/issues) · [Request a feature](https://github.com/MinhTuongLe/LexiNote/issues) · [API collection](docs/postman/LexiNote.postman_collection.json)
 
@@ -143,6 +143,7 @@ npm run test:e2e
 ```powershell
 cd frontend
 npm run lint
+npm test -- --run
 npm run build
 ```
 

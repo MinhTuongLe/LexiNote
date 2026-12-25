@@ -13,6 +13,7 @@ import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { UpdateReviewDto } from './dto/update-review.dto';
 import { WordIdsDto } from './dto/word-ids.dto';
 import { StudyStatsQueryDto } from './dto/study-stats-query.dto';
+import type { AuthenticatedRequest } from '../../common/types/request.types';
 
 @ApiTags('Reviews')
 @Controller('reviews') // Under /api prefix -> /api/reviews
@@ -22,9 +23,11 @@ export class ReviewController {
   constructor(private readonly reviewService: ReviewService) {}
 
   @Get('due')
-  @ApiOperation({ summary: 'Get due words (or weak/specific words) for review' })
+  @ApiOperation({
+    summary: 'Get due words (or weak/specific words) for review',
+  })
   async getDueWords(
-    @Request() req: any,
+    @Request() req: AuthenticatedRequest,
     @Query('mode') mode?: string,
     @Query('wordId') wordId?: string,
   ) {
@@ -40,7 +43,10 @@ export class ReviewController {
 
   @Post('update')
   @ApiOperation({ summary: 'Update SRS after session' })
-  async updateSRS(@Request() req: any, @Body() body: UpdateReviewDto) {
+  async updateSRS(
+    @Request() req: AuthenticatedRequest,
+    @Body() body: UpdateReviewDto,
+  ) {
     return this.reviewService.updateSRS(
       req.user.userId,
       body.reviewId,
@@ -48,21 +54,21 @@ export class ReviewController {
     );
   }
 
-  @Post('game-session')
-  @ApiOperation({ summary: 'Record study activity from minigames' })
-  async recordGameSession(@Request() req: any, @Body() body: WordIdsDto) {
-    return this.reviewService.recordGameSession(req.user.userId, body.wordIds);
-  }
-
   @Post('reset')
   @ApiOperation({ summary: 'Reset progress for multiple words' })
-  async resetBulk(@Request() req: any, @Body() body: WordIdsDto) {
+  async resetBulk(
+    @Request() req: AuthenticatedRequest,
+    @Body() body: WordIdsDto,
+  ) {
     return this.reviewService.resetBulk(req.user.userId, body.wordIds);
   }
 
   @Get('stats')
   @ApiOperation({ summary: 'Get study statistics and streak' })
-  async getStats(@Request() req: any, @Query() query: StudyStatsQueryDto) {
+  async getStats(
+    @Request() req: AuthenticatedRequest,
+    @Query() query: StudyStatsQueryDto,
+  ) {
     return this.reviewService.getStudyStats(
       req.user.userId,
       query.year,

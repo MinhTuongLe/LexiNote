@@ -31,8 +31,10 @@ function escapeCsvValue(value: unknown): string {
       JSON.stringify(value, (_, nestedValue: unknown) =>
         typeof nestedValue === 'bigint' ? nestedValue.toString() : nestedValue,
       ) ?? '';
+  } else if (typeof value === 'symbol') {
+    text = value.description ?? '';
   } else {
-    text = String(value);
+    text = '';
   }
 
   // Neutralize CSV formula injection (=, +, -, @, tab, CR) on non-numeric values

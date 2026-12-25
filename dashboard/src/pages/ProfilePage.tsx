@@ -53,6 +53,8 @@ const ProfilePage: React.FC = () => {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [avatar, setAvatar] = useState('');
+  const [avatarErrorUrl, setAvatarErrorUrl] = useState<string | null>(null);
+  const [revokingSessionId, setRevokingSessionId] = useState<number | null>(null);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -68,7 +70,7 @@ const ProfilePage: React.FC = () => {
   const openEditor = () => {
     setFullName(user?.fullName || '');
     setEmail(user?.email || '');
-    setAvatar(user?.avatar || '🐰');
+    setAvatar(user?.avatar || '');
     setIsEditing(true);
   };
 
@@ -81,9 +83,10 @@ const ProfilePage: React.FC = () => {
         data: {
           fullName: fullName.trim(),
           email: email.trim(),
-          ...(avatar.trim() ? { avatar: avatar.trim() } : {}),
+          avatar: avatar.trim(),
         },
       }).unwrap();
+      setAvatarErrorUrl(null);
       dispatch(updateUser({ ...user, ...updatedUser }));
       setIsEditing(false);
       toast.success('Identity Updated', 'Administrator profile details saved successfully.');
@@ -108,18 +111,23 @@ const ProfilePage: React.FC = () => {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      toast.success('Password Changed', 'Your password was updated. Please sign in again on other devices.');
+      toast.success('Password Changed', 'Your password was updated. Please sign in again with your new password.');
+      dispatch(logout());
+      dispatch(dashboardApi.util.resetApiState());
     } catch (err: unknown) {
       toast.error('Password Update Failed', getErrorMessage(err, 'Could not change password.'));
     }
   };
 
   const handleRevokeSession = async (sessionId: number) => {
+    setRevokingSessionId(sessionId);
     try {
       await revokeSession(sessionId).unwrap();
       toast.success('Session Revoked', `Session #${sessionId} has been terminated.`);
     } catch (err: unknown) {
       toast.error('Revoke Failed', getErrorMessage(err, 'Could not revoke session.'));
+    } finally {
+      setRevokingSessionId(null);
     }
   };
 
@@ -132,6 +140,7 @@ const ProfilePage: React.FC = () => {
       dispatch(dashboardApi.util.resetApiState());
     } catch (err: unknown) {
       toast.error('Revoke Failed', getErrorMessage(err, 'Could not revoke sessions.'));
+      return false;
     }
   };
 
@@ -149,15 +158,16 @@ const ProfilePage: React.FC = () => {
         <Card className="border-border/60 bg-card shadow-xs flex flex-col items-center">
           <CardContent className="p-8 flex flex-col items-center w-full">
             <div className="relative group">
-              {isImageAvatar(user?.avatar) ? (
+              {isImageAvatar(user?.avatar) && user?.avatar !== avatarErrorUrl ? (
                 <img
                   src={user!.avatar!}
                   alt={user?.fullName || 'Administrator'}
+                  onError={() => setAvatarErrorUrl(user?.avatar || null)}
                   className="w-20 h-20 rounded-2xl object-cover border-2 border-primary/30 shadow-sm transition-transform group-hover:scale-105"
                 />
               ) : (
                 <div className="w-20 h-20 rounded-2xl bg-primary/10 text-primary border-2 border-primary/30 flex items-center justify-center text-3xl font-bold shadow-sm transition-transform group-hover:scale-105">
-                  {user?.avatar ||
+                  {(!isImageAvatar(user?.avatar) && user?.avatar) ||
                     user?.fullName
                       ?.split(' ')
                       .map((n: string) => n[0])
@@ -245,7 +255,7 @@ const ProfilePage: React.FC = () => {
 
         {/* Metadata, Password & Active Sessions */}
         <div className="lg:col-span-2 space-y-6">
-          <Card className="border-border/60 bg-card shadow-xs overflow-hidden">
+          <Card className="border-border/60 bg-card shadow-xs overflow-hidden py-0 gap-0">
             <div className="p-4 border-b border-border/60 bg-muted/20">
               <h3 className="text-xs font-bold text-foreground uppercase tracking-wider border-l-2 border-primary pl-2.5">
                 Account Attributes
@@ -271,7 +281,7 @@ const ProfilePage: React.FC = () => {
           </Card>
 
           {/* Change Password */}
-          <Card className="border-border/60 bg-card shadow-xs overflow-hidden">
+          <Card className="border-border/60 bg-card shadow-xs overflow-hidden py-0 gap-0">
             <div className="p-4 border-b border-border/60 bg-muted/20 flex items-center gap-2">
               <Lock size={15} className="text-primary" />
               <h3 className="text-xs font-bold text-foreground uppercase tracking-wider">Change Password</h3>
@@ -323,7 +333,7 @@ const ProfilePage: React.FC = () => {
           </Card>
 
           {/* Active Sessions */}
-          <Card className="border-border/60 bg-card shadow-xs overflow-hidden">
+          <Card className="border-border/60 bg-card shadow-xs overflow-hidden py-0 gap-0">
             <div className="p-4 border-b border-border/60 bg-muted/20 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Monitor size={15} className="text-primary" />
@@ -365,11 +375,12 @@ const ProfilePage: React.FC = () => {
                       <Button
                         variant="ghost"
                         size="icon"
+                        disabled={revokingSessionId === session.id}
                         aria-label={`Revoke session ${session.id}`}
                         onClick={() => handleRevokeSession(session.id)}
                         className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0"
                       >
-                        <Trash2 size={14} />
+                        <Trash2 size={14} className={revokingSessionId === session.id ? 'animate-pulse' : ''} />
                       </Button>
                     </div>
                   ))}

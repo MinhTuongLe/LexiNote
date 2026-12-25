@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
 import { UpdateConfigDto } from './dto/update-config.dto';
@@ -16,8 +16,19 @@ export class DashboardConfigService {
   private flagsCache: {
     isMaintenanceMode: boolean;
     isRegistrationOpen: boolean;
+    rateLimit: number;
+    corsEnabled: boolean;
+    debugMode: boolean;
   } | null = null;
   private flagsCacheExpiresAt = 0;
+
+  private applyDebugLogLevel(debugMode: boolean) {
+    Logger.overrideLogger(
+      debugMode
+        ? ['error', 'warn', 'log', 'debug', 'verbose']
+        : ['error', 'warn', 'log'],
+    );
+  }
 
   constructor(
     private prisma: PrismaService,
@@ -46,7 +57,6 @@ export class DashboardConfigService {
         isRegistrationOpen: config.isRegistrationOpen,
         rateLimit: config.rateLimit,
         corsEnabled: config.corsEnabled,
-        autoBackup: config.autoBackup,
         debugMode: config.debugMode,
       },
       infrastructure: {
@@ -61,9 +71,12 @@ export class DashboardConfigService {
       security: {
         rateLimit: config.rateLimit,
         cors:
-          this.configService.get<string>('ALLOWED_ORIGINS')?.split(',') || [],
+          this.configService
+            .get<string>('ALLOWED_ORIGINS')
+            ?.split(',')
+            .map((origin) => origin.trim())
+            .filter(Boolean) || [],
         corsEnabled: config.corsEnabled,
-        autoBackup: config.autoBackup,
         debugMode: config.debugMode,
         jwtExpires: this.configService.get<string>('JWT_EXPIRES_IN') || '1d',
       },
@@ -73,7 +86,7 @@ export class DashboardConfigService {
 
   async updateConfig(data: UpdateConfigDto, actor?: ConfigActor) {
     const current = await this.getOrCreateConfig();
-    const next = await (this.prisma as any).systemConfig.update({
+    const next = await this.prisma.systemConfig.update({
       where: { id: current.id },
       data: {
         isMaintenanceMode:
@@ -92,10 +105,6 @@ export class DashboardConfigService {
           typeof data.corsEnabled === 'boolean'
             ? data.corsEnabled
             : current.corsEnabled,
-        autoBackup:
-          typeof data.autoBackup === 'boolean'
-            ? data.autoBackup
-            : current.autoBackup,
         debugMode:
           typeof data.debugMode === 'boolean'
             ? data.debugMode
@@ -104,9 +113,14 @@ export class DashboardConfigService {
       },
     });
 
+    this.applyDebugLogLevel(next.debugMode);
+
     this.flagsCache = {
       isMaintenanceMode: next.isMaintenanceMode,
       isRegistrationOpen: next.isRegistrationOpen,
+      rateLimit: next.rateLimit,
+      corsEnabled: next.corsEnabled,
+      debugMode: next.debugMode,
     };
     this.flagsCacheExpiresAt =
       Date.now() + DashboardConfigService.FLAGS_CACHE_TTL_MS;
@@ -129,19 +143,31 @@ export class DashboardConfigService {
     };
   }
 
-  async getFlags() {
+  async getRuntimeFlags() {
     const now = Date.now();
     if (this.flagsCache && now < this.flagsCacheExpiresAt) {
       return this.flagsCache;
     }
     const config = await this.getOrCreateConfig();
+    const debugMode = Boolean(config.debugMode);
+    this.applyDebugLogLevel(debugMode);
     this.flagsCache = {
       isMaintenanceMode: config.isMaintenanceMode,
       isRegistrationOpen: config.isRegistrationOpen,
+      rateLimit: config.rateLimit ?? 100,
+      corsEnabled: config.corsEnabled ?? true,
+      debugMode,
     };
-    this.flagsCacheExpiresAt =
-      now + DashboardConfigService.FLAGS_CACHE_TTL_MS;
+    this.flagsCacheExpiresAt = now + DashboardConfigService.FLAGS_CACHE_TTL_MS;
     return this.flagsCache;
+  }
+
+  async getFlags() {
+    const flags = await this.getRuntimeFlags();
+    return {
+      isMaintenanceMode: flags.isMaintenanceMode,
+      isRegistrationOpen: flags.isRegistrationOpen,
+    };
   }
 
   async purgeExpiredTokens(actor?: ConfigActor) {
@@ -202,7 +228,7 @@ export class DashboardConfigService {
   }
 
   private async getOrCreateConfig() {
-    return (this.prisma as any).systemConfig.upsert({
+    return this.prisma.systemConfig.upsert({
       where: { id: 1 },
       create: { id: 1 },
       update: {},
@@ -214,7 +240,6 @@ export class DashboardConfigService {
     isRegistrationOpen: boolean;
     rateLimit: number;
     corsEnabled: boolean;
-    autoBackup: boolean;
     debugMode: boolean;
   }) {
     return {
@@ -222,7 +247,6 @@ export class DashboardConfigService {
       isRegistrationOpen: config.isRegistrationOpen,
       rateLimit: config.rateLimit,
       corsEnabled: config.corsEnabled,
-      autoBackup: config.autoBackup,
       debugMode: config.debugMode,
     };
   }

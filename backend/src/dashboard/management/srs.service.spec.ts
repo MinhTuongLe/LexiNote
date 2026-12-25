@@ -27,7 +27,9 @@ describe('ManagementService SRS controls', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     transaction.mockImplementation((arg: unknown) =>
-      typeof arg === 'function' ? arg(prisma) : Promise.all(arg as Promise<unknown>[]),
+      typeof arg === 'function'
+        ? arg(prisma)
+        : Promise.all(arg as Promise<unknown>[]),
     );
     service = new ManagementService(prisma, auditService, mailService);
   });

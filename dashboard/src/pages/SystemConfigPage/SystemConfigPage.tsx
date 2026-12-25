@@ -37,7 +37,7 @@ const isLiveSyncEnabled = (): boolean => {
 
 const SystemConfigPage: React.FC = () => {
   const { toast } = useToast();
-  const { data: config, isLoading } = useGetConfigQuery();
+  const { data: config, isLoading, isError, error, refetch } = useGetConfigQuery();
   const [updateConfig, updateState] = useUpdateConfigMutation();
   const [purgeExpiredTokens, purgeState] = usePurgeExpiredTokensMutation();
   const [cleanOrphanedRecords, cleanState] = useCleanOrphanedRecordsMutation();
@@ -45,17 +45,25 @@ const SystemConfigPage: React.FC = () => {
   const isPurging = purgeState?.isLoading ?? false;
   const isCleaning = cleanState?.isLoading ?? false;
 
+  const [liveSync, setLiveSync] = useState(isLiveSyncEnabled);
+
+  useEffect(() => {
+    const syncHandler = () => setLiveSync(isLiveSyncEnabled());
+    window.addEventListener('lexi-settings-changed', syncHandler);
+    return () => window.removeEventListener('lexi-settings-changed', syncHandler);
+  }, []);
+
   const { data: health } = useGetServerHealthQuery(undefined, {
-    pollingInterval: isLiveSyncEnabled() ? 30000 : 0,
+    pollingInterval: liveSync ? 30000 : 0,
   });
 
-  const [rateLimit, setRateLimit] = useState(100);
+  const [rateLimitInput, setRateLimitInput] = useState('100');
   const [corsEnabled, setCorsEnabled] = useState(true);
-  const [autoBackup, setAutoBackup] = useState(true);
   const [debugMode, setDebugMode] = useState(false);
   const [isMaintenanceMode, setIsMaintenanceMode] = useState(false);
   const [isRegistrationOpen, setIsRegistrationOpen] = useState(true);
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
+  const [isMaintenanceConfirmOpen, setIsMaintenanceConfirmOpen] = useState(false);
   const [pendingCleaner, setPendingCleaner] = useState<'tokens' | 'orphans' | null>(null);
 
   const serverValues = useMemo(
@@ -64,7 +72,6 @@ const SystemConfigPage: React.FC = () => {
       corsEnabled: config?.config?.corsEnabled ?? config?.security?.corsEnabled ?? true,
       isMaintenanceMode: config?.config?.isMaintenanceMode ?? config?.isMaintenanceMode ?? false,
       isRegistrationOpen: config?.config?.isRegistrationOpen ?? config?.isRegistrationOpen ?? true,
-      autoBackup: config?.config?.autoBackup ?? config?.security?.autoBackup ?? true,
       debugMode: config?.config?.debugMode ?? config?.security?.debugMode ?? false,
     }),
     [config]
@@ -73,41 +80,43 @@ const SystemConfigPage: React.FC = () => {
   useEffect(() => {
     if (config) {
       queueMicrotask(() => {
-        setRateLimit(serverValues.rateLimit);
+        setRateLimitInput(String(serverValues.rateLimit));
         setCorsEnabled(serverValues.corsEnabled);
         setIsMaintenanceMode(serverValues.isMaintenanceMode);
         setIsRegistrationOpen(serverValues.isRegistrationOpen);
-        setAutoBackup(serverValues.autoBackup);
         setDebugMode(serverValues.debugMode);
       });
     }
   }, [config, serverValues]);
 
+  const parsedRateLimit = useMemo(() => {
+    const num = Number.parseInt(rateLimitInput, 10);
+    if (Number.isNaN(num)) return null;
+    return Math.min(10000, Math.max(1, num));
+  }, [rateLimitInput]);
+
   const hasUnsavedChanges = useMemo(
     () =>
       Boolean(config) &&
-      (rateLimit !== serverValues.rateLimit ||
+      ((parsedRateLimit ?? -1) !== serverValues.rateLimit ||
         corsEnabled !== serverValues.corsEnabled ||
         isMaintenanceMode !== serverValues.isMaintenanceMode ||
         isRegistrationOpen !== serverValues.isRegistrationOpen ||
-        autoBackup !== serverValues.autoBackup ||
         debugMode !== serverValues.debugMode),
     [
       config,
-      rateLimit,
+      parsedRateLimit,
       corsEnabled,
       isMaintenanceMode,
       isRegistrationOpen,
-      autoBackup,
       debugMode,
       serverValues,
     ]
   );
 
   const confirmReset = () => {
-    setRateLimit(100);
+    setRateLimitInput('100');
     setCorsEnabled(true);
-    setAutoBackup(true);
     setDebugMode(false);
     setIsMaintenanceMode(false);
     setIsRegistrationOpen(true);
@@ -118,14 +127,17 @@ const SystemConfigPage: React.FC = () => {
   };
 
   const handleApply = async () => {
-    const clampedRateLimit = Math.min(10000, Math.max(1, Math.floor(rateLimit || 1)));
+    if (parsedRateLimit === null) {
+      toast.error('Invalid Rate Limit', 'Enter a valid number between 1 and 10,000 requests per minute.');
+      return;
+    }
+    setRateLimitInput(String(parsedRateLimit));
     try {
       await updateConfig({
-        rateLimit: clampedRateLimit,
+        rateLimit: parsedRateLimit,
         corsEnabled,
         isMaintenanceMode,
         isRegistrationOpen,
-        autoBackup,
         debugMode,
       }).unwrap();
       toast.success('Config Saved', 'System configuration updated safely.');
@@ -139,25 +151,42 @@ const SystemConfigPage: React.FC = () => {
       try {
         const result = await purgeExpiredTokens().unwrap();
         toast.success('Cleaner Complete', result.message || 'Expired refresh tokens purged.');
+        setPendingCleaner(null);
       } catch (err: unknown) {
         toast.error('Cleaner Failed', getErrorMessage(err, 'Could not purge expired refresh tokens.'));
-      } finally {
-        setPendingCleaner(null);
+        return false;
       }
     } else if (pendingCleaner === 'orphans') {
       try {
         const result = await cleanOrphanedRecords().unwrap();
         toast.success('Cleaner Complete', result.message || 'Orphaned records cleaned.');
+        setPendingCleaner(null);
       } catch (err: unknown) {
         toast.error('Cleaner Failed', getErrorMessage(err, 'Could not clean orphaned records.'));
-      } finally {
-        setPendingCleaner(null);
+        return false;
       }
     }
   };
 
   if (isLoading) {
     return <ConfigPageSkeleton />;
+  }
+
+  if (isError || !config) {
+    return (
+      <Card className="border-destructive/30 bg-destructive/5">
+        <CardContent role="alert" className="p-10 text-center flex flex-col items-center justify-center gap-3 text-xs">
+          <AlertTriangle size={28} className="text-destructive" />
+          <p className="text-sm font-semibold text-destructive">Failed to load system configuration</p>
+          <p className="text-muted-foreground max-w-md">
+            {getErrorMessage(error, 'Configuration editing is disabled until live server values are loaded.')}
+          </p>
+          <Button size="xs" variant="outline" onClick={() => void refetch?.()}>
+            <RefreshCw size={12} className="mr-1" /> Retry
+          </Button>
+        </CardContent>
+      </Card>
+    );
   }
 
   const runtimePlatform = health?.data?.platform || config?.environment?.platform || 'Node.js';
@@ -221,7 +250,7 @@ const SystemConfigPage: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
-          <Card className="border-border/60 bg-card shadow-xs overflow-hidden">
+          <Card className="border-border/60 bg-card shadow-xs overflow-hidden py-0 gap-0">
             <div className="p-5 border-b border-border/60 bg-muted/20">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 bg-primary/10 text-primary rounded-lg flex items-center justify-center border border-primary/20">
@@ -259,7 +288,7 @@ const SystemConfigPage: React.FC = () => {
             </CardContent>
           </Card>
 
-          <Card className="border-border/60 bg-card shadow-xs overflow-hidden">
+          <Card className="border-border/60 bg-card shadow-xs overflow-hidden py-0 gap-0">
             <div className="p-5 border-b border-border/60 bg-muted/20">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 bg-violet-500/10 text-violet-600 dark:text-violet-400 rounded-lg flex items-center justify-center border border-violet-500/20">
@@ -291,15 +320,20 @@ const SystemConfigPage: React.FC = () => {
                       type="number"
                       min={1}
                       max={10000}
-                      value={rateLimit}
-                      onChange={(e) => setRateLimit(parseInt(e.target.value, 10) || 1)}
+                      value={rateLimitInput}
+                      onChange={(e) => setRateLimitInput(e.target.value)}
+                      onBlur={() => {
+                        const num = Number.parseInt(rateLimitInput, 10);
+                        const clamped = Number.isNaN(num) ? serverValues.rateLimit : Math.min(10000, Math.max(1, num));
+                        setRateLimitInput(String(clamped));
+                      }}
                       className="bg-muted/40 border-border/80 text-xs font-medium text-foreground focus-visible:ring-1 focus-visible:ring-primary pr-20"
                     />
                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-muted-foreground font-mono">
                       REQ/MIN
                     </span>
                   </div>
-                  <p className="text-[10px] text-amber-600 dark:text-amber-400">Requires backend server restart to take effect.</p>
+                  <p className="text-[10px] text-emerald-600 dark:text-emerald-400">Applies dynamically within 10s (no restart required).</p>
                 </div>
               </div>
 
@@ -311,7 +345,7 @@ const SystemConfigPage: React.FC = () => {
                   <div>
                     <h4 className="text-xs font-bold text-foreground">Whitelisted CORS Enforcement</h4>
                     <p className="text-[11px] text-muted-foreground mt-0.5">
-                      {corsOriginsDisplay} • <span className="text-amber-600 dark:text-amber-400">Restart required</span>
+                      {corsOriginsDisplay} • <span className="text-emerald-600 dark:text-emerald-400">Applies dynamically</span>
                     </p>
                   </div>
                 </div>
@@ -338,7 +372,13 @@ const SystemConfigPage: React.FC = () => {
                     role="switch"
                     aria-checked={isMaintenanceMode}
                     aria-label="Maintenance mode"
-                    onClick={() => setIsMaintenanceMode(!isMaintenanceMode)}
+                    onClick={() => {
+                      if (!isMaintenanceMode) {
+                        setIsMaintenanceConfirmOpen(true);
+                      } else {
+                        setIsMaintenanceMode(false);
+                      }
+                    }}
                     className={`w-11 h-6 rounded-full relative p-0.5 transition-colors cursor-pointer shrink-0 ${isMaintenanceMode ? 'bg-amber-500' : 'bg-muted-foreground/30'}`}
                   >
                     <div className={`w-5 h-5 bg-white rounded-full shadow-xs transition-transform ${isMaintenanceMode ? 'translate-x-5' : 'translate-x-0'}`}></div>
@@ -390,24 +430,8 @@ const SystemConfigPage: React.FC = () => {
               <div className="space-y-3.5 pt-3 border-t border-border/60">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold text-foreground">Automated Daily Backup</p>
-                    <p className="text-[11px] text-muted-foreground">Stored metadata flag (external scheduler)</p>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={autoBackup}
-                    aria-label="Toggle Automated Daily Backup"
-                    onClick={() => setAutoBackup(!autoBackup)}
-                    className={`w-9 h-5 rounded-full relative p-0.5 transition-colors cursor-pointer shrink-0 ${autoBackup ? 'bg-emerald-500' : 'bg-muted-foreground/30'}`}
-                  >
-                    <div className={`w-4 h-4 bg-white rounded-full shadow-xs transition-transform ${autoBackup ? 'translate-x-4' : 'translate-x-0'}`}></div>
-                  </button>
-                </div>
-                <div className="flex items-center justify-between">
-                  <div>
                     <p className="text-xs font-semibold text-foreground">Debug Verbosity</p>
-                    <p className="text-[11px] text-muted-foreground">Stored flag for verbose diagnostics</p>
+                    <p className="text-[11px] text-muted-foreground">Toggles NestJS debug & verbose runtime logging</p>
                   </div>
                   <button
                     type="button"
@@ -463,6 +487,18 @@ const SystemConfigPage: React.FC = () => {
           </Card>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={isMaintenanceConfirmOpen}
+        onClose={() => setIsMaintenanceConfirmOpen(false)}
+        onConfirm={() => {
+          setIsMaintenanceMode(true);
+        }}
+        title="Enable Maintenance Mode"
+        description="Enabling maintenance mode will pause all client APIs with HTTP 503 once you click Apply Changes. Continue?"
+        confirmText="Enable Maintenance Mode"
+        variant="warning"
+      />
 
       <ConfirmModal
         isOpen={isResetModalOpen}

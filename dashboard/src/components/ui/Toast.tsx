@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useMemo, type ReactNode } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo, useEffect, type ReactNode } from 'react';
 import { X, CheckCircle2, AlertCircle, Info } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -47,18 +47,33 @@ const colors: Record<ToastType, string> = {
 
 export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [timers] = useState(() => new Map<string, ReturnType<typeof setTimeout>>());
+
+  useEffect(() => {
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    };
+  }, [timers]);
+
+  const removeToast = useCallback((id: string) => {
+    const timer = timers.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      timers.delete(id);
+    }
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, [timers]);
 
   const addToast = useCallback(({ type, title, message }: ToastPayload) => {
     const id = Math.random().toString(36).substring(2, 9);
     setToasts((prev) => [...prev, { id, type, title, message }]);
-    setTimeout(() => {
+    const timer = setTimeout(() => {
+      timers.delete(id);
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 4000);
-  }, []);
-
-  const removeToast = (id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
+    timers.set(id, timer);
+  }, [timers]);
 
   const toastInstance = useMemo<ToastFunction>(() => {
     const mainFn = (payload: ToastPayload) => {
@@ -81,12 +96,17 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   return (
     <ToastContext.Provider value={{ toast: toastInstance }}>
       {children}
-      <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[10000] flex flex-col gap-2.5 w-full max-w-sm pointer-events-none px-4">
+      <div
+        aria-live="polite"
+        aria-atomic="false"
+        className="fixed top-6 left-1/2 -translate-x-1/2 z-[10000] flex flex-col gap-2.5 w-full max-w-sm pointer-events-none px-4"
+      >
         {toasts.map((t) => {
           const Icon = icons[t.type];
           return (
             <div
               key={t.id}
+              role={t.type === 'error' ? 'alert' : 'status'}
               className={`pointer-events-auto flex items-start gap-3 p-4 rounded-xl border backdrop-blur-md animate-in slide-in-from-top-2 fade-in duration-200 ${colors[t.type]}`}
             >
               <div className="mt-0.5 shrink-0">

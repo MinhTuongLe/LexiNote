@@ -15,6 +15,7 @@ import {
   useRevokeAllUserSessionsMutation,
   useResetUserPasswordMutation,
   useResetUserSrsMutation,
+  useUnbanUserMutation,
 } from '@/store/api/usersApi';
 import {
   Mail,
@@ -29,6 +30,8 @@ import {
   Globe,
   Key,
   RotateCcw,
+  Ban,
+  Unlock,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import ConfirmModal from '@/components/ui/ConfirmModal';
@@ -79,6 +82,7 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
   const { toast } = useToast();
   const currentAdminId = useSelector((state: RootState) => state.auth.user?.id);
   const [activeTab, setActiveTab] = useState<'overview' | 'words' | 'sessions'>('overview');
+  const [avatarLoadError, setAvatarLoadError] = useState(false);
   const [prevUserId, setPrevUserId] = useState(userId);
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
 
@@ -87,10 +91,11 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
     setPrevIsOpen(isOpen);
     if (isOpen) {
       setActiveTab('overview');
+      setAvatarLoadError(false);
     }
   }
 
-  const { data, isLoading, refetch } = useGetUserDetailsQuery(userId || 0, {
+  const { data, isLoading, isError, error, refetch } = useGetUserDetailsQuery(userId || 0, {
     skip: !userId || !isOpen,
   });
 
@@ -99,6 +104,7 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
   });
 
   const [toggleStatus, { isLoading: isTogglingStatus }] = useToggleUserStatusMutation();
+  const [unbanUser, { isLoading: isUnbanning }] = useUnbanUserMutation();
   const [toggleVerify, { isLoading: isTogglingVerify }] = useToggleEmailVerifiedMutation();
   const [revokeSession] = useRevokeUserSessionMutation();
   const [revokeAllSessions, { isLoading: isRevokingAll }] = useRevokeAllUserSessionsMutation();
@@ -114,6 +120,8 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
   const stats = data?.stats;
   const words = data?.words || [];
   const isSelf = currentAdminId === userId;
+  const isBanned = user?.status === 'banned' || (!user?.isActive && Boolean(user?.banReason));
+  const activeSessionsCount = (sessions || []).filter((s) => !s.isExpired).length;
 
   const handleToggleStatus = async () => {
     try {
@@ -122,6 +130,16 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
       refetch();
     } catch (err: unknown) {
       toast.error('Action Failed', getErrorMessage(err, 'Could not update user status.'));
+    }
+  };
+
+  const handleUnban = async () => {
+    try {
+      await unbanUser(userId).unwrap();
+      toast.success('Account Restored', 'User has been unbanned and reactivated.');
+      refetch();
+    } catch (err: unknown) {
+      toast.error('Unban Failed', getErrorMessage(err, 'Could not restore banned user.'));
     }
   };
 
@@ -152,8 +170,7 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
       refetchSessions();
     } catch (err: unknown) {
       toast.error('Revoke Failed', getErrorMessage(err, 'Could not terminate user sessions.'));
-    } finally {
-      setIsForceLogoutConfirmOpen(false);
+      return false;
     }
   };
 
@@ -168,8 +185,7 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
       if (activeTab === 'sessions') refetchSessions();
     } catch (err: unknown) {
       toast.error('Reset Failed', getErrorMessage(err, 'Could not reset user password.'));
-    } finally {
-      setIsResetConfirmOpen(false);
+      return false;
     }
   };
 
@@ -183,8 +199,7 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
       refetch();
     } catch (err: unknown) {
       toast.error('SRS Reset Failed', getErrorMessage(err, 'Could not reset SRS progress for this user.'));
-    } finally {
-      setIsResetSrsConfirmOpen(false);
+      return false;
     }
   };
 
@@ -210,6 +225,14 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
       <div className="space-y-5">
         {isLoading ? (
           <UserDetailModalSkeleton />
+        ) : isError ? (
+          <div role="alert" className="text-center py-8 space-y-2 text-xs">
+            <p className="font-semibold text-destructive">Could not load user details</p>
+            <p className="text-muted-foreground">{getErrorMessage(error, 'Request failed.')}</p>
+            <Button size="xs" variant="outline" onClick={() => void refetch()}>
+              Retry
+            </Button>
+          </div>
         ) : !user ? (
           <div className="text-center py-8 text-muted-foreground">User not found.</div>
         ) : (
@@ -218,10 +241,15 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 rounded-xl border border-border/60 bg-muted/30 gap-4">
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xl font-bold border border-primary/20 overflow-hidden shrink-0">
-                  {isImageUrl(user.avatar) ? (
-                    <img src={user.avatar!} alt={user.fullName} className="w-full h-full object-cover" />
+                  {isImageUrl(user.avatar) && !avatarLoadError ? (
+                    <img
+                      src={user.avatar!}
+                      alt={user.fullName}
+                      onError={() => setAvatarLoadError(true)}
+                      className="w-full h-full object-cover"
+                    />
                   ) : (
-                    <span>{user.avatar || user.fullName?.[0]?.toUpperCase() || '👤'}</span>
+                    <span>{(!isImageUrl(user.avatar) && user.avatar) || user.fullName?.[0]?.toUpperCase() || '👤'}</span>
                   )}
                 </div>
                 <div>
@@ -239,20 +267,39 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
 
               {/* Status & Verification Badges */}
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  size="xs"
-                  variant={user.isActive ? 'outline' : 'destructive'}
-                  className="h-7 text-xs gap-1"
-                  onClick={handleToggleStatus}
-                  disabled={isTogglingStatus || isSelf}
-                  title={isSelf ? 'You cannot deactivate your own admin account' : undefined}
-                >
-                  {user.isActive ? (
-                    <><CheckCircle2 size={12} className="text-emerald-500" /> Active</>
-                  ) : (
-                    <><XCircle size={12} /> Inactive</>
-                  )}
-                </Button>
+                {isBanned ? (
+                  <>
+                    <Tooltip content={`Banned: ${user.banReason || 'Policy violation'}`} side="top">
+                      <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30">
+                        <Ban size={12} /> Banned
+                      </span>
+                    </Tooltip>
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      className="h-7 text-xs gap-1 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
+                      onClick={handleUnban}
+                      disabled={isUnbanning}
+                    >
+                      <Unlock size={12} /> {isUnbanning ? 'Restoring...' : 'Unban'}
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    size="xs"
+                    variant={user.isActive ? 'outline' : 'destructive'}
+                    className="h-7 text-xs gap-1"
+                    onClick={handleToggleStatus}
+                    disabled={isTogglingStatus || isSelf}
+                    title={isSelf ? 'You cannot deactivate your own admin account' : undefined}
+                  >
+                    {user.isActive ? (
+                      <><CheckCircle2 size={12} className="text-emerald-500" /> Active</>
+                    ) : (
+                      <><XCircle size={12} /> Inactive</>
+                    )}
+                  </Button>
+                )}
 
                 <Button
                   size="xs"
@@ -269,13 +316,20 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
                   {user.isEmailVerified ? 'Verified' : 'Unverified'}
                 </Button>
 
-                <Tooltip content="Generate a temporary password and force logout" side="top">
+                <Tooltip
+                  content={
+                    isSelf
+                      ? 'Use Profile > Security to change your own password'
+                      : 'Generate a temporary password and force logout'
+                  }
+                  side="top"
+                >
                   <Button
                     size="xs"
                     variant="outline"
                     className="h-7 text-xs gap-1 border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
                     onClick={() => setIsResetConfirmOpen(true)}
-                    disabled={isResettingPassword}
+                    disabled={isResettingPassword || isSelf}
                   >
                     <Key size={12} />
                     Reset Password
@@ -457,7 +511,7 @@ export const UserDetailModal: React.FC<UserDetailModalProps> = ({
               <div className="space-y-4 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-                    Active Refresh Token Sessions ({sessions?.length || 0})
+                    Active Refresh Token Sessions ({activeSessionsCount})
                   </span>
                   <Button
                     size="xs"

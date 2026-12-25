@@ -23,6 +23,7 @@ import {
 } from './dto/bulk-word-actions.dto';
 import { ParseIntPipe } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import type { AuthenticatedRequest } from '../../common/types/request.types';
 
 @ApiTags('Words')
 @Controller('words') // Under /api prefix -> /api/words
@@ -40,26 +41,35 @@ export class WordController {
 
   @Post()
   @ApiOperation({ summary: 'Create a new word' })
-  async create(@Request() req: any, @Body() body: CreateWordDto) {
+  async create(
+    @Request() req: AuthenticatedRequest,
+    @Body() body: CreateWordDto,
+  ) {
     return this.wordService.create(req.user.userId, body);
   }
 
   @Get()
   @ApiOperation({ summary: 'List all words for current user' })
-  async find(@Request() req: any, @Query() query: WordQueryDto) {
+  async find(
+    @Request() req: AuthenticatedRequest,
+    @Query() query: WordQueryDto,
+  ) {
     return this.wordService.find(req.user.userId, query);
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get a single word detail' })
-  async findOne(@Request() req: any, @Param('id', ParseIntPipe) id: number) {
+  async findOne(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
     return this.wordService.findOne(req.user.userId, id);
   }
 
   @Patch(':id')
   @ApiOperation({ summary: 'Update a word' })
   async update(
-    @Request() req: any,
+    @Request() req: AuthenticatedRequest,
     @Param('id', ParseIntPipe) id: number,
     @Body() body: UpdateWordDto,
   ) {
@@ -68,20 +78,29 @@ export class WordController {
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete a word' })
-  async destroy(@Request() req: any, @Param('id', ParseIntPipe) id: number) {
+  async destroy(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
     return this.wordService.destroy(req.user.userId, id);
   }
 
   @Post('delete-bulk')
   @ApiOperation({ summary: 'Bulk delete words' })
-  async destroyBulk(@Request() req: any, @Body() body: BulkDeleteWordsDto) {
+  async destroyBulk(
+    @Request() req: AuthenticatedRequest,
+    @Body() body: BulkDeleteWordsDto,
+  ) {
     return this.wordService.destroyBulk(req.user.userId, body.wordIds);
   }
 
   @Post('import')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'Bulk import words' })
-  async importBulk(@Request() req: any, @Body() body: BulkImportWordsDto) {
+  async importBulk(
+    @Request() req: AuthenticatedRequest,
+    @Body() body: BulkImportWordsDto,
+  ) {
     return this.wordService.importBulk(req.user.userId, body.words);
   }
 }

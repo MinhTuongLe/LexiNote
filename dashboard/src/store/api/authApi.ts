@@ -54,6 +54,7 @@ export const authApi = dashboardApi.injectEndpoints({
         method: 'POST',
         body,
       }),
+      invalidatesTags: ['Admin'],
     }),
     getMe: builder.query<AuthUser, void>({
       query: () => '/auth/me',

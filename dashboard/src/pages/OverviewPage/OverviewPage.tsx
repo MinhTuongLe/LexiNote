@@ -60,15 +60,18 @@ const OverviewPage: React.FC = () => {
     setStartDate,
     endDate,
     setEndDate,
+    dateRangeError,
     refetchSummary,
+    refetchChart,
     isLoading,
+    error: overviewError,
   } = useOverview();
   const { data: recentActivities, isLoading: isActivityLoading } = useGetRecentActivityQuery();
   const { data: serverHealth, refetch: refetchHealth } = useGetServerHealthQuery(undefined, {
     pollingInterval: liveSync ? 15000 : 0,
   });
   const { data: clusters = [], isLoading: isClustersLoading } = useGetWordClustersQuery();
-  const [exportAnalytics] = useLazyExportAnalyticsQuery();
+  const [exportAnalytics, { isFetching: isExporting }] = useLazyExportAnalyticsQuery();
   const [resetWordSrs] = useResetWordSrsMutation();
 
   const [resettingWordId, setResettingWordId] = useState<number | null>(null);
@@ -93,6 +96,7 @@ const OverviewPage: React.FC = () => {
       setPendingResetWord(null);
     } catch (err: unknown) {
       toast.error('Reset Failed', getErrorMessage(err, `Could not reset learning progress for "${pendingResetWord.word}".`));
+      return false;
     } finally {
       setResettingWordId(null);
     }
@@ -130,8 +134,13 @@ const OverviewPage: React.FC = () => {
   };
 
   const handleExportAnalytics = async () => {
+    if (dateRangeError) {
+      toast.error('Invalid Date Range', dateRangeError);
+      return;
+    }
     try {
-      const csv = await exportAnalytics({ range: timeRange }).unwrap();
+      const params = startDate && endDate ? { startDate, endDate } : { range: timeRange };
+      const csv = await exportAnalytics(params).unwrap();
       downloadTextFile(csv, 'lexinote_analytics_overview');
       toast.success('Export Successful', 'Downloaded analytics report CSV.');
     } catch (err: unknown) {
@@ -155,8 +164,9 @@ const OverviewPage: React.FC = () => {
               size="sm"
               className="h-9 px-3.5 border-border/80 text-muted-foreground hover:text-foreground hover:bg-muted"
               onClick={handleExportAnalytics}
+              disabled={isExporting || Boolean(dateRangeError)}
             >
-              <Download size={14} className="mr-1.5" /> Export Summary
+              <Download size={14} className="mr-1.5" /> {isExporting ? 'Exporting...' : 'Export Summary'}
             </Button>
             <Button
               variant="outline"
@@ -340,7 +350,47 @@ const OverviewPage: React.FC = () => {
                 </div>
               </div>
 
-              {chartData.length === 0 || !hasChartActivity ? (
+              {dateRangeError ? (
+                <div
+                  role="alert"
+                  className="h-[320px] flex flex-col items-center justify-center border border-amber-500/30 rounded-xl bg-amber-500/5 text-center px-4 gap-2"
+                >
+                  <AlertTriangle size={28} className="text-amber-500" />
+                  <p className="text-sm font-semibold text-foreground">Invalid date range</p>
+                  <p className="text-xs text-muted-foreground max-w-sm">{dateRangeError}</p>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    onClick={() => {
+                      setStartDate('');
+                      setEndDate('');
+                    }}
+                  >
+                    Reset Date Range
+                  </Button>
+                </div>
+              ) : overviewError ? (
+                <div
+                  role="alert"
+                  className="h-[320px] flex flex-col items-center justify-center border border-destructive/30 rounded-xl bg-destructive/5 text-center px-4 gap-2"
+                >
+                  <AlertTriangle size={28} className="text-destructive" />
+                  <p className="text-sm font-semibold text-foreground">Failed to load analytics</p>
+                  <p className="text-xs text-muted-foreground max-w-sm">
+                    {getErrorMessage(overviewError, 'Could not fetch analytics metrics from the server.')}
+                  </p>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    onClick={() => {
+                      void refetchSummary();
+                      refetchChart?.();
+                    }}
+                  >
+                    <RefreshCw size={12} className="mr-1" /> Retry
+                  </Button>
+                </div>
+              ) : chartData.length === 0 || !hasChartActivity ? (
                 <div className="h-[320px] flex flex-col items-center justify-center border border-dashed border-border/70 rounded-xl bg-muted/10 text-center px-4">
                   <BarChart3 size={28} className="text-muted-foreground mb-2 opacity-60" />
                   <p className="text-sm font-semibold text-foreground">No chart activity in this period</p>
@@ -401,19 +451,19 @@ const OverviewPage: React.FC = () => {
               )}
 
               <div className="flex flex-wrap items-center gap-4 mt-3 pt-3 border-t border-border/40 text-xs">
-                <div className="flex items-center gap-1.5">
+                <div className={`flex items-center gap-1.5 transition-opacity ${chartMetric !== 'all' && chartMetric !== 'words' ? 'opacity-30' : ''}`}>
                   <span className="w-2.5 h-2.5 rounded-full bg-[#f43f5e]"></span>
                   <span className="text-muted-foreground font-medium">New Words</span>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className={`flex items-center gap-1.5 transition-opacity ${chartMetric !== 'all' && chartMetric !== 'users' ? 'opacity-30' : ''}`}>
                   <span className="w-2.5 h-2.5 rounded-full bg-[#10b981]"></span>
                   <span className="text-muted-foreground font-medium">New Users</span>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className={`flex items-center gap-1.5 transition-opacity ${chartMetric !== 'all' && chartMetric !== 'activeUsers' ? 'opacity-30' : ''}`}>
                   <span className="w-2.5 h-2.5 rounded-full bg-[#8b5cf6]"></span>
                   <span className="text-muted-foreground font-medium">Active Users</span>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className={`flex items-center gap-1.5 transition-opacity ${chartMetric !== 'all' && chartMetric !== 'reviews' ? 'opacity-30' : ''}`}>
                   <span className="w-2.5 h-2.5 rounded-full bg-[#f59e0b]"></span>
                   <span className="text-muted-foreground font-medium">Reviews</span>
                 </div>

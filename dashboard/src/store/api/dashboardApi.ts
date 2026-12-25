@@ -30,80 +30,97 @@ const baseQuery = fetchBaseQuery({
   },
 });
 
-let refreshPromise: Promise<boolean> | null = null;
-
 const getRequestUrl = (args: string | FetchArgs): string =>
   typeof args === 'string' ? args : args.url;
 
-const baseQueryWithReauth: BaseQueryFn<
-  string | FetchArgs,
-  unknown,
-  FetchBaseQueryError
-> = async (args, api, extraOptions) => {
-  let result = await baseQuery(args, api, extraOptions);
-  const url = getRequestUrl(args);
-  const isAuthBypassRoute =
-    url.includes('/auth/login') ||
-    url.includes('/auth/refresh') ||
-    url.includes('/auth/forgot-password') ||
-    url.includes('/auth/reset-password');
+type AuthStateShape = {
+  auth?: {
+    token?: string | null;
+    refreshToken?: string | null;
+  };
+};
 
-  if (result.error && result.error.status === 401 && !isAuthBypassRoute) {
-    const state = api.getState() as { auth?: { refreshToken?: string | null } };
-    const currentRefreshToken = state.auth?.refreshToken;
+export const createBaseQueryWithReauth = (
+  rawBaseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError>,
+): BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> => {
+  let refreshPromise: Promise<boolean> | null = null;
 
-    if (currentRefreshToken) {
-      if (!refreshPromise) {
-        refreshPromise = (async () => {
-          try {
-            const refreshResult = await baseQuery(
-              {
-                url: '/auth/refresh',
-                method: 'POST',
-                body: { refreshToken: currentRefreshToken },
-              },
-              api,
-              extraOptions
-            );
+  return async (args, api, extraOptions) => {
+    const tokenUsed = (api.getState() as AuthStateShape).auth?.token ?? null;
+    let result = await rawBaseQuery(args, api, extraOptions);
+    const url = getRequestUrl(args);
+    const isAuthBypassRoute =
+      url.includes('/auth/login') ||
+      url.includes('/auth/logout') ||
+      url.includes('/auth/refresh') ||
+      url.includes('/auth/forgot-password') ||
+      url.includes('/auth/reset-password');
 
-            if (refreshResult.data && typeof refreshResult.data === 'object') {
-              const data = refreshResult.data as {
-                user?: AuthUser;
-                token?: string;
-                refreshToken?: string;
-              };
-              if (data.user && data.token) {
-                api.dispatch(
-                  setCredentials({
-                    user: data.user,
-                    token: data.token,
-                    refreshToken: data.refreshToken ?? currentRefreshToken,
-                  })
-                );
-                return true;
-              }
-            }
-            return false;
-          } finally {
-            refreshPromise = null;
-          }
-        })();
-      }
-
-      const refreshed = await refreshPromise;
-      if (refreshed) {
-        result = await baseQuery(args, api, extraOptions);
+    if (result.error && result.error.status === 401 && !isAuthBypassRoute) {
+      const latestState = api.getState() as AuthStateShape;
+      const latestToken = latestState.auth?.token ?? null;
+      if (latestToken && latestToken !== tokenUsed) {
+        result = await rawBaseQuery(args, api, extraOptions);
         return result;
       }
+
+      const currentRefreshToken = latestState.auth?.refreshToken;
+
+      if (currentRefreshToken) {
+        if (!refreshPromise) {
+          refreshPromise = (async () => {
+            try {
+              const refreshResult = await rawBaseQuery(
+                {
+                  url: '/auth/refresh',
+                  method: 'POST',
+                  body: { refreshToken: currentRefreshToken },
+                },
+                api,
+                extraOptions
+              );
+
+              if (refreshResult.data && typeof refreshResult.data === 'object') {
+                const data = refreshResult.data as {
+                  user?: AuthUser;
+                  token?: string;
+                  refreshToken?: string;
+                };
+                if (data.user && data.token) {
+                  api.dispatch(
+                    setCredentials({
+                      user: data.user,
+                      token: data.token,
+                      refreshToken: data.refreshToken ?? currentRefreshToken,
+                    })
+                  );
+                  return true;
+                }
+              }
+              return false;
+            } finally {
+              refreshPromise = null;
+            }
+          })();
+        }
+
+        const refreshed = await refreshPromise;
+        if (refreshed) {
+          result = await rawBaseQuery(args, api, extraOptions);
+          return result;
+        }
+      }
+
+      // Session expired or refresh failed: logout and clear sensitive cached admin data
+      api.dispatch(logout());
+      api.dispatch(dashboardApi.util.resetApiState());
     }
 
-    // Session expired or refresh failed: logout and clear sensitive cached admin data
-    api.dispatch(logout());
-    api.dispatch(dashboardApi.util.resetApiState());
-  }
-
-  return result;
+    return result;
+  };
 };
+
+const baseQueryWithReauth = createBaseQueryWithReauth(baseQuery);
 
 export const dashboardApi = createApi({
   reducerPath: 'dashboardApi',

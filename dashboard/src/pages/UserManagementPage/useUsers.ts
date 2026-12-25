@@ -73,7 +73,7 @@ export function useUsers() {
 
   const [sortBy, sortOrder] = sortOption.split(':') as ['createdAt' | 'fullName' | 'wordCount', 'asc' | 'desc'];
 
-  const { data, isLoading } = useGetUsersQuery({
+  const { data, isLoading, isError, error, refetch } = useGetUsersQuery({
     page,
     limit,
     search: debouncedSearch || undefined,
@@ -89,7 +89,7 @@ export function useUsers() {
   const [createUser] = useCreateUserMutation();
   const [updateUser] = useUpdateUserMutation();
   const [deleteUser] = useDeleteUserMutation();
-  const [updateUserRole] = useUpdateUserRoleMutation();
+  const [updateUserRole, { isLoading: isUpdatingRole }] = useUpdateUserRoleMutation();
   const [banUser] = useBanUserMutation();
   const [unbanUser] = useUnbanUserMutation();
 
@@ -171,6 +171,10 @@ export function useUsers() {
   return {
     users,
     isLoading,
+    isError,
+    error,
+    refetch,
+    isUpdatingRole,
     search,
     debouncedSearch,
     setSearch: handleSearchChange,

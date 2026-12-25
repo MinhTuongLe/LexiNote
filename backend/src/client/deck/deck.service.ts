@@ -7,7 +7,7 @@ export class DeckService {
   constructor(private readonly prisma: PrismaService) {}
 
   async listCurated(category?: string, search?: string) {
-    const decks = await (this.prisma as any).deck.findMany({
+    const decks = await this.prisma.deck.findMany({
       where: {
         isCurated: true,
         ...(category ? { category } : {}),
@@ -27,12 +27,12 @@ export class DeckService {
 
     return {
       success: true,
-      data: decks.map((deck: any) => this.serializeSummary(deck)),
+      data: decks.map((deck) => this.serializeSummary(deck)),
     };
   }
 
   async getById(id: number, includeDrafts = false) {
-    const deck = await (this.prisma as any).deck.findUnique({
+    const deck = await this.prisma.deck.findUnique({
       where: { id },
       include: { words: { orderBy: { word: 'asc' } } },
     });
@@ -50,7 +50,7 @@ export class DeckService {
         level: deck.level,
         coverImage: deck.coverImage,
         isCurated: deck.isCurated,
-        words: deck.words.map((word: any) => ({
+        words: deck.words.map((word) => ({
           word: word.word,
           meaningVi: word.meaningVi,
           type: word.type,
@@ -67,7 +67,7 @@ export class DeckService {
     userId: number,
     selectedWords?: string[],
   ) {
-    const deck = await (this.prisma as any).deck.findUnique({
+    const deck = await this.prisma.deck.findUnique({
       where: { id: deckId },
       include: { words: true },
     });
@@ -79,19 +79,19 @@ export class DeckService {
       word.toLowerCase(),
     );
     const words = normalizedSelection?.length
-      ? deck.words.filter((word: any) =>
+      ? deck.words.filter((word) =>
           normalizedSelection.includes(word.word.toLowerCase()),
         )
       : deck.words;
 
-    const requestedWords = words.map((deckWord: any) => deckWord.word);
+    const requestedWords = words.map((deckWord) => deckWord.word);
     const existingWords = await this.prisma.word.findMany({
       where: { ownerId: userId, word: { in: requestedWords } },
       select: { word: true },
     });
     const existingWordSet = new Set(existingWords.map(({ word }) => word));
     const wordsToImport = words.filter(
-      (deckWord: any) => !existingWordSet.has(deckWord.word),
+      (deckWord) => !existingWordSet.has(deckWord.word),
     );
 
     const result = await this.prisma.$transaction(async (tx) => {
@@ -99,8 +99,8 @@ export class DeckService {
         return { importedCount: 0, skippedCount: words.length };
       }
 
-      const created = await (tx as any).word.createManyAndReturn({
-        data: wordsToImport.map((deckWord: any) => ({
+      const created = await tx.word.createManyAndReturn({
+        data: wordsToImport.map((deckWord) => ({
           word: deckWord.word,
           meaningVi: deckWord.meaningVi,
           type: deckWord.type,
@@ -113,7 +113,7 @@ export class DeckService {
         select: { id: true },
       });
       await tx.review.createMany({
-        data: created.map(({ id }: { id: number }) => ({
+        data: created.map(({ id }) => ({
           wordId: id,
           nextReview: BigInt(Date.now()),
         })),
@@ -162,7 +162,7 @@ export class DeckService {
 
   async create(data: CreateDeckDto, creatorId: number) {
     const uniqueWords = this.deduplicateDeckWords(data.words);
-    const deck = await (this.prisma as any).deck.create({
+    const deck = await this.prisma.deck.create({
       data: {
         title: data.title.trim(),
         description: data.description?.trim(),
@@ -189,7 +189,7 @@ export class DeckService {
   }
 
   async update(id: number, data: Partial<CreateDeckDto>) {
-    const existing = await (this.prisma as any).deck.findUnique({
+    const existing = await this.prisma.deck.findUnique({
       where: { id },
     });
     if (!existing) throw new NotFoundException('Deck not found.');
@@ -200,9 +200,9 @@ export class DeckService {
 
     const updated = await this.prisma.$transaction(async (tx) => {
       if (uniqueWords) {
-        await (tx as any).deckWord.deleteMany({ where: { deckId: id } });
+        await tx.deckWord.deleteMany({ where: { deckId: id } });
       }
-      return (tx as any).deck.update({
+      return tx.deck.update({
         where: { id },
         data: {
           ...(data.title !== undefined ? { title: data.title.trim() } : {}),
@@ -238,11 +238,11 @@ export class DeckService {
   }
 
   async remove(id: number) {
-    const existing = await (this.prisma as any).deck.findUnique({
+    const existing = await this.prisma.deck.findUnique({
       where: { id },
     });
     if (!existing) throw new NotFoundException('Deck not found.');
-    await (this.prisma as any).deck.delete({ where: { id } });
+    await this.prisma.deck.delete({ where: { id } });
     return { success: true, id };
   }
 

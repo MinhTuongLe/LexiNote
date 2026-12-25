@@ -10,9 +10,14 @@ import { translations } from '../i18n/translations';
 
 @Injectable()
 export class I18nResponseInterceptor implements NestInterceptor {
-  intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
-    const request = context.switchToHttp().getRequest();
-    const acceptLanguage = (request.headers['accept-language'] || 'en')
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
+    const request = context.switchToHttp().getRequest<{
+      headers?: Record<string, string | string[] | undefined>;
+    }>();
+    const rawHeader = request.headers?.['accept-language'];
+    const acceptLanguage = (
+      Array.isArray(rawHeader) ? rawHeader[0] : rawHeader || 'en'
+    )
       .split(',')[0]
       .trim()
       .toLowerCase();
@@ -20,17 +25,17 @@ export class I18nResponseInterceptor implements NestInterceptor {
     const currentDict = translations[lang] || translations['en'];
 
     return next.handle().pipe(
-      map((data) => {
+      map((data: unknown) => {
         return this.translateData(data, currentDict);
       }),
     );
   }
 
   private translateData(
-    data: any,
+    data: unknown,
     dict: Record<string, string>,
     keyName?: string,
-  ): any {
+  ): unknown {
     if (typeof data === 'string') {
       const shouldTranslate =
         keyName === 'message' ||
@@ -50,15 +55,16 @@ export class I18nResponseInterceptor implements NestInterceptor {
       ) {
         return data;
       }
-      const proto = Object.getPrototypeOf(data);
+      const proto: unknown = Object.getPrototypeOf(data);
       if (proto !== Object.prototype && proto !== null) {
         return data;
       }
 
-      const translatedObj: any = {};
-      for (const key in data) {
-        if (Object.prototype.hasOwnProperty.call(data, key)) {
-          translatedObj[key] = this.translateData(data[key], dict, key);
+      const source = data as Record<string, unknown>;
+      const translatedObj: Record<string, unknown> = {};
+      for (const key in source) {
+        if (Object.prototype.hasOwnProperty.call(source, key)) {
+          translatedObj[key] = this.translateData(source[key], dict, key);
         }
       }
       return translatedObj;

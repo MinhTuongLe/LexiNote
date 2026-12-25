@@ -19,11 +19,7 @@ docs/
 ├── dashboard/
 │   └── README.md                        # Chi tiết Admin Dashboard App (dashboard/)
 ├── bugs/
-│   ├── README.md                        # Quy ước log bug, độ ưu tiên (P0-P3) & quy trình dọn task
-│   ├── frontend-backlog.md              # Backlog rà soát đợt 2 theo cấu trúc thư mục frontend/
-│   ├── frontend-functionality-audit.md  # Các hạng mục tồn đọng từ đợt audit chức năng frontend
-│   ├── dashboard-backlog.md             # Backlog rà soát đợt 2 (sau PR #54) cho dashboard/
-│   └── backend-backlog.md               # Backlog rà soát bảo mật, DB, API & hiệu năng cho backend/
+│   └── README.md                        # Quy ước log bug, độ ưu tiên (P0-P3) & quy trình dọn task (hiện không còn backlog mở)
 └── postman/
     ├── README.md                        # Hướng dẫn import & test API qua Postman
     └── LexiNote.postman_collection.json # Collection đầy đủ Client + Dashboard APIs
@@ -53,4 +49,4 @@ docs/
    - Backend có đồ thị tri thức tại `backend/graphify-out/`. Xem rule tại `.agents/rules/graphify.md` và cập nhật graph nếu chỉnh sửa code.
 4. **Cập nhật backlog lỗi (`docs/bugs/`):**
    - Khi phát hiện bug mới → ghi vào file tương ứng trong `docs/bugs/`.
-   - Khi đã fix & verify → xóa mục đã xong (hoặc đánh dấu `[x]` rồi dọn theo đợt) để backlog luôn phản ánh đúng hiện trạng.
+   - Khi đã code + test logic (script/unit/e2e) & verify xong → **xóa hẳn** mục đó khỏi backlog (không để lại `[x]`) để backlog luôn gọn và phản ánh đúng các việc chưa làm.

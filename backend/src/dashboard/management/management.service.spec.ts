@@ -14,7 +14,9 @@ describe('ManagementService account bans', () => {
   const prisma = {
     user: { findUnique, update },
     refreshToken: { deleteMany },
-    $transaction: jest.fn((cb: (tx: unknown) => Promise<unknown>) => cb(prisma)),
+    $transaction: jest.fn((cb: (tx: unknown) => Promise<unknown>) =>
+      cb(prisma),
+    ),
   } as unknown as PrismaService;
   const auditService = { logAction } as unknown as AuditService;
   const mailService = {
@@ -136,5 +138,12 @@ describe('ManagementService account bans', () => {
     await expect(service.banUser(7, '   ')).rejects.toBeInstanceOf(
       BadRequestException,
     );
+  });
+
+  it('blocks an admin from resetting their own password via management resetPassword', async () => {
+    await expect(
+      service.resetPassword(7, { id: 7, email: 'admin@example.com' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(findUnique).not.toHaveBeenCalled();
   });
 });

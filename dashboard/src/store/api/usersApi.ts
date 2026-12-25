@@ -121,7 +121,7 @@ export const usersApi = dashboardApi.injectEndpoints({
         method: 'PATCH',
         body: data,
       }),
-      invalidatesTags: ['Users'],
+      invalidatesTags: ['Users', 'Admin'],
     }),
     deleteUser: builder.mutation<{ success: boolean }, number>({
       query: (id) => ({
@@ -191,7 +191,16 @@ export const usersApi = dashboardApi.injectEndpoints({
         params,
       }),
     }),
-    exportUsers: builder.query<string, { search?: string; isActive?: boolean; role?: 'ADMIN' | 'MEMBER' } | void>({
+    exportUsers: builder.query<
+      string,
+      {
+        search?: string;
+        isActive?: boolean;
+        status?: 'active' | 'inactive' | 'banned';
+        isEmailVerified?: boolean;
+        role?: 'ADMIN' | 'MEMBER';
+      } | void
+    >({
       query: (params) => ({ url: '/management/users/export', params: params || undefined, responseHandler: 'text' }),
     }),
   }),
@@ -214,6 +223,5 @@ export const {
   useUnbanUserMutation,
   useResetUserSrsMutation,
   useGetMailPreviewQuery,
-  useLazyGetMailPreviewQuery,
   useLazyExportUsersQuery,
 } = usersApi;

@@ -74,8 +74,8 @@ export const WordFormModal: React.FC<WordFormModalProps> = ({
         type: type.trim() || 'noun',
         meaningVi: meaningVi.trim(),
         example: example.trim(),
-        phonetic: phonetic.trim() || undefined,
-        audioUrl: audioUrl.trim() || undefined,
+        phonetic: isEditing ? phonetic.trim() : phonetic.trim() || undefined,
+        audioUrl: isEditing ? audioUrl.trim() : audioUrl.trim() || undefined,
       });
       onClose();
     } catch {

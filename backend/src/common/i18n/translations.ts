@@ -40,6 +40,11 @@ export const translations: Record<string, Record<string, string>> = {
       'Tài khoản chưa được kích hoạt hoặc đang bị tạm khóa! 🔒',
     'error.auth.unauthorized':
       'Phiên đăng nhập không hợp lệ hoặc không có quyền truy cập! 🚫',
+    'error.auth.same_email':
+      'Email mới phải khác với địa chỉ email hiện tại! 📧',
+    'error.auth.session_not_found': 'Không tìm thấy phiên đăng nhập! 🏜️',
+    'error.auth.email_change_not_requested':
+      'Chưa có yêu cầu đổi sang địa chỉ email này! ❌',
 
     'error.word.not_found': 'Không tìm thấy từ vựng',
     'error.word.no_ids': 'Không có ID từ vựng nào được cung cấp',
@@ -60,6 +65,13 @@ export const translations: Record<string, Record<string, string>> = {
       'Mã xác thực mới đã được gửi đến email của bạn! 📧',
     'success.auth.profile_updated': 'Cập nhật hồ sơ thành công! ✨',
     'success.auth.logged_out': 'Đăng xuất thành công! 👋',
+    'success.auth.email_change_requested':
+      'Mã xác thực đã được gửi tới địa chỉ email mới của bạn! 📧',
+    'success.auth.email_changed':
+      'Đổi địa chỉ email thành công! Các thiết bị khác đã được đăng xuất. ✨',
+    'success.auth.session_revoked': 'Đã thu hồi phiên đăng nhập thành công! 🔒',
+    'success.auth.other_sessions_revoked':
+      'Đã đăng xuất tất cả các thiết bị khác thành công! 🔒',
 
     'message.auth.reset_code_masked':
       'Nếu tài khoản tồn tại, mã xác thực đã được tạo! 📬',
@@ -96,13 +108,19 @@ export const translations: Record<string, Record<string, string>> = {
       'Current and new password required! 🔑',
     'error.auth.wrong_current_password': 'Current password is incorrect! ❌',
     'error.auth.nothing_to_update': 'Nothing to update! 🤔',
-    'error.auth.invalid_full_name': 'Full name must be at least 2 characters! ✏️',
+    'error.auth.invalid_full_name':
+      'Full name must be at least 2 characters! ✏️',
     'error.auth.not_admin_access':
       'Access denied. Administrator privileges required! 🚫',
     'error.auth.account_deactivated': 'Your account has been deactivated! 🔒',
     'error.auth.account_inactive':
       'Account is inactive or has been suspended! 🔒',
     'error.auth.unauthorized': 'Unauthorized access! 🚫',
+    'error.auth.same_email':
+      'New email address must be different from your current email! 📧',
+    'error.auth.session_not_found': 'Session not found! 🏜️',
+    'error.auth.email_change_not_requested':
+      'No pending email change request for this address! ❌',
 
     'error.word.not_found': 'Word not found',
     'error.word.no_ids': 'No word IDs provided',
@@ -123,6 +141,13 @@ export const translations: Record<string, Record<string, string>> = {
       'A new verification code has been sent to your email! 📧',
     'success.auth.profile_updated': 'Profile updated successfully! ✨',
     'success.auth.logged_out': 'Logged out successfully! 👋',
+    'success.auth.email_change_requested':
+      'A verification code has been sent to your new email address! 📧',
+    'success.auth.email_changed':
+      'Email address updated! Other sessions have been signed out. ✨',
+    'success.auth.session_revoked': 'Session revoked successfully! 🔒',
+    'success.auth.other_sessions_revoked':
+      'Signed out from all other devices successfully! 🔒',
 
     'message.auth.reset_code_masked':
       'If an account with that email exists, a reset code has been generated! 📬',

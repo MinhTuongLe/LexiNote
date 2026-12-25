@@ -5,7 +5,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 describe('ReviewService', () => {
   let service: ReviewService;
 
-  const mockPrisma: any = {
+  const mockPrisma = {
     word: {
       count: jest.fn(),
       findMany: jest.fn(),
@@ -25,8 +25,11 @@ describe('ReviewService', () => {
       createMany: jest.fn(),
       findMany: jest.fn(),
     },
-    $transaction: jest.fn((cb: any) => cb(mockPrisma)),
+    $transaction: jest.fn(),
   };
+  mockPrisma.$transaction.mockImplementation((cb: (tx: unknown) => unknown) =>
+    cb(mockPrisma),
+  );
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -93,8 +96,8 @@ describe('ReviewService', () => {
           }),
         }),
       );
-      expect(result.repetitions).toBe(0);
-      expect(result.correctCount).toBe(8);
+      expect(result?.repetitions).toBe(0);
+      expect(result?.correctCount).toBe(8);
     });
 
     it('advances SM-2 interval using repetitions and increments both repetitions and correctCount', async () => {
@@ -146,8 +149,8 @@ describe('ReviewService', () => {
           }),
         }),
       );
-      expect(result.interval).toBe(6);
-      expect(result.repetitions).toBe(2);
+      expect(result?.interval).toBe(6);
+      expect(result?.repetitions).toBe(2);
     });
   });
 

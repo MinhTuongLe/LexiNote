@@ -55,10 +55,11 @@ export const RejectModerationModal: React.FC<RejectModerationModalProps> = ({
           <Button variant="outline" size="sm" onClick={onClose} disabled={isLoading}>
             Cancel
           </Button>
-          <Button 
-            variant="destructive" 
-            size="sm" 
-            onClick={handleSubmit} 
+          <Button
+            type="submit"
+            form="reject-moderation-form"
+            variant="destructive"
+            size="sm"
             disabled={isLoading || !reason.trim()}
           >
             {isLoading ? 'Rejecting...' : 'Confirm Reject'}
@@ -66,10 +67,10 @@ export const RejectModerationModal: React.FC<RejectModerationModalProps> = ({
         </>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form id="reject-moderation-form" onSubmit={handleSubmit} className="space-y-4">
         <div className="flex items-center gap-3 p-3 text-sm text-destructive bg-destructive/10 rounded-lg border border-destructive/20">
           <AlertCircle className="h-5 w-5 shrink-0" />
-          <span>This word entry will be marked as REJECTED and archived.</span>
+          <span>This word entry will be marked as REJECTED and removed from the pending queue.</span>
         </div>
 
         <div className="space-y-1.5">

@@ -27,6 +27,7 @@ describe('leaderboard utilities', () => {
 
   it('returns a readable fallback for missing names', () => {
     expect(getInitials('')).toBe('U');
-    expect(getInitials('minh thao')).toBe('MI');
+    expect(getInitials('minh')).toBe('MI');
+    expect(getInitials('minh thao')).toBe('MT');
   });
 });

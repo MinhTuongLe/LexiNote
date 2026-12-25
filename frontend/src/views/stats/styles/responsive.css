@@ -1,0 +1,92 @@
+@media (max-width: 768px) {
+  .performance-hero-grid, 
+  .performance-stats-grid,
+  .performance-mini-row {
+    grid-template-columns: 1fr;
+  }
+
+  .gauge-card {
+    flex-direction: column;
+    text-align: center;
+    gap: 20px;
+  }
+
+  .weak-word-card-v2 {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    text-align: center;
+  }
+
+  .card-actions-v2 {
+    justify-content: center;
+  }
+
+  .activity-top-row {
+    grid-template-columns: 1fr;
+  }
+
+  .activity-main-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .garden-stages-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .types-top-row {
+    grid-template-columns: 1fr;
+  }
+
+  .types-insights-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .growth-path-svg {
+    display: none;
+  }
+  
+  .garden-actions-row {
+    flex-direction: column;
+  }
+  
+  .focus-hero-card {
+    flex-direction: column;
+    text-align: center;
+    gap: 20px;
+  }
+  
+  .focus-header-main {
+    flex-direction: column;
+  }
+
+  .word-main-info span {
+    word-break: break-word;
+  }
+}
+
+@media (max-width: 480px) {
+  .calendar-v2-grid {
+    gap: 4px;
+  }
+  
+  .day-num-text {
+    font-size: clamp(10px, 3vw, 15px);
+  }
+
+  .goal-stats-v2 .current {
+    font-size: 32px;
+  }
+
+  .big-time-display .value {
+    font-size: 36px;
+  }
+  
+  .stats-header-icon {
+    width: 48px;
+    height: 48px;
+  }
+  
+  .stats-header h1 {
+    font-size: 20px;
+  }
+}

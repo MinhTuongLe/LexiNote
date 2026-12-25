@@ -17,7 +17,9 @@ export type WordModerationFilter = 'ALL' | 'APPROVED' | 'PENDING' | 'NEEDS_EDIT'
 
 export function useWords() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const ownerIdParam = searchParams.get('ownerId') ? Number(searchParams.get('ownerId')) : undefined;
+  const rawOwnerId = searchParams.get('ownerId');
+  const parsedOwnerId = rawOwnerId ? Number(rawOwnerId) : NaN;
+  const ownerIdParam = Number.isInteger(parsedOwnerId) && parsedOwnerId > 0 ? parsedOwnerId : undefined;
   const urlSearch = searchParams.get('search') || '';
 
   const [search, setSearch] = useState(urlSearch);
@@ -44,7 +46,7 @@ export function useWords() {
 
   const { data: distinctTypes = [] } = useGetDistinctWordTypesQuery();
 
-  const { data, isLoading } = useGetWordsQuery({
+  const { data, isLoading, isError, error, refetch } = useGetWordsQuery({
     page,
     limit,
     search: debouncedSearch || undefined,
@@ -147,13 +149,16 @@ export function useWords() {
     return resetWordSrs(wordId).unwrap();
   };
 
-  const handleBatchImport = async (rawWords: string) => {
-    return importWordsApi({ rawWords }).unwrap();
+  const handleBatchImport = async (rawWords: string, type?: string) => {
+    return importWordsApi({ rawWords, ...(type ? { type } : {}) }).unwrap();
   };
 
   return {
     words,
     isLoading,
+    isError,
+    error,
+    refetch,
     isImporting,
     search,
     debouncedSearch,

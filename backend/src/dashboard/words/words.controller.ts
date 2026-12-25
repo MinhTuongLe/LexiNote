@@ -79,6 +79,7 @@ export class DashboardWordsController {
       query.search,
       query.type,
       query.ownerId,
+      query.moderationStatus,
     );
     if (query.format === 'json') return words;
 

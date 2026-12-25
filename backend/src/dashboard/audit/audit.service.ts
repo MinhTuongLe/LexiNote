@@ -133,9 +133,7 @@ export class AuditService {
     return {
       data: logs.map((l) => ({
         ...l,
-        createdAt: l.createdAt
-          ? l.createdAt.toString()
-          : Date.now().toString(),
+        createdAt: l.createdAt ? l.createdAt.toString() : Date.now().toString(),
       })),
       meta: {
         total,
@@ -146,7 +144,13 @@ export class AuditService {
     };
   }
 
-  async exportAuditLogs(search?: string, action?: string, targetType?: string) {
+  async exportAuditLogs(
+    search?: string,
+    action?: string,
+    targetType?: string,
+    startDate?: string,
+    endDate?: string,
+  ) {
     const where: Prisma.AuditLogWhereInput = {};
     if (search) {
       where.OR = [
@@ -158,6 +162,20 @@ export class AuditService {
     if (action && action !== 'ALL') where.action = action;
     if (targetType && targetType !== 'ALL') {
       where.targetType = { equals: targetType, mode: 'insensitive' };
+    }
+    if (startDate || endDate) {
+      const createdAtFilter: Prisma.BigIntFilter = {};
+      if (startDate) {
+        const startMs = new Date(`${startDate}T00:00:00.000Z`).getTime();
+        if (!Number.isNaN(startMs)) createdAtFilter.gte = BigInt(startMs);
+      }
+      if (endDate) {
+        const endMs = new Date(`${endDate}T23:59:59.999Z`).getTime();
+        if (!Number.isNaN(endMs)) createdAtFilter.lte = BigInt(endMs);
+      }
+      if (Object.keys(createdAtFilter).length > 0) {
+        where.createdAt = createdAtFilter;
+      }
     }
 
     const logs = await this.prisma.auditLog.findMany({
@@ -181,8 +199,48 @@ export class AuditService {
     }));
   }
 
-  async exportArchiveLogs() {
+  async exportArchiveLogs(search?: string, model?: string) {
+    if (search && search.trim()) {
+      const pattern = `%${search.trim()}%`;
+      const modelCondition =
+        model && model !== 'ALL'
+          ? Prisma.sql`AND LOWER("fromModel") = LOWER(${model})`
+          : Prisma.empty;
+      const rows = await this.prisma.$queryRaw<
+        Array<{
+          id: number;
+          createdAt: bigint | null;
+          fromModel: string | null;
+          originalRecord: unknown;
+          originalRecordId: string | null;
+        }>
+      >`
+        SELECT id, "createdAt", "fromModel", "originalRecord", "originalRecordId"
+        FROM "archive"
+        WHERE (
+          CAST("originalRecord" AS TEXT) ILIKE ${pattern}
+          OR CAST(id AS TEXT) ILIKE ${pattern}
+          OR COALESCE("fromModel", '') ILIKE ${pattern}
+        )
+        ${modelCondition}
+        ORDER BY id DESC
+        LIMIT 10000
+      `;
+      return rows.map((archive) => ({
+        id: archive.id,
+        fromModel: archive.fromModel,
+        originalRecordId: archive.originalRecordId,
+        originalRecord: archive.originalRecord,
+        createdAt: archive.createdAt ? archive.createdAt.toString() : null,
+      }));
+    }
+
+    const where: Prisma.archiveWhereInput = {};
+    if (model && model !== 'ALL') {
+      where.fromModel = { equals: model, mode: 'insensitive' };
+    }
     const archives = await this.prisma.archive.findMany({
+      where,
       orderBy: { id: 'desc' },
       take: 10_000,
     });
@@ -294,6 +352,7 @@ export class AuditService {
     const rawData = record.originalRecord;
     const model = record.fromModel;
     let temporaryPassword: string | undefined;
+    let restoredEmail: string | undefined;
 
     if (model === 'Word') {
       const wordData = rawData as unknown as ArchivedWordPayload;
@@ -345,6 +404,7 @@ export class AuditService {
       }
     } else if (model === 'User') {
       const userData = rawData as unknown as ArchivedUserPayload;
+      restoredEmail = userData.email.toLowerCase().trim();
       temporaryPassword = crypto.randomBytes(12).toString('base64url');
       const restoredPassword = await bcrypt.hash(temporaryPassword, 10);
       try {
@@ -393,6 +453,7 @@ export class AuditService {
     return {
       success: true,
       restoredModel: model,
+      ...(restoredEmail && { restoredEmail }),
       ...(temporaryPassword && { temporaryPassword }),
     };
   }
@@ -403,8 +464,13 @@ export class AuditService {
       deleted = await this.prisma.archive.delete({
         where: { id: archiveId },
       });
-    } catch (error: any) {
-      if (error?.code === 'P2025') {
+    } catch (error: unknown) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        (error as { code?: unknown }).code === 'P2025'
+      ) {
         throw new NotFoundException('Archive record not found.');
       }
       throw error;

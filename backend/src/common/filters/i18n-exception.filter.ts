@@ -14,17 +14,21 @@ import { translations } from '../i18n/translations';
 export class I18nExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(I18nExceptionFilter.name);
 
-  catch(exception: any, host: ArgumentsHost) {
+  catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<FastifyReply>();
     const request = ctx.getRequest<FastifyRequest>();
 
     let status: number = HttpStatus.INTERNAL_SERVER_ERROR;
-    let exceptionResponse: any = { message: 'Internal server error' };
+    let exceptionResponse: string | Record<string, unknown> = {
+      message: 'Internal server error',
+    };
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
-      exceptionResponse = exception.getResponse();
+      const raw = exception.getResponse();
+      exceptionResponse =
+        typeof raw === 'string' ? raw : (raw as Record<string, unknown>);
     } else if (exception instanceof Prisma.PrismaClientKnownRequestError) {
       if (exception.code === 'P2002') {
         status = HttpStatus.CONFLICT;
@@ -47,14 +51,15 @@ export class I18nExceptionFilter implements ExceptionFilter {
       }
     }
 
+    const errorObj = exception instanceof Error ? exception : null;
     if (status >= 500) {
       this.logger.error(
         `[${request.method}] ${request.url} -> ${status}`,
-        exception?.stack || String(exception),
+        errorObj?.stack || String(exception),
       );
     } else {
       this.logger.warn(
-        `[${request.method}] ${request.url} -> ${status}: ${exception?.message || 'Client error'}`,
+        `[${request.method}] ${request.url} -> ${status}: ${errorObj?.message || 'Client error'}`,
       );
     }
 
@@ -66,12 +71,14 @@ export class I18nExceptionFilter implements ExceptionFilter {
 
     const currentDict = translations[lang] || translations['en'];
 
-    let translatedMessage =
-      (exceptionResponse as any).message || exception?.message;
+    let translatedMessage: unknown =
+      (typeof exceptionResponse === 'object' && exceptionResponse !== null
+        ? exceptionResponse.message
+        : exceptionResponse) || errorObj?.message;
 
     if (Array.isArray(translatedMessage)) {
-      translatedMessage = translatedMessage.map(
-        (msg: string) => currentDict[msg] || msg,
+      translatedMessage = translatedMessage.map((msg: unknown) =>
+        typeof msg === 'string' ? currentDict[msg] || msg : msg,
       );
     } else if (typeof translatedMessage === 'string') {
       translatedMessage = currentDict[translatedMessage] || translatedMessage;

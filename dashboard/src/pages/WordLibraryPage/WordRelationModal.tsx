@@ -25,11 +25,29 @@ export const WordRelationModal: React.FC<WordRelationModalProps> = ({
 }) => {
   const [relType, setRelType] = useState<'synonym' | 'antonym' | 'collocation'>('synonym');
   const [relValue, setRelValue] = useState('');
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
-  const handleAdd = async () => {
-    if (!relValue.trim()) return;
-    await onAddRelation(relType, relValue.trim());
-    setRelValue('');
+  const handleAdd = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!relValue.trim() || isLoading) return;
+    try {
+      await onAddRelation(relType, relValue.trim());
+      setRelValue('');
+    } catch {
+      // Error toast is handled by parent
+    }
+  };
+
+  const handleDelete = async (relationId: number) => {
+    if (deletingId !== null) return;
+    setDeletingId(relationId);
+    try {
+      await onDeleteRelation(relationId);
+    } catch {
+      // Error toast is handled by parent
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   const relations = word?.relations || [];
@@ -47,10 +65,11 @@ export const WordRelationModal: React.FC<WordRelationModalProps> = ({
       }
     >
       <div className="space-y-4">
-        <div className="flex gap-2 items-end">
+        <form onSubmit={handleAdd} className="flex gap-2 items-end">
           <div className="w-1/3 space-y-1">
-            <label className="text-[10px] font-semibold text-muted-foreground uppercase">Type</label>
+            <label htmlFor="word-relation-type" className="text-[10px] font-semibold text-muted-foreground uppercase">Type</label>
             <select
+              id="word-relation-type"
               value={relType}
               onChange={(e) => setRelType(e.target.value as 'synonym' | 'antonym' | 'collocation')}
               className="w-full bg-background border border-input rounded-md h-9 px-2 text-xs font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40 shadow-xs"
@@ -61,25 +80,26 @@ export const WordRelationModal: React.FC<WordRelationModalProps> = ({
             </select>
           </div>
           <div className="w-2/3 space-y-1">
-            <label className="text-[10px] font-semibold text-muted-foreground uppercase">Value</label>
+            <label htmlFor="word-relation-value" className="text-[10px] font-semibold text-muted-foreground uppercase">Value</label>
             <div className="flex gap-1">
               <Input
+                id="word-relation-value"
                 value={relValue}
                 onChange={(e) => setRelValue(e.target.value)}
                 placeholder="e.g. chance, luck..."
                 className="h-9 text-xs font-medium text-foreground bg-background"
               />
               <Button
+                type="submit"
                 size="sm"
                 className="h-9 px-3 shrink-0"
-                onClick={handleAdd}
                 disabled={isLoading || !relValue.trim()}
               >
                 <Plus size={14} /> Add
               </Button>
             </div>
           </div>
-        </div>
+        </form>
 
         <div className="pt-2 border-t border-border/60 space-y-2">
           <h4 className="text-xs font-semibold text-foreground flex items-center gap-1.5">
@@ -104,8 +124,11 @@ export const WordRelationModal: React.FC<WordRelationModalProps> = ({
                   <span>{rel.value}</span>
                   <Tooltip content="Remove relation" side="top">
                     <button
-                      onClick={() => onDeleteRelation(rel.id)}
-                      className="ml-1 hover:text-destructive transition-colors cursor-pointer"
+                      type="button"
+                      aria-label={`Remove ${rel.type} ${rel.value}`}
+                      disabled={deletingId === rel.id}
+                      onClick={() => void handleDelete(rel.id)}
+                      className="ml-1 hover:text-destructive transition-colors cursor-pointer disabled:opacity-40"
                     >
                       <X size={12} />
                     </button>

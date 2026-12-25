@@ -47,11 +47,40 @@ const ReModal: React.FC<ModalProps> = ({
     dialogRef.current?.focus();
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      const topId = openModalStack[openModalStack.length - 1];
+      if (topId !== modalId) return;
+
       if (e.key === 'Escape') {
-        const topId = openModalStack[openModalStack.length - 1];
-        if (topId === modalId) {
-          e.stopPropagation();
-          onCloseRef.current();
+        e.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusable = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null);
+
+        if (focusable.length === 0) {
+          e.preventDefault();
+          dialogRef.current.focus();
+          return;
+        }
+
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+
+        if (e.shiftKey) {
+          if (!active || active === first || !dialogRef.current.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (!active || active === last || !dialogRef.current.contains(active)) {
+          e.preventDefault();
+          first.focus();
         }
       }
     };
@@ -88,16 +117,18 @@ const ReModal: React.FC<ModalProps> = ({
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={titleId}
+        aria-labelledby={title ? titleId : undefined}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={`relative w-full ${maxWidthClassName} max-h-[90vh] flex flex-col bg-card text-card-foreground rounded-3xl border border-border/80 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)] animate-in zoom-in-95 fade-in duration-300 outline-none overflow-hidden`}
       >
         <div className="flex items-start justify-between gap-4 p-6 pb-4 shrink-0 border-b border-border/40">
           <div className="min-w-0">
-            <h2 id={titleId} className="text-lg font-bold text-foreground break-words">
-              {title}
-            </h2>
+            {title && (
+              <h2 id={titleId} className="text-lg font-bold text-foreground break-words">
+                {title}
+              </h2>
+            )}
             {description && (
               <p id={descriptionId} className="mt-1 text-xs font-semibold text-muted-foreground">
                 {description}
