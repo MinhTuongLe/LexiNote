@@ -14,6 +14,28 @@ export class ExportAuditQueryDto {
   targetType?: string;
 
   @IsOptional()
+  @IsString()
+  startDate?: string;
+
+  @IsOptional()
+  @IsString()
+  endDate?: string;
+
+  @IsOptional()
+  @IsIn(['csv'])
+  format?: 'csv';
+}
+
+export class ExportArchiveQueryDto {
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @IsOptional()
+  @IsString()
+  model?: string;
+
+  @IsOptional()
   @IsIn(['csv'])
   format?: 'csv';
 }

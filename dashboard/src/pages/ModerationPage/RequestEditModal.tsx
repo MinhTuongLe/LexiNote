@@ -55,9 +55,10 @@ export const RequestEditModal: React.FC<RequestEditModalProps> = ({
           <Button variant="outline" size="sm" onClick={onClose} disabled={isLoading}>
             Cancel
           </Button>
-          <Button 
-            size="sm" 
-            onClick={handleSubmit} 
+          <Button
+            type="submit"
+            form="request-edit-moderation-form"
+            size="sm"
             disabled={isLoading || !note.trim()}
             className="bg-amber-600 hover:bg-amber-700 text-white font-semibold"
           >
@@ -66,7 +67,7 @@ export const RequestEditModal: React.FC<RequestEditModalProps> = ({
         </>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form id="request-edit-moderation-form" onSubmit={handleSubmit} className="space-y-4">
         <div className="flex items-center gap-3 p-3 text-sm text-amber-600 bg-amber-500/10 rounded-lg border border-amber-500/20 dark:text-amber-400">
           <HelpCircle className="h-5 w-5 shrink-0" />
           <span>Status will change to NEEDS_EDIT and the author will be notified to revise their submission.</span>

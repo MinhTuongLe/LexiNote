@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsIn, IsInt, IsOptional, IsString } from 'class-validator';
+import { ModerationStatus } from '@prisma/client';
 
 export class ExportWordsQueryDto {
   @IsOptional()
@@ -22,4 +23,8 @@ export class ExportWordsQueryDto {
   )
   @IsInt()
   ownerId?: number;
+
+  @IsOptional()
+  @IsEnum(ModerationStatus)
+  moderationStatus?: ModerationStatus;
 }

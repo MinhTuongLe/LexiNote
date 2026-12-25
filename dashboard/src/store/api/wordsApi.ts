@@ -105,7 +105,16 @@ export const wordsApi = dashboardApi.injectEndpoints({
       }),
       invalidatesTags: ['Words', 'Stats'],
     }),
-    updateWord: builder.mutation<WordItem, { id: number; data: Partial<WordItem> }>({
+    updateWord: builder.mutation<
+      WordItem,
+      {
+        id: number;
+        data: Pick<
+          Partial<WordItem>,
+          'word' | 'meaningVi' | 'type' | 'example' | 'phonetic' | 'audioUrl'
+        >;
+      }
+    >({
       query: ({ id, data }) => ({
         url: `/words/${id}`,
         method: 'PATCH',
@@ -209,7 +218,13 @@ export const wordsApi = dashboardApi.injectEndpoints({
     }),
     exportWords: builder.query<
       string,
-      { search?: string; type?: string; ownerId?: number; format?: 'csv' | 'json' } | void
+      {
+        search?: string;
+        type?: string;
+        ownerId?: number;
+        moderationStatus?: 'APPROVED' | 'PENDING' | 'REJECTED' | 'NEEDS_EDIT';
+        format?: 'csv' | 'json';
+      } | void
     >({
       query: (params) => ({ url: '/words/export', params: params || undefined, responseHandler: 'text' }),
     }),

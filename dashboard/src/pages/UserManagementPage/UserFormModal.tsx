@@ -123,7 +123,8 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
               </label>
               <Input
                 type="password"
-                placeholder="Auto-generated if empty"
+                minLength={6}
+                placeholder="Min 6 chars (auto-generated if empty)"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="h-10 font-medium text-foreground bg-background"

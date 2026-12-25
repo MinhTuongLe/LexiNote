@@ -77,6 +77,10 @@ export class ManagementController {
       query.isActive,
       query.role,
       query.search,
+      {
+        status: query.status,
+        isEmailVerified: query.isEmailVerified,
+      },
     );
     response.header('Content-Type', 'text/csv; charset=utf-8');
     response.header(

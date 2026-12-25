@@ -40,6 +40,7 @@ const LoginPage: React.FC = () => {
 
   const [mode, setMode] = useState<'login' | 'forgot' | 'reset'>('login');
   const [showPassword, setShowPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [resetToken, setResetToken] = useState('');
@@ -56,7 +57,7 @@ const LoginPage: React.FC = () => {
     setError(null);
     setNotice(null);
     try {
-      const result = await login({ email, password }).unwrap();
+      const result = await login({ email: email.trim(), password }).unwrap();
       dispatch(
         setCredentials({
           user: result.user,
@@ -75,11 +76,23 @@ const LoginPage: React.FC = () => {
     setError(null);
     setNotice(null);
     try {
-      const res = await forgotPassword({ email }).unwrap();
+      const res = await forgotPassword({ email: email.trim() }).unwrap();
       setNotice(res.message || 'If the account exists, a verification code has been sent.');
       setMode('reset');
     } catch (err: unknown) {
       setError(getErrorMessage(err, 'Failed to request password reset code.'));
+    }
+  };
+
+  const handleResendCode = async () => {
+    if (!email.trim() || isRequestingReset) return;
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await forgotPassword({ email: email.trim() }).unwrap();
+      setNotice(res.message || 'A new verification code has been sent.');
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Failed to resend verification code.'));
     }
   };
 
@@ -88,11 +101,16 @@ const LoginPage: React.FC = () => {
     setError(null);
     setNotice(null);
     try {
-      const res = await resetPassword({ email, resetToken, newPassword }).unwrap();
+      const res = await resetPassword({
+        email: email.trim(),
+        resetToken: resetToken.trim(),
+        newPassword,
+      }).unwrap();
       setNotice(res.message || 'Password reset successfully. You can now sign in.');
       setPassword('');
       setResetToken('');
       setNewPassword('');
+      setShowNewPassword(false);
       setMode('login');
     } catch (err: unknown) {
       setError(getErrorMessage(err, 'Failed to reset password.'));
@@ -168,10 +186,11 @@ const LoginPage: React.FC = () => {
             {mode === 'login' && (
               <form onSubmit={handleLogin} className="space-y-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Email Address</label>
+                  <label htmlFor="login-email" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Email Address</label>
                   <div className="relative group">
                     <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={16} />
                     <Input
+                      id="login-email"
                       type="email"
                       required
                       placeholder="admin@lexinote.com"
@@ -184,7 +203,7 @@ const LoginPage: React.FC = () => {
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Password</label>
+                    <label htmlFor="login-password" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Password</label>
                     <button
                       type="button"
                       onClick={() => {
@@ -200,6 +219,7 @@ const LoginPage: React.FC = () => {
                   <div className="relative group">
                     <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={16} />
                     <Input
+                      id="login-password"
                       type={showPassword ? 'text' : 'password'}
                       required
                       placeholder="••••••••"
@@ -235,10 +255,11 @@ const LoginPage: React.FC = () => {
             {mode === 'forgot' && (
               <form onSubmit={handleForgotSubmit} className="space-y-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Admin Email</label>
+                  <label htmlFor="forgot-email" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Admin Email</label>
                   <div className="relative group">
                     <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={16} />
                     <Input
+                      id="forgot-email"
                       type="email"
                       required
                       placeholder="admin@lexinote.com"
@@ -268,11 +289,26 @@ const LoginPage: React.FC = () => {
 
             {mode === 'reset' && (
               <form onSubmit={handleResetSubmit} className="space-y-4">
+                <div className="p-2.5 rounded-lg bg-muted/40 border border-border/60 text-xs flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground truncate">
+                    Resetting: <strong className="text-foreground">{email.trim() || 'Admin account'}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={isRequestingReset}
+                    onClick={() => void handleResendCode()}
+                    className="text-[11px] font-semibold text-primary hover:underline shrink-0 cursor-pointer disabled:opacity-50"
+                  >
+                    {isRequestingReset ? 'Sending...' : 'Resend code'}
+                  </button>
+                </div>
+
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Verification Code</label>
+                  <label htmlFor="reset-token" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Verification Code</label>
                   <div className="relative group">
                     <KeyRound className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
                     <Input
+                      id="reset-token"
                       type="text"
                       required
                       placeholder="6-digit code"
@@ -284,18 +320,27 @@ const LoginPage: React.FC = () => {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">New Password</label>
+                  <label htmlFor="reset-new-password" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">New Password</label>
                   <div className="relative group">
                     <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
                     <Input
-                      type="password"
+                      id="reset-new-password"
+                      type={showNewPassword ? 'text' : 'password'}
                       required
                       minLength={6}
                       placeholder="At least 6 characters"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      className="bg-muted/40 border-border/80 rounded-lg h-10 pl-10 pr-4 text-xs font-medium text-foreground"
+                      className="bg-muted/40 border-border/80 rounded-lg h-10 pl-10 pr-10 text-xs font-medium text-foreground"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword((prev) => !prev)}
+                      aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      {showNewPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
                   </div>
                 </div>
 

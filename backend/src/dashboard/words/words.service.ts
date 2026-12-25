@@ -370,7 +370,12 @@ export class DashboardWordsService {
     };
   }
 
-  async exportWords(search?: string, type?: string, ownerId?: number) {
+  async exportWords(
+    search?: string,
+    type?: string,
+    ownerId?: number,
+    moderationStatus?: ModerationStatus,
+  ) {
     const where: Prisma.WordWhereInput = {};
     if (search) {
       where.OR = [
@@ -381,6 +386,7 @@ export class DashboardWordsService {
     }
     if (type) where.type = this.buildWordTypeFilter(type);
     if (ownerId) where.ownerId = ownerId;
+    if (moderationStatus) where.moderationStatus = moderationStatus;
 
     const words = await this.prisma.word.findMany({
       where,
@@ -484,9 +490,15 @@ export class DashboardWordsService {
         ...(data.word !== undefined && { word: data.word.trim() }),
         ...(data.meaningVi !== undefined && { meaningVi: data.meaningVi }),
         ...(data.type !== undefined && { type: data.type }),
-        ...(data.example !== undefined && { example: data.example }),
-        ...(data.phonetic !== undefined && { phonetic: data.phonetic }),
-        ...(data.audioUrl !== undefined && { audioUrl: data.audioUrl }),
+        ...(data.example !== undefined && {
+          example: data.example.trim() || null,
+        }),
+        ...(data.phonetic !== undefined && {
+          phonetic: data.phonetic.trim() || null,
+        }),
+        ...(data.audioUrl !== undefined && {
+          audioUrl: data.audioUrl.trim() || null,
+        }),
         updatedAt: BigInt(Date.now()),
       },
       include: {
@@ -616,7 +628,9 @@ export class DashboardWordsService {
       where: { id: relationId },
     });
     if (!existing) {
-      throw new NotFoundException(`Word relation with ID ${relationId} not found`);
+      throw new NotFoundException(
+        `Word relation with ID ${relationId} not found`,
+      );
     }
 
     const relation = await this.prisma.$transaction(async (tx) => {

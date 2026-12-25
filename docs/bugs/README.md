@@ -9,7 +9,7 @@ Thư mục này lưu toàn bộ danh sách lỗi, thiếu sót API mapping, vấ
 | File | Phạm vi | Mô tả |
 | --- | --- | --- |
 | [frontend-backlog.md](frontend-backlog.md) | `frontend/` (Client Web) | Báo cáo rà soát đợt 2 theo cấu trúc thư mục `frontend/` (P0–P3). |
-| [frontend-functionality-audit.md](frontend-functionality-audit.md) | `frontend/` ↔ `backend/src/client/` | Các hạng mục còn tồn đọng từ đợt kiểm toán chức năng trước (profile nâng cao & Vitest runner). |
+| [frontend-functionality-audit.md](frontend-functionality-audit.md) | `frontend/` ↔ `backend/src/client/` | Hạng mục mở rộng bảo mật Profile còn tồn đọng từ đợt kiểm toán chức năng trước. |
 | [dashboard-backlog.md](dashboard-backlog.md) | `dashboard/` (Admin Dashboard) | Báo cáo rà soát đợt 2 sau PR #54 theo cấu trúc thư mục `dashboard/` (P0–P3). |
 | [backend-backlog.md](backend-backlog.md) | `backend/` (NestJS + Prisma API) | Báo cáo rà soát bảo mật, toàn vẹn dữ liệu, logic, hiệu năng & tooling toàn bộ `backend/` (P0–P3). |
 
@@ -25,6 +25,6 @@ Thư mục này lưu toàn bộ danh sách lỗi, thiếu sót API mapping, vấ
    - `P2` — Medium: Không đồng nhất UI/CSS, thiếu i18n, thiếu accessibility cơ bản.
    - `P3` — Low: Dọn nợ kỹ thuật, refactor, tối ưu bổ sung.
 2. **Nhãn phân loại:** `[Security]` · `[Data-Integrity]` · `[API/Mapping]` · `[Logic/Bug]` · `[Error-Handling]` · `[UI-Only/Hardcode]` · `[No-Op]` · `[Missing-Feature]` · `[UI/Overflow]` · `[CSS/Consistency]` · `[Performance]` · `[Hardcode/i18n]` · `[A11y/UX]` · `[Tooling]`.
-3. **Khi fix xong một task:**
-   - Đánh dấu `[x]` hoặc xóa trực tiếp khỏi backlog sau khi đã verify.
+3. **Khi fix xong một task (đã code + test logic/script/e2e & verify UI nếu có):**
+   - **Xóa hẳn** task đó khỏi file backlog (không giữ lại mục `[x]`) để backlog luôn gọn và chỉ chứa các việc chưa làm.
    - Nếu toàn bộ mục trong một file backlog đã hoàn thành, xóa file đó và cập nhật lại bảng ở file này.

@@ -66,8 +66,7 @@ export class I18nExceptionFilter implements ExceptionFilter {
 
     const currentDict = translations[lang] || translations['en'];
 
-    let translatedMessage =
-      (exceptionResponse as any).message || exception?.message;
+    let translatedMessage = exceptionResponse?.message || exception?.message;
 
     if (Array.isArray(translatedMessage)) {
       translatedMessage = translatedMessage.map(

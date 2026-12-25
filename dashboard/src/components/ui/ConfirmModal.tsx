@@ -6,7 +6,7 @@ import { Button } from './button';
 interface ConfirmModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: () => void | Promise<void>;
+  onConfirm: () => boolean | void | Promise<boolean | void>;
   title: string;
   description: string;
   confirmText?: string;
@@ -39,15 +39,21 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
   };
 
   const handleConfirm = async () => {
-    await onConfirm();
-    onClose();
+    try {
+      const result = await onConfirm();
+      if (result !== false) {
+        onClose();
+      }
+    } catch {
+      // Keep modal open when onConfirm fails; caller handles error feedback
+    }
   };
 
   return (
     <ReModal
       isOpen={isOpen}
       onClose={onClose}
-      title=""
+      title={title}
       footer={
         <div className="flex items-center gap-2.5 w-full justify-end">
           <Button variant="outline" size="sm" onClick={onClose} disabled={isLoading}>
@@ -64,14 +70,11 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
         </div>
       }
     >
-      <div className="flex items-start gap-4 pt-2">
+      <div className="flex items-start gap-4">
         <div className="p-3 rounded-2xl bg-muted/60 border border-border/60 shrink-0">
           {iconMap[variant]}
         </div>
-        <div>
-          <h3 className="text-base font-bold text-foreground tracking-tight">{title}</h3>
-          <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">{description}</p>
-        </div>
+        <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{description}</p>
       </div>
     </ReModal>
   );

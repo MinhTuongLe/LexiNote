@@ -3,7 +3,6 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
 import { ModerationStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -311,7 +310,9 @@ export class ReviewService {
 
       const reps = r.repetitions ?? r.correctCount ?? 0;
       const hasBeenReviewed =
-        r.lastReviewed !== null || r.correctCount > 0 || (r.wrongCount ?? 0) > 0;
+        r.lastReviewed !== null ||
+        r.correctCount > 0 ||
+        (r.wrongCount ?? 0) > 0;
 
       if (reps >= 4 && r.interval >= 14) {
         masteredCount++;

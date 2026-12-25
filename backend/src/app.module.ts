@@ -13,8 +13,8 @@ import { ManagementModule } from './dashboard/management/management.module';
 import { DashboardAuthModule } from './dashboard/auth/dashboard-auth.module';
 import { DashboardWordsModule } from './dashboard/words/words.module';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
-import { PrismaService } from './prisma/prisma.service';
 import { DashboardConfigModule } from './dashboard/config/dashboard-config.module';
+import { DashboardConfigService } from './dashboard/config/config.service';
 import { AuditModule } from './dashboard/audit/audit.module';
 import { ModerationModule } from './dashboard/moderation/moderation.module';
 import { AchievementModule } from './client/achievement/achievement.module';
@@ -52,20 +52,19 @@ import { MailModule } from './common/mail/mail.module';
     DeckAdminModule,
     MetaModule,
     ThrottlerModule.forRootAsync({
-      imports: [PrismaModule],
-      inject: [PrismaService],
-      useFactory: async (prisma: PrismaService) => {
-        const config = await (
-          prisma as PrismaService & {
-            systemConfig?: {
-              findUnique: (
-                args: unknown,
-              ) => Promise<{ rateLimit?: number } | null>;
-            };
-          }
-        ).systemConfig?.findUnique({ where: { id: 1 } });
-        return [{ ttl: 60000, limit: config?.rateLimit ?? 100 }];
-      },
+      imports: [DashboardConfigModule],
+      inject: [DashboardConfigService],
+      useFactory: (configService: DashboardConfigService) => ({
+        throttlers: [
+          {
+            ttl: 60000,
+            limit: async () => {
+              const flags = await configService.getRuntimeFlags();
+              return flags.rateLimit;
+            },
+          },
+        ],
+      }),
     }),
     RouterModule.register([
       {

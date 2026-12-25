@@ -26,12 +26,20 @@ const PageLoader: React.FC = () => (
   </div>
 );
 
-const ProtectedRoute: React.FC = () => {
+const isAuthRejection = (error: unknown): boolean => {
+  if (!error || typeof error !== 'object' || !('status' in error)) return false;
+  const status = (error as { status?: unknown }).status;
+  return status === 401 || status === 403;
+};
+
+export const ProtectedRoute: React.FC = () => {
   const dispatch = useDispatch();
   const { isAuthenticated, user, token } = useSelector((state: RootState) => state.auth);
-  const { data: meData, isError, isLoading } = useGetMeQuery(undefined, {
+  const { data: meData, isError, error, isLoading, refetch } = useGetMeQuery(undefined, {
     skip: !isAuthenticated || !token,
   });
+
+  const authRejected = isError && isAuthRejection(error);
 
   useEffect(() => {
     if (meData) {
@@ -45,25 +53,69 @@ const ProtectedRoute: React.FC = () => {
   }, [meData, dispatch]);
 
   useEffect(() => {
-    if (isError) {
+    if (authRejected) {
       dispatch(logout());
       dispatch(dashboardApi.util.resetApiState());
     }
-  }, [isError, dispatch]);
+  }, [authRejected, dispatch]);
 
-  if (!isAuthenticated || !token) {
+  if (!isAuthenticated || !token || authRejected) {
     return <Navigate to="/login" replace />;
   }
 
-  if (user?.role && user.role !== 'ADMIN') {
+  const effectiveRole = meData?.role ?? user?.role;
+  if (effectiveRole && effectiveRole !== 'ADMIN') {
     return <Navigate to="/login" replace />;
   }
 
-  if (isLoading && !user) {
+  if (isLoading && effectiveRole !== 'ADMIN') {
     return <PageLoader />;
   }
 
-  return <Outlet />;
+  if (isError && effectiveRole !== 'ADMIN') {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-background">
+        <div className="max-w-md w-full rounded-xl border border-border bg-card p-6 text-center space-y-4 shadow-xs">
+          <h2 className="text-base font-bold text-foreground">Unable to verify administrator session</h2>
+          <p className="text-xs text-muted-foreground">
+            The dashboard could not reach the API server. Your local session has been preserved.
+          </p>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="inline-flex items-center justify-center rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 cursor-pointer"
+          >
+            Retry Connection
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (effectiveRole !== 'ADMIN') {
+    return <Navigate to="/login" replace />;
+  }
+
+  return (
+    <>
+      {isError && (
+        <div
+          role="alert"
+          className="bg-amber-500/10 border-b border-amber-500/30 px-4 py-2 text-xs text-amber-700 dark:text-amber-300 flex items-center justify-center gap-3"
+        >
+          <span>Connection issue while refreshing your admin session.</span>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="underline font-semibold hover:text-amber-900 dark:hover:text-amber-100 cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+      <Outlet />
+    </>
+  );
 };
 
 const RootRedirect: React.FC = () => {

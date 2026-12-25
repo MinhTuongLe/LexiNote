@@ -53,4 +53,4 @@ docs/
    - Backend có đồ thị tri thức tại `backend/graphify-out/`. Xem rule tại `.agents/rules/graphify.md` và cập nhật graph nếu chỉnh sửa code.
 4. **Cập nhật backlog lỗi (`docs/bugs/`):**
    - Khi phát hiện bug mới → ghi vào file tương ứng trong `docs/bugs/`.
-   - Khi đã fix & verify → xóa mục đã xong (hoặc đánh dấu `[x]` rồi dọn theo đợt) để backlog luôn phản ánh đúng hiện trạng.
+   - Khi đã code + test logic (script/unit/e2e) & verify xong → **xóa hẳn** mục đó khỏi backlog (không để lại `[x]`) để backlog luôn gọn và phản ánh đúng các việc chưa làm.

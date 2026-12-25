@@ -70,8 +70,10 @@ const AuditLogPage: React.FC = () => {
   const urlSearch = searchParams.get('search') || '';
 
   const [activeTab, setActiveTab] = useState<'audit' | 'archive'>('audit');
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(20);
+  const [auditPage, setAuditPage] = useState(1);
+  const [auditLimit, setAuditLimit] = useState(20);
+  const [archivePage, setArchivePage] = useState(1);
+  const [archiveLimit, setArchiveLimit] = useState(20);
   const [searchInput, setSearchInput] = useState(urlSearch);
   const [debouncedSearch, setDebouncedSearch] = useState(urlSearch);
   const [prevUrlSearch, setPrevUrlSearch] = useState(urlSearch);
@@ -90,13 +92,13 @@ const AuditLogPage: React.FC = () => {
     setPrevUrlSearch(urlSearch);
     setSearchInput(urlSearch);
     setDebouncedSearch(urlSearch);
-    setPage(1);
+    setAuditPage(1);
   }
 
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchInput.trim());
-      setPage(1);
+      setAuditPage(1);
     }, 300);
     return () => clearTimeout(timer);
   }, [searchInput]);
@@ -105,10 +107,12 @@ const AuditLogPage: React.FC = () => {
     data: auditData,
     isLoading: isAuditLoading,
     isFetching: isAuditFetching,
+    isError: isAuditError,
+    error: auditError,
     refetch: refetchAudit,
   } = useGetAuditLogsQuery({
-    page,
-    limit,
+    page: auditPage,
+    limit: auditLimit,
     search: debouncedSearch || undefined,
     action: actionFilter,
     targetType: targetFilter,
@@ -121,10 +125,12 @@ const AuditLogPage: React.FC = () => {
     data: archiveData,
     isLoading: isArchiveLoading,
     isFetching: isArchiveFetching,
+    isError: isArchiveError,
+    error: archiveError,
     refetch: refetchArchive,
   } = useGetArchiveLogsQuery({
-    page: activeTab === 'archive' ? page : 1,
-    limit: activeTab === 'archive' ? limit : 1,
+    page: activeTab === 'archive' ? archivePage : 1,
+    limit: activeTab === 'archive' ? archiveLimit : 1,
   });
 
   const logs = auditData?.data || [];
@@ -178,6 +184,8 @@ const AuditLogPage: React.FC = () => {
           search: debouncedSearch || undefined,
           action: actionFilter,
           targetType: targetFilter,
+          startDate: startDate || undefined,
+          endDate: endDate || undefined,
         }).unwrap();
         downloadTextFile(csv, 'lexinote_audit_logs');
         toast.success('Audit Logs Downloaded', 'Exported the filtered audit logs to CSV.');
@@ -232,10 +240,7 @@ const AuditLogPage: React.FC = () => {
                 ? 'border-primary text-primary font-bold'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
-            onClick={() => {
-              setActiveTab('audit');
-              setPage(1);
-            }}
+            onClick={() => setActiveTab('audit')}
           >
             <ShieldCheck size={16} /> Audit Trail ({auditMeta.total})
           </button>
@@ -246,10 +251,7 @@ const AuditLogPage: React.FC = () => {
                 ? 'border-primary text-primary font-bold'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
-            onClick={() => {
-              setActiveTab('archive');
-              setPage(1);
-            }}
+            onClick={() => setActiveTab('archive')}
           >
             <Database size={16} /> Archived Records ({archiveMeta.total})
           </button>
@@ -266,7 +268,7 @@ const AuditLogPage: React.FC = () => {
       </div>
 
       {activeTab === 'audit' && (
-        <Card className="border-border/60 bg-card shadow-xs overflow-hidden">
+        <Card className="border-border/60 bg-card shadow-xs overflow-hidden py-0 gap-0">
           <div className="p-4 border-b border-border/60 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="relative max-w-sm w-full group">
@@ -285,7 +287,7 @@ const AuditLogPage: React.FC = () => {
                   value={actionFilter}
                   onChange={(e) => {
                     setActionFilter(e.target.value);
-                    setPage(1);
+                    setAuditPage(1);
                   }}
                   className="bg-muted/40 border border-border/80 rounded-lg h-9 px-3 text-xs font-medium text-foreground focus:outline-none"
                 >
@@ -302,7 +304,7 @@ const AuditLogPage: React.FC = () => {
                   value={targetFilter}
                   onChange={(e) => {
                     setTargetFilter(e.target.value);
-                    setPage(1);
+                    setAuditPage(1);
                   }}
                   className="bg-muted/40 border border-border/80 rounded-lg h-9 px-3 text-xs font-medium text-foreground focus:outline-none"
                 >
@@ -324,7 +326,7 @@ const AuditLogPage: React.FC = () => {
                 value={startDate}
                 onChange={(e) => {
                   setStartDate(e.target.value);
-                  setPage(1);
+                  setAuditPage(1);
                 }}
                 className="h-8 w-36 text-xs bg-muted/30"
               />
@@ -335,7 +337,7 @@ const AuditLogPage: React.FC = () => {
                 value={endDate}
                 onChange={(e) => {
                   setEndDate(e.target.value);
-                  setPage(1);
+                  setAuditPage(1);
                 }}
                 className="h-8 w-36 text-xs bg-muted/30"
               />
@@ -346,7 +348,7 @@ const AuditLogPage: React.FC = () => {
                   onClick={() => {
                     setStartDate('');
                     setEndDate('');
-                    setPage(1);
+                    setAuditPage(1);
                   }}
                 >
                   Reset Dates
@@ -370,6 +372,18 @@ const AuditLogPage: React.FC = () => {
               <TableBody className="divide-y divide-border/60">
                 {isAuditLoading ? (
                   <AuditTableSkeleton rows={5} />
+                ) : isAuditError ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="h-32 text-center">
+                      <div role="alert" className="flex flex-col items-center justify-center gap-2 text-xs">
+                        <p className="font-semibold text-destructive">Failed to load audit logs</p>
+                        <p className="text-muted-foreground">{getErrorMessage(auditError, 'Could not fetch audit trail.')}</p>
+                        <Button size="xs" variant="outline" onClick={() => void refetchAudit()}>
+                          Retry
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
                 ) : logs.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={6} className="h-32 text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -417,21 +431,21 @@ const AuditLogPage: React.FC = () => {
           </div>
 
           <Pagination
-            page={page}
+            page={auditPage}
             totalPages={auditMeta.totalPages}
-            onPageChange={setPage}
+            onPageChange={setAuditPage}
             totalItems={auditMeta.total}
-            limit={limit}
+            limit={auditLimit}
             onLimitChange={(nextLimit) => {
-              setLimit(nextLimit);
-              setPage(1);
+              setAuditLimit(nextLimit);
+              setAuditPage(1);
             }}
           />
         </Card>
       )}
 
       {activeTab === 'archive' && (
-        <Card className="border-border/60 bg-card shadow-xs overflow-hidden">
+        <Card className="border-border/60 bg-card shadow-xs overflow-hidden py-0 gap-0">
           <div className="overflow-x-auto">
             <Table>
               <TableHeader className="bg-muted/30">
@@ -444,7 +458,19 @@ const AuditLogPage: React.FC = () => {
               </TableHeader>
               <TableBody className="divide-y divide-border/60">
                 {isArchiveLoading ? (
-                  <AuditTableSkeleton rows={3} />
+                  <AuditTableSkeleton rows={3} columns={4} />
+                ) : isArchiveError ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="h-32 text-center">
+                      <div role="alert" className="flex flex-col items-center justify-center gap-2 text-xs">
+                        <p className="font-semibold text-destructive">Failed to load archived records</p>
+                        <p className="text-muted-foreground">{getErrorMessage(archiveError, 'Could not fetch archive logs.')}</p>
+                        <Button size="xs" variant="outline" onClick={() => void refetchArchive()}>
+                          Retry
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
                 ) : archives.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={4} className="h-32 text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -484,14 +510,14 @@ const AuditLogPage: React.FC = () => {
           </div>
 
           <Pagination
-            page={page}
+            page={archivePage}
             totalPages={archiveMeta.totalPages}
-            onPageChange={setPage}
+            onPageChange={setArchivePage}
             totalItems={archiveMeta.total}
-            limit={limit}
+            limit={archiveLimit}
             onLimitChange={(nextLimit) => {
-              setLimit(nextLimit);
-              setPage(1);
+              setArchiveLimit(nextLimit);
+              setArchivePage(1);
             }}
           />
         </Card>

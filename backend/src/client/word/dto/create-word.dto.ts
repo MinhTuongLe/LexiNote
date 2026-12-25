@@ -42,7 +42,9 @@ export class CreateWordDto {
 
   @ApiPropertyOptional()
   @IsOptional()
-  @ValidateIf((_, value) => value !== undefined && value !== null && value !== '')
+  @ValidateIf(
+    (_, value) => value !== undefined && value !== null && value !== '',
+  )
   @IsString()
   @MaxLength(500)
   @IsUrl(

@@ -59,6 +59,9 @@ const WordLibraryPage: React.FC = () => {
   const {
     words,
     isLoading,
+    isError,
+    error,
+    refetch,
     isImporting,
     search,
     debouncedSearch,
@@ -240,6 +243,7 @@ const WordLibraryPage: React.FC = () => {
       toast.success('SRS Progress Reset', `SRS metrics for "${editingWord.word}" reset to New.`);
     } catch (err: unknown) {
       toast.error('Reset Failed', getErrorMessage(err, 'Could not reset SRS review progress.'));
+      return false;
     } finally {
       setIsProcessing(false);
     }
@@ -255,6 +259,7 @@ const WordLibraryPage: React.FC = () => {
       toast.success('Word Removed', `"${editingWord.word}" archived and removed from registry.`);
     } catch (err: unknown) {
       toast.error('Delete Failed', getErrorMessage(err, 'Registry constraint prevented removal.'));
+      return false;
     } finally {
       setIsProcessing(false);
     }
@@ -290,9 +295,9 @@ const WordLibraryPage: React.FC = () => {
     }
   };
 
-  const onConfirmBatch = async (rawWords: string) => {
+  const onConfirmBatch = async (rawWords: string, defaultType?: string) => {
     try {
-      const res = await handleBatchImport(rawWords);
+      const res = await handleBatchImport(rawWords, defaultType);
       const imported = res?.importedCount ?? 0;
       const skipped = res?.skippedCount ?? 0;
       const skippedMsg = skipped > 0 ? ` (${skipped} duplicates skipped)` : '';
@@ -314,6 +319,7 @@ const WordLibraryPage: React.FC = () => {
         search: debouncedSearch || undefined,
         type: type === 'all' ? undefined : type,
         ownerId,
+        moderationStatus: moderationStatus === 'ALL' ? undefined : moderationStatus,
         format,
       }).unwrap();
       downloadTextFile(
@@ -378,7 +384,10 @@ const WordLibraryPage: React.FC = () => {
           <Button
             size="xs"
             variant="ghost"
-            onClick={() => setOwnerId(undefined)}
+            onClick={() => {
+              setOwnerId(undefined);
+              setSelectedWordIds([]);
+            }}
             className="h-6 px-2 text-primary hover:bg-primary/20 gap-1"
           >
             <X size={12} /> Clear Filter
@@ -521,7 +530,10 @@ const WordLibraryPage: React.FC = () => {
                 <Input
                   placeholder="Search vocabulary by keyword, definition, or example..."
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setSelectedWordIds([]);
+                  }}
                   className="pl-9 h-10 bg-muted/20 border-border/60 text-xs font-medium text-foreground focus-visible:ring-1 focus-visible:ring-primary"
                 />
               </div>
@@ -560,6 +572,19 @@ const WordLibraryPage: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {isLoading ? (
               <WordCardSkeleton count={4} />
+            ) : isError ? (
+              <div
+                role="alert"
+                className="col-span-full bg-destructive/5 border border-destructive/30 rounded-xl p-10 text-center space-y-2 text-xs"
+              >
+                <p className="font-semibold text-destructive">Failed to load vocabulary library</p>
+                <p className="text-muted-foreground">
+                  {getErrorMessage(error, 'Could not fetch vocabulary entries from the server.')}
+                </p>
+                <Button size="xs" variant="outline" onClick={() => void refetch()}>
+                  Retry
+                </Button>
+              </div>
             ) : words.length === 0 ? (
               <div className="col-span-full bg-card border border-border/60 rounded-xl p-12 text-center text-muted-foreground text-xs">
                 No vocabulary records matched your filter criteria.
@@ -622,7 +647,10 @@ const WordLibraryPage: React.FC = () => {
                               <User size={12} />
                               <button
                                 type="button"
-                                onClick={() => setOwnerId(word.ownerId)}
+                                onClick={() => {
+                                  setOwnerId(word.ownerId);
+                                  setSelectedWordIds([]);
+                                }}
                                 className="hover:underline hover:text-foreground cursor-pointer"
                               >
                                 Owner #{word.ownerId} ({word.owner?.fullName || 'User'})
@@ -631,7 +659,7 @@ const WordLibraryPage: React.FC = () => {
                           </div>
                         </div>
 
-                        <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity shrink-0">
+                        <div className="flex gap-1 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-within:opacity-100 transition-opacity shrink-0">
                           <Tooltip content="Transfer Word Ownership" side="top">
                             <Button
                               variant="ghost"

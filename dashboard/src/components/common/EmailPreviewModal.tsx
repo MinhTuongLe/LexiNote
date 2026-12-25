@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { X, Mail, ShieldCheck, KeyRound, Lock, RefreshCw, UserPlus, AlertTriangle, Trash2, Award, Zap } from 'lucide-react';
+import { ShieldCheck, KeyRound, Lock, RefreshCw, UserPlus, AlertTriangle, Trash2, Award, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import ReModal from '@/components/ui/ReModal';
 import { useGetMailPreviewQuery } from '@/store/api/usersApi';
+import { getErrorMessage } from '@/utils/errors';
 
 export type TemplateType =
   | 'verification'
@@ -62,19 +64,7 @@ export const EmailPreviewModal: React.FC<EmailPreviewModalProps> = ({
     return () => clearTimeout(timer);
   }, [fullName, sampleCode]);
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-    }
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen, onClose]);
-
-  const { data: previewData, isLoading } = useGetMailPreviewQuery(
+  const { data: previewData, isLoading, isError, error, refetch } = useGetMailPreviewQuery(
     {
       type: templateType,
       fullName: debouncedFullName.trim() || 'Sample User',
@@ -82,8 +72,6 @@ export const EmailPreviewModal: React.FC<EmailPreviewModalProps> = ({
     },
     { skip: !isOpen }
   );
-
-  if (!isOpen) return null;
 
   const htmlContent = previewData?.html || '';
   const subject = previewData?.subject || '';
@@ -101,44 +89,26 @@ export const EmailPreviewModal: React.FC<EmailPreviewModalProps> = ({
   ];
 
   return (
-    <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-md p-3 sm:p-6 animate-in fade-in duration-200"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Email Template Preview Center"
-    >
-      <div
-        className="bg-background border border-border w-full max-w-[1240px] h-[92vh] max-h-[940px] rounded-2xl shadow-2xl overflow-hidden flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-muted/30">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-primary/10 text-primary">
-              <Mail className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
-                Email Preview Center
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                Inspect live responsive HTML email templates across all 9 system notification flows
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close Email Preview"
-            className="p-2 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted/80 transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+    <ReModal
+      isOpen={isOpen}
+      onClose={onClose}
+      maxWidthClassName="max-w-5xl"
+      title="Email Preview Center"
+      description="Inspect live responsive HTML email templates across all 9 system notification flows"
+      footer={
+        <div className="flex items-center justify-between w-full gap-4">
+          <span className="text-xs text-muted-foreground">
+            Rendered using production HTML email templates compatible with Gmail, Outlook, and Apple Mail.
+          </span>
+          <Button variant="outline" onClick={onClose} size="sm" className="rounded-xl shrink-0">
+            Close Preview
+          </Button>
         </div>
-
+      }
+    >
+      <div className="space-y-4">
         {/* Template Controls */}
-        <div className="p-4 border-b border-border bg-muted/10 space-y-3">
+        <div className="space-y-3">
           <div className="flex flex-wrap gap-1.5">
             {templateTabs.map((tab) => {
               const Icon = tab.icon;
@@ -163,8 +133,11 @@ export const EmailPreviewModal: React.FC<EmailPreviewModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
             <div>
-              <label className="text-xs font-medium text-muted-foreground mb-1 block">Sample Recipient Name</label>
+              <label htmlFor="mail-preview-name" className="text-xs font-medium text-muted-foreground mb-1 block">
+                Sample Recipient Name
+              </label>
               <Input
+                id="mail-preview-name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Enter recipient name..."
@@ -172,8 +145,11 @@ export const EmailPreviewModal: React.FC<EmailPreviewModalProps> = ({
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-muted-foreground mb-1 block">Sample Recipient Email</label>
+              <label htmlFor="mail-preview-email" className="text-xs font-medium text-muted-foreground mb-1 block">
+                Sample Recipient Email
+              </label>
               <Input
+                id="mail-preview-email"
                 type="email"
                 value={recipientEmail}
                 onChange={(e) => setRecipientEmail(e.target.value)}
@@ -182,8 +158,11 @@ export const EmailPreviewModal: React.FC<EmailPreviewModalProps> = ({
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-muted-foreground mb-1 block">Sample OTP / Temporary Password</label>
+              <label htmlFor="mail-preview-code" className="text-xs font-medium text-muted-foreground mb-1 block">
+                Sample OTP / Temporary Password
+              </label>
               <Input
+                id="mail-preview-code"
                 value={sampleCode}
                 onChange={(e) => setSampleCode(e.target.value)}
                 placeholder="6-digit code / password..."
@@ -194,10 +173,12 @@ export const EmailPreviewModal: React.FC<EmailPreviewModalProps> = ({
         </div>
 
         {/* Email Client Inbox Frame Simulation */}
-        <div className="flex-1 overflow-hidden bg-slate-900/5 dark:bg-slate-950 p-4 flex flex-col">
+        <div className="bg-slate-900/5 dark:bg-slate-950 p-3 rounded-xl flex flex-col">
           <div className="bg-background border border-border rounded-t-xl p-3 border-b space-y-1 text-xs">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-foreground truncate max-w-md">{subject || 'Loading subject...'}</span>
+              <span className="font-semibold text-foreground truncate max-w-md">
+                {isError ? 'Preview unavailable' : subject || 'Loading subject...'}
+              </span>
               <span className="text-[11px] text-muted-foreground font-mono shrink-0">Preview Mode</span>
             </div>
             <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
@@ -206,31 +187,34 @@ export const EmailPreviewModal: React.FC<EmailPreviewModalProps> = ({
             </div>
           </div>
 
-          <div className="flex-1 bg-white border-x border-b border-border rounded-b-xl overflow-hidden relative">
-            {isLoading ? (
+          <div className="h-[460px] bg-white border-x border-b border-border rounded-b-xl overflow-hidden relative">
+            {isLoading && (
               <div className="absolute inset-0 flex items-center justify-center bg-white/80 z-10">
                 <RefreshCw className="w-6 h-6 animate-spin text-primary" />
               </div>
-            ) : null}
-            <iframe
-              title="Email Template Preview"
-              srcDoc={htmlContent}
-              className="w-full h-full border-0"
-              sandbox="allow-same-origin"
-            />
+            )}
+            {isError ? (
+              <div role="alert" className="h-full flex flex-col items-center justify-center gap-2 p-6 text-center text-xs bg-card">
+                <AlertTriangle className="w-6 h-6 text-destructive" />
+                <p className="font-semibold text-destructive">Failed to render email template</p>
+                <p className="text-muted-foreground max-w-sm">
+                  {getErrorMessage(error, 'Could not fetch rendered HTML from the server.')}
+                </p>
+                <Button size="xs" variant="outline" onClick={() => void refetch()}>
+                  Retry
+                </Button>
+              </div>
+            ) : (
+              <iframe
+                title="Email Template Preview"
+                srcDoc={htmlContent}
+                className="w-full h-full border-0"
+                sandbox=""
+              />
+            )}
           </div>
         </div>
-
-        {/* Modal Footer */}
-        <div className="px-6 py-3 border-t border-border bg-muted/30 flex items-center justify-between">
-          <span className="text-xs text-muted-foreground">
-            Rendered using production HTML email templates compatible with Gmail, Outlook, and Apple Mail.
-          </span>
-          <Button variant="outline" onClick={onClose} size="sm" className="rounded-xl">
-            Close Preview
-          </Button>
-        </div>
       </div>
-    </div>
+    </ReModal>
   );
 };

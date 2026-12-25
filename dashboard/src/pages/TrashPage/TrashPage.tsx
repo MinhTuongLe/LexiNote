@@ -12,6 +12,8 @@ import {
   Download,
   CheckSquare,
   Square,
+  Copy,
+  KeyRound,
 } from 'lucide-react';
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -70,6 +72,9 @@ const TrashPage: React.FC = () => {
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
   const [bulkAction, setBulkAction] = useState<'restore' | 'delete' | null>(null);
   const [isBulkRunning, setIsBulkRunning] = useState(false);
+  const [restoredCredentials, setRestoredCredentials] = useState<
+    Array<{ email: string; temporaryPassword: string }>
+  >([]);
 
   if (urlSearch !== prevUrlSearch) {
     setPrevUrlSearch(urlSearch);
@@ -87,7 +92,7 @@ const TrashPage: React.FC = () => {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const { data, isLoading, isFetching, refetch } = useGetArchiveLogsQuery({
+  const { data, isLoading, isFetching, isError, error, refetch } = useGetArchiveLogsQuery({
     page,
     limit,
     search: debouncedSearch || undefined,
@@ -115,23 +120,40 @@ const TrashPage: React.FC = () => {
     }
   };
 
+  const copyToClipboard = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success('Copied', `${label} copied to clipboard.`);
+    } catch {
+      toast.error('Copy Failed', 'Could not write to clipboard. Please copy manually.');
+    }
+  };
+
   const confirmRestore = async () => {
     if (!restoreConfirmRecord) return;
     const id = restoreConfirmRecord.id;
+    const fallbackEmail =
+      String((restoreConfirmRecord.originalRecord as Record<string, unknown> | undefined)?.email || `Archive #${id}`);
     setProcessingId(id);
     try {
       const res = await restoreRecord(id).unwrap();
-      const passwordHint = res?.temporaryPassword
-        ? ` Temporary password: ${res.temporaryPassword}`
-        : '';
+      if (res?.temporaryPassword) {
+        setRestoredCredentials([
+          {
+            email: res.restoredEmail || fallbackEmail,
+            temporaryPassword: res.temporaryPassword,
+          },
+        ]);
+      }
       toast.success(
         'Record Restored',
-        `Archived ${res?.restoredModel || 'item'} re-inserted into active database.${passwordHint}`
+        `Archived ${res?.restoredModel || 'item'} re-inserted into active database.`
       );
       setSelectedIds((prev) => prev.filter((x) => x !== id));
       setRestoreConfirmRecord(null);
     } catch (err: unknown) {
       toast.error('Restore Failed', getErrorMessage(err, 'Could not restore archived record.'));
+      return false;
     } finally {
       setProcessingId(null);
     }
@@ -148,6 +170,7 @@ const TrashPage: React.FC = () => {
       toast.info('Permanently Erased', 'Archive entry purged.');
     } catch (err: unknown) {
       toast.error('Purge Failed', getErrorMessage(err, 'Could not delete archive entry.'));
+      return false;
     } finally {
       setProcessingId(null);
     }
@@ -158,11 +181,22 @@ const TrashPage: React.FC = () => {
     setIsBulkRunning(true);
     let succeeded = 0;
     let failed = 0;
+    const collectedCredentials: Array<{ email: string; temporaryPassword: string }> = [];
     try {
       for (const id of selectedIds) {
         try {
           if (bulkAction === 'restore') {
-            await restoreRecord(id).unwrap();
+            const target = archives.find((a) => a.id === id);
+            const fallbackEmail = String(
+              (target?.originalRecord as Record<string, unknown> | undefined)?.email || `Archive #${id}`
+            );
+            const res = await restoreRecord(id).unwrap();
+            if (res?.temporaryPassword) {
+              collectedCredentials.push({
+                email: res.restoredEmail || fallbackEmail,
+                temporaryPassword: res.temporaryPassword,
+              });
+            }
           } else {
             await deleteRecord(id).unwrap();
           }
@@ -173,6 +207,9 @@ const TrashPage: React.FC = () => {
       }
       setSelectedIds([]);
       setBulkAction(null);
+      if (collectedCredentials.length > 0) {
+        setRestoredCredentials(collectedCredentials);
+      }
       if (failed > 0) {
         toast.info('Bulk Operation Partial', `${succeeded} succeeded, ${failed} failed.`);
       } else {
@@ -185,11 +222,23 @@ const TrashPage: React.FC = () => {
 
   const handleExport = async () => {
     try {
-      const csv = await exportArchiveLogs().unwrap();
+      const csv = await exportArchiveLogs({
+        search: debouncedSearch || undefined,
+        model: modelFilter === 'ALL' ? undefined : modelFilter,
+      }).unwrap();
       downloadTextFile(csv, 'lexinote_trash_archives');
       toast.success('Archives Exported', 'Downloaded archived records CSV.');
     } catch (err: unknown) {
       toast.error('Export Failed', getErrorMessage(err, 'Could not export archived records.'));
+    }
+  };
+
+  const handleRefresh = async () => {
+    try {
+      await refetch().unwrap();
+      toast.info('Trash Refreshed', 'Archive records synchronized.');
+    } catch (err: unknown) {
+      toast.error('Refresh Failed', getErrorMessage(err, 'Could not refresh archive records.'));
     }
   };
 
@@ -218,7 +267,7 @@ const TrashPage: React.FC = () => {
             <Button variant="outline" size="sm" onClick={handleExport} className="h-9 gap-1.5">
               <Download size={14} /> Export CSV
             </Button>
-            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching} className="h-9 gap-1.5">
+            <Button variant="outline" size="sm" onClick={handleRefresh} disabled={isFetching} className="h-9 gap-1.5">
               <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} /> Refresh Trash
             </Button>
           </>
@@ -282,7 +331,7 @@ const TrashPage: React.FC = () => {
       </ReModal>
 
       {/* Data Table */}
-      <Card className="border-border/60 bg-card shadow-xs overflow-hidden">
+      <Card className="border-border/60 bg-card shadow-xs overflow-hidden py-0 gap-0">
         <div className="p-4 border-b border-border/60 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-sm">
@@ -312,7 +361,7 @@ const TrashPage: React.FC = () => {
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
-                    {m === 'ALL' ? `All (${meta.total})` : m}
+                    {m === 'ALL' ? `All${modelFilter === 'ALL' ? ` (${meta.total})` : ''}` : m}
                   </button>
                 ))}
               </div>
@@ -363,6 +412,18 @@ const TrashPage: React.FC = () => {
             <TableBody className="divide-y divide-border/60">
               {isLoading ? (
                 <TrashTableSkeleton rows={4} />
+              ) : isError ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="h-36 text-center">
+                    <div role="alert" className="flex flex-col items-center justify-center gap-2 text-xs">
+                      <p className="font-semibold text-destructive">Failed to load archived records</p>
+                      <p className="text-muted-foreground">{getErrorMessage(error, 'Could not fetch trash records.')}</p>
+                      <Button size="xs" variant="outline" onClick={handleRefresh}>
+                        Retry
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
               ) : archives.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="h-36 text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -514,6 +575,61 @@ const TrashPage: React.FC = () => {
         variant={bulkAction === 'restore' ? 'primary' : 'danger'}
         isLoading={isBulkRunning}
       />
+
+      <ReModal
+        isOpen={restoredCredentials.length > 0}
+        onClose={() => setRestoredCredentials([])}
+        title="Restored User Temporary Passwords"
+        description="Save or share these one-time temporary passwords now. They will not be displayed again after closing this dialog."
+        footer={
+          <>
+            {restoredCredentials.length > 1 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  void copyToClipboard(
+                    restoredCredentials.map((c) => `${c.email}: ${c.temporaryPassword}`).join('\n'),
+                    'All restored credentials'
+                  )
+                }
+              >
+                <Copy size={13} className="mr-1.5" /> Copy All
+              </Button>
+            )}
+            <Button size="sm" onClick={() => setRestoredCredentials([])}>
+              Done
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-2.5 text-xs">
+          {restoredCredentials.map((cred) => (
+            <div
+              key={`${cred.email}-${cred.temporaryPassword}`}
+              className="flex items-center justify-between gap-3 p-3 rounded-lg border border-amber-500/30 bg-amber-500/5"
+            >
+              <div className="min-w-0">
+                <p className="font-semibold text-foreground flex items-center gap-1.5 truncate">
+                  <KeyRound size={13} className="text-amber-500 shrink-0" />
+                  {cred.email}
+                </p>
+                <p className="font-mono text-xs text-amber-700 dark:text-amber-300 mt-1 select-all">
+                  {cred.temporaryPassword}
+                </p>
+              </div>
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => void copyToClipboard(cred.temporaryPassword, `Password for ${cred.email}`)}
+                className="shrink-0 gap-1"
+              >
+                <Copy size={12} /> Copy
+              </Button>
+            </div>
+          ))}
+        </div>
+      </ReModal>
     </div>
   );
 };

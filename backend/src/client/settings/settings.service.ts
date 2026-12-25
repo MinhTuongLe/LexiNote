@@ -130,7 +130,9 @@ export class SettingsService {
     const customTypes = rawCustomTypes
       .filter(
         (type: any) =>
-          type && typeof type.value === 'string' && type.value.trim().length > 0,
+          type &&
+          typeof type.value === 'string' &&
+          type.value.trim().length > 0,
       )
       .map((type: any) => type.value.trim());
     return [...VALID_WORD_TYPES, ...customTypes];

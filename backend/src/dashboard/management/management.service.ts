@@ -149,10 +149,31 @@ export class ManagementService {
     };
   }
 
-  async exportUsers(isActive?: boolean, role?: Role, search?: string) {
+  async exportUsers(
+    isActive?: boolean,
+    role?: Role,
+    search?: string,
+    options?: {
+      status?: 'active' | 'inactive' | 'banned';
+      isEmailVerified?: boolean;
+    },
+  ) {
     const where: Prisma.UserWhereInput = {};
-    if (isActive !== undefined) where.isActive = isActive;
+    if (options?.status === 'banned') {
+      where.status = 'banned';
+    } else if (options?.status === 'active') {
+      where.isActive = true;
+      where.NOT = { status: 'banned' };
+    } else if (options?.status === 'inactive') {
+      where.isActive = false;
+      where.NOT = { status: 'banned' };
+    } else if (isActive !== undefined) {
+      where.isActive = isActive;
+    }
     if (role) where.role = role;
+    if (options?.isEmailVerified !== undefined) {
+      where.isEmailVerified = options.isEmailVerified;
+    }
     if (search) {
       where.OR = [
         { fullName: { contains: search, mode: 'insensitive' } },
@@ -478,6 +499,9 @@ export class ManagementService {
     if (typeof normalizedData.fullName === 'string') {
       normalizedData.fullName = normalizedData.fullName.trim();
     }
+    if (typeof normalizedData.avatar === 'string') {
+      normalizedData.avatar = normalizedData.avatar.trim() || null;
+    }
 
     const updated = await this.prisma.$transaction(async (tx) => {
       const user = await tx.user.update({
@@ -546,6 +570,7 @@ export class ManagementService {
   }
 
   async resetPassword(id: number, actor?: ManagementActor) {
+    this.assertNotSelf(id, actor);
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {
       throw new NotFoundException(`User with ID ${id} not found`);

@@ -44,6 +44,7 @@ export interface RestoreArchiveResult {
   success: boolean;
   restoredModel?: string;
   restoredId?: number;
+  restoredEmail?: string;
   temporaryPassword?: string;
 }
 
@@ -91,11 +92,14 @@ export const auditApi = dashboardApi.injectEndpoints({
       }),
       invalidatesTags: ['AuditLogs'],
     }),
-    exportAuditLogs: builder.query<string, { search?: string; action?: string; targetType?: string } | void>({
+    exportAuditLogs: builder.query<
+      string,
+      { search?: string; action?: string; targetType?: string; startDate?: string; endDate?: string } | void
+    >({
       query: (params) => ({ url: '/audit/logs/export', params: params || undefined, responseHandler: 'text' }),
     }),
-    exportArchiveLogs: builder.query<string, void>({
-      query: () => ({ url: '/audit/archives/export', responseHandler: 'text' }),
+    exportArchiveLogs: builder.query<string, { search?: string; model?: string } | void>({
+      query: (params) => ({ url: '/audit/archives/export', params: params || undefined, responseHandler: 'text' }),
     }),
   }),
 });

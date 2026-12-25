@@ -48,7 +48,9 @@ export class ImportedWordDto {
   phonetic?: string;
 
   @IsOptional()
-  @ValidateIf((_, value) => value !== undefined && value !== null && value !== '')
+  @ValidateIf(
+    (_, value) => value !== undefined && value !== null && value !== '',
+  )
   @IsString()
   @MaxLength(2000)
   @IsUrl(

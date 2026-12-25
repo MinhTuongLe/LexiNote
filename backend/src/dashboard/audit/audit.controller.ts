@@ -18,7 +18,10 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { Role } from '@prisma/client';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { toCsv } from '../../common/export/csv.util';
-import { ExportAuditQueryDto } from './dto/export-audit-query.dto';
+import {
+  ExportArchiveQueryDto,
+  ExportAuditQueryDto,
+} from './dto/export-audit-query.dto';
 import {
   AuditListQueryDto,
   ArchiveListQueryDto,
@@ -56,6 +59,8 @@ export class AuditController {
       query.search,
       query.action,
       query.targetType,
+      query.startDate,
+      query.endDate,
     );
     response.header('Content-Type', 'text/csv; charset=utf-8');
     response.header(
@@ -80,8 +85,14 @@ export class AuditController {
 
   @Get('archives/export')
   @ApiOperation({ summary: 'Export archived database records' })
-  async exportArchives(@Res({ passthrough: true }) response: FastifyReply) {
-    const archives = await this.auditService.exportArchiveLogs();
+  async exportArchives(
+    @Query() query: ExportArchiveQueryDto,
+    @Res({ passthrough: true }) response: FastifyReply,
+  ) {
+    const archives = await this.auditService.exportArchiveLogs(
+      query.search,
+      query.model,
+    );
     response.header('Content-Type', 'text/csv; charset=utf-8');
     response.header(
       'Content-Disposition',

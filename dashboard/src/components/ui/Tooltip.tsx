@@ -22,6 +22,17 @@ export const Tooltip: React.FC<TooltipProps> = ({
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    if (!isVisible) return;
+    const hide = () => setIsVisible(false);
+    window.addEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
+    return () => {
+      window.removeEventListener('scroll', hide, true);
+      window.removeEventListener('resize', hide);
+    };
+  }, [isVisible]);
+
+  useEffect(() => {
     return () => {
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
@@ -36,14 +47,20 @@ export const Tooltip: React.FC<TooltipProps> = ({
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const offset = 8;
+    const pad = 16;
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
+    const clampX = (x: number) => Math.max(pad, Math.min(vw - pad, x));
+    const clampY = (y: number) => Math.max(pad, Math.min(vh - pad, y));
+
     if (side === 'top') {
-      setCoords({ top: rect.top - offset, left: rect.left + rect.width / 2 });
+      setCoords({ top: clampY(rect.top - offset), left: clampX(rect.left + rect.width / 2) });
     } else if (side === 'bottom') {
-      setCoords({ top: rect.bottom + offset, left: rect.left + rect.width / 2 });
+      setCoords({ top: clampY(rect.bottom + offset), left: clampX(rect.left + rect.width / 2) });
     } else if (side === 'left') {
-      setCoords({ top: rect.top + rect.height / 2, left: rect.left - offset });
+      setCoords({ top: clampY(rect.top + rect.height / 2), left: clampX(rect.left - offset) });
     } else {
-      setCoords({ top: rect.top + rect.height / 2, left: rect.right + offset });
+      setCoords({ top: clampY(rect.top + rect.height / 2), left: clampX(rect.right + offset) });
     }
   };
 

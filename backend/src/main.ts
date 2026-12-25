@@ -47,7 +47,8 @@ async function bootstrap() {
     contentSecurityPolicy: false,
   });
 
-  const runtimeConfig = await app.get(DashboardConfigService).getSystemConfig();
+  const dashboardConfigService = app.get(DashboardConfigService);
+  const runtimeConfig = await dashboardConfigService.getSystemConfig();
   const configuredOrigins = (process.env.ALLOWED_ORIGINS || '')
     .split(',')
     .map((origin) => origin.trim())
@@ -70,16 +71,31 @@ async function bootstrap() {
     'http://localhost:3000',
     'http://127.0.0.1:3000',
   ];
-  const allowedOrigins = runtimeConfig.security.corsEnabled
-    ? configuredOrigins.length > 0
-      ? configuredOrigins
-      : devDefaultOrigins
-    : false;
 
   app.enableCors({
-    origin: allowedOrigins,
+    origin: async (origin: string | undefined) => {
+      const flags = await dashboardConfigService.getRuntimeFlags();
+      if (!flags.corsEnabled) {
+        return false;
+      }
+      if (!origin) {
+        return true;
+      }
+      const allowed =
+        configuredOrigins.length > 0
+          ? configuredOrigins
+          : isProduction
+            ? []
+            : devDefaultOrigins;
+      return allowed.includes(origin);
+    },
     methods: ['GET', 'HEAD', 'PUT', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'Accept-Language'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'Accept',
+      'Accept-Language',
+    ],
     credentials: true,
   });
 

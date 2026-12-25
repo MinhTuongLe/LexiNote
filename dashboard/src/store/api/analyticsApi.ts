@@ -99,7 +99,10 @@ export const analyticsApi = dashboardApi.injectEndpoints({
       query: () => '/analytics/clusters',
       providesTags: ['Stats'],
     }),
-    exportAnalytics: builder.query<string, { range?: string } | void>({
+    exportAnalytics: builder.query<
+      string,
+      { range?: string; startDate?: string; endDate?: string } | void
+    >({
       query: (params) => ({ url: '/analytics/export', params: params || undefined, responseHandler: 'text' }),
     }),
   }),

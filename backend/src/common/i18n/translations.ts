@@ -96,7 +96,8 @@ export const translations: Record<string, Record<string, string>> = {
       'Current and new password required! 🔑',
     'error.auth.wrong_current_password': 'Current password is incorrect! ❌',
     'error.auth.nothing_to_update': 'Nothing to update! 🤔',
-    'error.auth.invalid_full_name': 'Full name must be at least 2 characters! ✏️',
+    'error.auth.invalid_full_name':
+      'Full name must be at least 2 characters! ✏️',
     'error.auth.not_admin_access':
       'Access denied. Administrator privileges required! 🚫',
     'error.auth.account_deactivated': 'Your account has been deactivated! 🔒',

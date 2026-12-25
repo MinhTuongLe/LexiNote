@@ -1,0 +1,153 @@
+/* Skeleton UI System */
+.skeleton-card {
+  background: rgba(0,0,0,0.05) !important;
+  border: none !important;
+  min-height: 200px;
+}
+
+.skeleton-content {
+  height: 100%;
+  width: 100%;
+  display: flex;
+}
+
+.streak-skeleton-content {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.overview-skeleton-content {
+  align-items: center;
+  gap: 30px;
+}
+
+.skeleton-info-grid {
+  flex: 1;
+  display: flex;
+  gap: 16px;
+  justify-content: space-around;
+}
+
+.skeleton-info-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.skeleton-circle {
+  background: rgba(0,0,0,0.08);
+  flex-shrink: 0;
+}
+
+.accuracy-skele {
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+}
+
+.skeleton-badges-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.skeleton-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.08);
+}
+
+.skeleton-title-row {
+  height: 24px;
+  background: rgba(0,0,0,0.08);
+  border-radius: 6px;
+  margin-bottom: 32px;
+  width: 200px;
+}
+
+.skeleton-title-row.small {
+  width: 150px;
+  margin-bottom: 24px;
+}
+
+.skeleton-chart-area {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  height: 180px;
+  padding: 0 10px;
+}
+
+.skeleton-chart-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.skeleton-bar {
+  width: 40%;
+  background: rgba(0,0,0,0.08);
+  border-radius: 8px;
+}
+
+.skeleton-progress-list, .skeleton-types-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.skele-label-row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.skeleton-bar-full, .skeleton-bar-mini {
+  background: rgba(0,0,0,0.08);
+  border-radius: 6px;
+}
+
+.skeleton-bar-full { height: 12px; width: 100%; }
+.skeleton-bar-mini { height: 8px; width: 100%; }
+
+.skeleton-list-vertical {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skeleton-list-item {
+  height: 60px;
+  background: rgba(0,0,0,0.03);
+  border-radius: 12px;
+}
+
+/* Skeleton Responsive Overrides */
+@media (max-width: 900px) {
+  .overview-skeleton-content {
+    flex-direction: column;
+    padding: 20px 0;
+  }
+  
+  .skeleton-info-grid {
+    width: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  .skeleton-card {
+    min-height: unset;
+    padding: 20px !important;
+  }
+  
+  .accuracy-skele {
+    width: 90px;
+    height: 90px;
+  }
+}

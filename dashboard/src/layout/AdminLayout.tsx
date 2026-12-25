@@ -7,7 +7,6 @@ import {
   Library,
   Settings,
   Search,
-  User,
   LogOut,
   ChevronRight,
   Menu,
@@ -27,6 +26,7 @@ import { dashboardApi } from '../store/api/dashboardApi';
 import { useTheme } from '../context/ThemeContext';
 import { Tooltip } from '../components/ui/Tooltip';
 import ReModal from '../components/ui/ReModal';
+import UserAvatar from '../components/common/UserAvatar';
 
 const readDensitySetting = (): boolean => {
   try {
@@ -43,13 +43,41 @@ const AdminLayout: React.FC = () => {
   const location = useLocation();
   const dispatch = useDispatch();
   const { user, refreshToken } = useSelector((state: RootState) => state.auth);
-  const [logoutServer] = useLogoutServerMutation();
+  const [logoutServer, { isLoading: isLoggingOut }] = useLogoutServerMutation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = React.useState(false);
   const [quickSearch, setQuickSearch] = React.useState('');
   const [isCompactDensity, setIsCompactDensity] = React.useState(readDensitySetting);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
+  const mobileDrawerRef = React.useRef<HTMLDivElement>(null);
+  const mobileMenuButtonRef = React.useRef<HTMLButtonElement>(null);
+  const wasMobileMenuOpenRef = React.useRef(false);
   const { isDark, toggleTheme } = useTheme();
+
+  React.useEffect(() => {
+    const el = mobileDrawerRef.current as (HTMLDivElement & { inert?: boolean }) | null;
+    if (el) {
+      el.inert = !isMobileMenuOpen;
+    }
+    if (isMobileMenuOpen) {
+      const handleEscape = (event: KeyboardEvent) => {
+        if (event.key === 'Escape') {
+          setIsMobileMenuOpen(false);
+        }
+      };
+      window.addEventListener('keydown', handleEscape);
+      return () => window.removeEventListener('keydown', handleEscape);
+    } else if (wasMobileMenuOpenRef.current) {
+      mobileMenuButtonRef.current?.focus();
+    }
+    wasMobileMenuOpenRef.current = isMobileMenuOpen;
+  }, [isMobileMenuOpen]);
+
+  React.useEffect(() => {
+    if (isMobileMenuOpen) {
+      wasMobileMenuOpenRef.current = true;
+    }
+  }, [isMobileMenuOpen]);
 
   React.useEffect(() => {
     const syncSettings = () => setIsCompactDensity(readDensitySetting());
@@ -77,6 +105,7 @@ const AdminLayout: React.FC = () => {
   }, []);
 
   const handleLogout = async () => {
+    if (isLoggingOut) return;
     try {
       await logoutServer(refreshToken ? { refreshToken } : undefined).unwrap();
     } catch {
@@ -107,9 +136,9 @@ const AdminLayout: React.FC = () => {
     } else if (scope === 'mod' || scope === 'moderation') {
       navigate(query ? `/dashboard/moderation?search=${encodeURIComponent(query)}` : '/dashboard/moderation');
     } else if (scope === 'user' || scope === 'users') {
-      navigate(`/dashboard/users?search=${encodeURIComponent(query)}`);
+      navigate(query ? `/dashboard/users?search=${encodeURIComponent(query)}` : '/dashboard/users');
     } else {
-      navigate(`/dashboard/words?search=${encodeURIComponent(query)}`);
+      navigate(query ? `/dashboard/words?search=${encodeURIComponent(query)}` : '/dashboard/words');
     }
     setIsMobileSearchOpen(false);
   };
@@ -181,6 +210,8 @@ const AdminLayout: React.FC = () => {
 
       {/* Mobile Sidebar Overlay */}
       <div
+        ref={mobileDrawerRef}
+        aria-hidden={!isMobileMenuOpen}
         className={`fixed inset-0 bg-background/80 backdrop-blur-sm z-50 transition-opacity lg:hidden ${
           isMobileMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
@@ -244,9 +275,7 @@ const AdminLayout: React.FC = () => {
                 onClick={() => { navigate('/dashboard/profile'); setIsMobileMenuOpen(false); }}
                 className="flex items-center gap-3 w-full p-2.5 rounded-lg hover:bg-muted transition-colors text-left mb-2"
               >
-                <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-semibold text-sm">
-                  {user?.fullName ? user.fullName.charAt(0).toUpperCase() : 'A'}
-                </div>
+                <UserAvatar avatar={user?.avatar} fullName={user?.fullName} className="w-8 h-8 rounded-lg text-sm" />
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-semibold text-foreground truncate">{user?.fullName || 'Administrator'}</p>
                   <p className="text-[11px] text-muted-foreground truncate">{user?.role || 'Super Admin'}</p>
@@ -254,10 +283,11 @@ const AdminLayout: React.FC = () => {
               </button>
               <button
                 type="button"
+                disabled={isLoggingOut}
                 onClick={handleLogout}
-                className="flex items-center gap-2.5 w-full px-3 py-2 rounded-lg text-destructive hover:bg-destructive/10 transition-colors text-xs font-semibold"
+                className="flex items-center gap-2.5 w-full px-3 py-2 rounded-lg text-destructive hover:bg-destructive/10 transition-colors text-xs font-semibold disabled:opacity-50"
               >
-                <LogOut size={16} /> Sign out
+                <LogOut size={16} /> {isLoggingOut ? 'Signing out...' : 'Sign out'}
               </button>
             </div>
           </div>
@@ -314,9 +344,7 @@ const AdminLayout: React.FC = () => {
             className="flex items-center gap-3 w-full p-2.5 rounded-lg hover:bg-muted/60 transition-all text-left mb-1.5 group cursor-pointer"
           >
             <div className="relative">
-              <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-bold text-xs">
-                {user?.fullName ? user.fullName.charAt(0).toUpperCase() : 'A'}
-              </div>
+              <UserAvatar avatar={user?.avatar} fullName={user?.fullName} className="w-8 h-8 rounded-lg text-xs font-bold" />
               <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-sidebar"></span>
             </div>
             <div className="flex-1 overflow-hidden">
@@ -329,10 +357,11 @@ const AdminLayout: React.FC = () => {
 
           <button
             type="button"
-            className="flex items-center gap-2.5 w-full px-3 py-2 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors text-xs font-medium cursor-pointer"
+            disabled={isLoggingOut}
+            className="flex items-center gap-2.5 w-full px-3 py-2 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors text-xs font-medium cursor-pointer disabled:opacity-50"
             onClick={handleLogout}
           >
-            <LogOut size={15} /> Sign out
+            <LogOut size={15} /> {isLoggingOut ? 'Signing out...' : 'Sign out'}
           </button>
         </div>
       </aside>
@@ -343,6 +372,7 @@ const AdminLayout: React.FC = () => {
         <header className="h-16 shrink-0 border-b border-border/60 flex items-center justify-between px-6 lg:px-8 bg-background/80 backdrop-blur-md z-20">
           <div className="flex items-center gap-4 flex-1 min-w-0">
             <button
+              ref={mobileMenuButtonRef}
               type="button"
               onClick={() => setIsMobileMenuOpen(true)}
               aria-label="Open mobile navigation menu"
@@ -436,10 +466,8 @@ const AdminLayout: React.FC = () => {
               aria-label="Account Profile"
               className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-lg hover:bg-muted/60 transition-colors cursor-pointer"
             >
-              <div className="w-7 h-7 rounded-md bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-semibold text-xs">
-                {user?.fullName ? user.fullName.charAt(0).toUpperCase() : <User size={14} />}
-              </div>
-              <div className="flex flex-col items-start hidden sm:flex text-left">
+              <UserAvatar avatar={user?.avatar} fullName={user?.fullName} className="w-7 h-7 rounded-md text-xs" />
+              <div className="hidden sm:flex flex-col items-start text-left">
                 <span className="text-xs font-semibold text-foreground leading-none">{user?.fullName || 'Super Admin'}</span>
                 <span className="text-[10px] text-muted-foreground mt-0.5 leading-none">
                   {user?.role || 'Administrator'}

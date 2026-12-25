@@ -22,7 +22,9 @@ export class ReviewController {
   constructor(private readonly reviewService: ReviewService) {}
 
   @Get('due')
-  @ApiOperation({ summary: 'Get due words (or weak/specific words) for review' })
+  @ApiOperation({
+    summary: 'Get due words (or weak/specific words) for review',
+  })
   async getDueWords(
     @Request() req: any,
     @Query('mode') mode?: string,

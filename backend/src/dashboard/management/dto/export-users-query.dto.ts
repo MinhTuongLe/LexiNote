@@ -22,6 +22,20 @@ export class ExportUsersQueryDto {
   role?: Role;
 
   @IsOptional()
+  @IsIn(['active', 'inactive', 'banned'])
+  status?: 'active' | 'inactive' | 'banned';
+
+  @IsOptional()
+  @Transform((params) => {
+    const value: unknown = params.value;
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    return value;
+  })
+  @IsBoolean()
+  isEmailVerified?: boolean;
+
+  @IsOptional()
   @IsIn(['csv'])
   format?: 'csv';
 }

@@ -47,7 +47,7 @@ const DeckManagementPage: React.FC = () => {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const { data, isLoading } = useGetAdminDecksQuery({
+  const { data, isLoading, isError, error, refetch } = useGetAdminDecksQuery({
     category: categoryFilter === 'ALL' ? undefined : categoryFilter,
     search: debouncedSearch || undefined,
   });
@@ -60,6 +60,7 @@ const DeckManagementPage: React.FC = () => {
   const [editingDeckId, setEditingDeckId] = useState<number | null>(null);
   const [inspectDeckId, setInspectDeckId] = useState<number | null>(null);
   const [deletingDeck, setDeletingDeck] = useState<AdminDeck | null>(null);
+  const [brokenCoverIds, setBrokenCoverIds] = useState<number[]>([]);
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -69,10 +70,13 @@ const DeckManagementPage: React.FC = () => {
   const [rawWords, setRawWords] = useState('');
 
   const activeDetailId = inspectDeckId ?? editingDeckId;
-  const { data: detailResp, isFetching: isFetchingDetail } = useGetAdminDeckByIdQuery(
-    activeDetailId || 0,
-    { skip: !activeDetailId }
-  );
+  const {
+    data: detailResp,
+    isFetching: isFetchingDetail,
+    isError: isDetailError,
+    error: detailError,
+    refetch: refetchDetail,
+  } = useGetAdminDeckByIdQuery(activeDetailId || 0, { skip: !activeDetailId });
 
   // Hydrate edit form once deck detail loads
   const detailDeck = detailResp?.data;
@@ -114,19 +118,37 @@ const DeckManagementPage: React.FC = () => {
     setIsFormOpen(true);
   };
 
+  const closeFormModal = () => {
+    setIsFormOpen(false);
+    setEditingDeckId(null);
+    setHydratedEditId(null);
+  };
+
+  const isEditDetailBlocked =
+    Boolean(editingDeckId) && (isFetchingDetail || isDetailError || hydratedEditId !== editingDeckId);
+
   const handleSave = async () => {
+    if (isEditDetailBlocked) {
+      toast.error('Deck Not Loaded', 'Wait for the deck details to finish loading before saving.');
+      return;
+    }
     const words = parsedAnalysis.valid;
     if (!title.trim() || words.length === 0) {
       toast.error('Missing Deck Data', 'Add a title and at least one valid word row.');
       return;
     }
+    if (words.length > 200) {
+      toast.error('Word Limit Exceeded', 'A curated deck can contain at most 200 words.');
+      return;
+    }
 
+    const isEditing = Boolean(editingDeckId);
     const payload = {
       title: title.trim(),
-      description: description.trim() || undefined,
-      category: category.trim() || 'GENERAL',
-      level: level.trim() || undefined,
-      coverImage: coverImage.trim() || undefined,
+      description: isEditing ? description.trim() : description.trim() || undefined,
+      category: (category.trim() || 'GENERAL').toUpperCase(),
+      level: isEditing ? level.trim() : level.trim() || undefined,
+      coverImage: isEditing ? coverImage.trim() : coverImage.trim() || undefined,
       words,
     };
 
@@ -138,9 +160,7 @@ const DeckManagementPage: React.FC = () => {
         await createDeck(payload).unwrap();
         toast.success('Deck Created', `"${title.trim()}" created with ${words.length} words.`);
       }
-      setIsFormOpen(false);
-      setEditingDeckId(null);
-      setHydratedEditId(null);
+      closeFormModal();
     } catch (err: unknown) {
       toast.error(
         editingDeckId ? 'Update Failed' : 'Create Failed',
@@ -157,6 +177,7 @@ const DeckManagementPage: React.FC = () => {
       setDeletingDeck(null);
     } catch (err: unknown) {
       toast.error('Delete Failed', getErrorMessage(err, 'Could not delete curated deck.'));
+      return false;
     }
   };
 
@@ -208,19 +229,20 @@ const DeckManagementPage: React.FC = () => {
       {/* Create / Edit Modal */}
       <ReModal
         isOpen={isFormOpen}
-        onClose={() => {
-          setIsFormOpen(false);
-          setEditingDeckId(null);
-        }}
+        onClose={closeFormModal}
         maxWidthClassName="max-w-2xl"
         title={editingDeckId ? `Edit Curated Deck #${editingDeckId}` : 'Create Curated Deck'}
         description="Format: word | Vietnamese meaning | type | phonetic (opt) | example (opt) | audioUrl (opt)"
         footer={
           <>
-            <Button variant="outline" size="sm" onClick={() => setIsFormOpen(false)} disabled={isCreating || isUpdating}>
+            <Button variant="outline" size="sm" onClick={closeFormModal} disabled={isCreating || isUpdating}>
               Cancel
             </Button>
-            <Button size="sm" onClick={handleSave} disabled={isCreating || isUpdating || (Boolean(editingDeckId) && isFetchingDetail)}>
+            <Button
+              size="sm"
+              onClick={handleSave}
+              disabled={isCreating || isUpdating || isEditDetailBlocked || parsedAnalysis.valid.length > 200}
+            >
               {isCreating || isUpdating
                 ? 'Saving...'
                 : editingDeckId
@@ -230,7 +252,17 @@ const DeckManagementPage: React.FC = () => {
           </>
         }
       >
-        {editingDeckId && isFetchingDetail && hydratedEditId !== editingDeckId ? (
+        {editingDeckId && isDetailError ? (
+          <div role="alert" className="py-8 text-center space-y-3 text-xs">
+            <p className="font-semibold text-destructive">Failed to load existing deck words</p>
+            <p className="text-muted-foreground">
+              {getErrorMessage(detailError, 'Saving is disabled until deck words are loaded so existing words are not overwritten.')}
+            </p>
+            <Button size="xs" variant="outline" onClick={() => void refetchDetail()}>
+              Retry Load
+            </Button>
+          </div>
+        ) : editingDeckId && isFetchingDetail && hydratedEditId !== editingDeckId ? (
           <p className="text-xs text-muted-foreground py-6 text-center">Loading deck words...</p>
         ) : (
           <div className="space-y-4">
@@ -260,7 +292,7 @@ const DeckManagementPage: React.FC = () => {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs">
                 <label className="text-[11px] font-semibold uppercase text-muted-foreground">
-                  Curated Words * ({parsedAnalysis.valid.length} valid)
+                  Curated Words * ({parsedAnalysis.valid.length}/200 valid)
                 </label>
                 {parsedAnalysis.invalidLines.length > 0 && (
                   <span className="text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1">
@@ -353,6 +385,16 @@ const DeckManagementPage: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           <WordCardSkeleton count={6} />
         </div>
+      ) : isError ? (
+        <Card className="border-destructive/30 bg-destructive/5">
+          <CardContent role="alert" className="p-10 text-center flex flex-col items-center justify-center gap-2 text-xs">
+            <p className="font-semibold text-destructive">Failed to load curated decks</p>
+            <p className="text-muted-foreground">{getErrorMessage(error, 'Could not fetch decks from the server.')}</p>
+            <Button size="xs" variant="outline" onClick={() => void refetch()}>
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
       ) : decks.length === 0 ? (
         <Card className="border-border/60 bg-card/60 border-dashed">
           <CardContent className="p-12 text-center flex flex-col items-center justify-center">
@@ -381,8 +423,19 @@ const DeckManagementPage: React.FC = () => {
                     onClick={() => setInspectDeckId(deck.id)}
                     className="flex items-start gap-3 text-left min-w-0 flex-1 cursor-pointer group"
                   >
-                    <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                      <BookOpen size={18} />
+                    <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 overflow-hidden">
+                      {deck.coverImage && !brokenCoverIds.includes(deck.id) ? (
+                        <img
+                          src={deck.coverImage}
+                          alt={deck.title}
+                          onError={() =>
+                            setBrokenCoverIds((prev) => (prev.includes(deck.id) ? prev : [...prev, deck.id]))
+                          }
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <BookOpen size={18} />
+                      )}
                     </div>
                     <div className="min-w-0">
                       <h3 className="font-bold text-foreground group-hover:text-primary transition-colors truncate">{deck.title}</h3>

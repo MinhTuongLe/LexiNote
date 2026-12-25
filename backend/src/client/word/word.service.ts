@@ -110,7 +110,10 @@ export class WordService {
   }
 
   private normalizeWordTypeAlias(type: string) {
-    const normalized = type.trim().toLowerCase().replace(/[\s-]+/g, '_');
+    const normalized = type
+      .trim()
+      .toLowerCase()
+      .replace(/[\s-]+/g, '_');
     const aliases: Record<string, string> = {
       adjective: 'adj',
       adverb: 'adv',
@@ -135,7 +138,16 @@ export class WordService {
   }
 
   async create(userId: number, data: any) {
-    const { word, meaningVi, example, type, phonetic, audioUrl, synonyms, antonyms } = data;
+    const {
+      word,
+      meaningVi,
+      example,
+      type,
+      phonetic,
+      audioUrl,
+      synonyms,
+      antonyms,
+    } = data;
 
     // Normalize type
     const validTypes = await this.getValidTypes(userId);
@@ -157,7 +169,8 @@ export class WordService {
         const newWord = await tx.word.create({
           data: {
             word: trimmedWord,
-            meaningVi: typeof meaningVi === 'string' ? meaningVi.trim() : meaningVi,
+            meaningVi:
+              typeof meaningVi === 'string' ? meaningVi.trim() : meaningVi,
             example,
             phonetic,
             audioUrl,
@@ -166,42 +179,42 @@ export class WordService {
           },
         });
 
-      // 2. Create relations if any
-      if (synonyms && synonyms.length > 0) {
-        await tx.wordRelation.createMany({
-          data: synonyms.map((val: string) => ({
-            type: 'synonym',
-            value: val,
+        // 2. Create relations if any
+        if (synonyms && synonyms.length > 0) {
+          await tx.wordRelation.createMany({
+            data: synonyms.map((val: string) => ({
+              type: 'synonym',
+              value: val,
+              wordId: newWord.id,
+            })),
+          });
+        }
+        if (antonyms && antonyms.length > 0) {
+          await tx.wordRelation.createMany({
+            data: antonyms.map((val: string) => ({
+              type: 'antonym',
+              value: val,
+              wordId: newWord.id,
+            })),
+          });
+        }
+
+        // 3. Initialize SRS Review state
+        await tx.review.create({
+          data: {
             wordId: newWord.id,
-          })),
+            nextReview: BigInt(Date.now()),
+            interval: 0,
+            easeFactor: 2.5,
+          },
         });
-      }
-      if (antonyms && antonyms.length > 0) {
-        await tx.wordRelation.createMany({
-          data: antonyms.map((val: string) => ({
-            type: 'antonym',
-            value: val,
-            wordId: newWord.id,
-          })),
+
+        const formattedResult = await tx.word.findUnique({
+          where: { id: newWord.id },
+          include: { relations: true, reviews: true },
         });
-      }
 
-      // 3. Initialize SRS Review state
-      await tx.review.create({
-        data: {
-          wordId: newWord.id,
-          nextReview: BigInt(Date.now()),
-          interval: 0,
-          easeFactor: 2.5,
-        },
-      });
-
-      const formattedResult = await tx.word.findUnique({
-        where: { id: newWord.id },
-        include: { relations: true, reviews: true },
-      });
-
-      return this.formatWord(formattedResult);
+        return this.formatWord(formattedResult);
       });
     } catch (error) {
       if (
@@ -403,43 +416,43 @@ export class WordService {
           data: updateData,
         });
 
-      // Update relations if provided
-      if (data.synonyms !== undefined) {
-        await tx.wordRelation.deleteMany({
-          where: { wordId: id, type: 'synonym' },
-        });
-        if (data.synonyms && data.synonyms.length > 0) {
-          await tx.wordRelation.createMany({
-            data: data.synonyms.map((val: string) => ({
-              type: 'synonym',
-              value: val,
-              wordId: id,
-            })),
+        // Update relations if provided
+        if (data.synonyms !== undefined) {
+          await tx.wordRelation.deleteMany({
+            where: { wordId: id, type: 'synonym' },
           });
+          if (data.synonyms && data.synonyms.length > 0) {
+            await tx.wordRelation.createMany({
+              data: data.synonyms.map((val: string) => ({
+                type: 'synonym',
+                value: val,
+                wordId: id,
+              })),
+            });
+          }
         }
-      }
 
-      if (data.antonyms !== undefined) {
-        await tx.wordRelation.deleteMany({
-          where: { wordId: id, type: 'antonym' },
-        });
-        if (data.antonyms && data.antonyms.length > 0) {
-          await tx.wordRelation.createMany({
-            data: data.antonyms.map((val: string) => ({
-              type: 'antonym',
-              value: val,
-              wordId: id,
-            })),
+        if (data.antonyms !== undefined) {
+          await tx.wordRelation.deleteMany({
+            where: { wordId: id, type: 'antonym' },
           });
+          if (data.antonyms && data.antonyms.length > 0) {
+            await tx.wordRelation.createMany({
+              data: data.antonyms.map((val: string) => ({
+                type: 'antonym',
+                value: val,
+                wordId: id,
+              })),
+            });
+          }
         }
-      }
 
-      const result = await tx.word.findUnique({
-        where: { id },
-        include: { relations: true, reviews: true },
-      });
+        const result = await tx.word.findUnique({
+          where: { id },
+          include: { relations: true, reviews: true },
+        });
 
-      return this.formatWord(result);
+        return this.formatWord(result);
       });
     } catch (error) {
       if (
@@ -539,24 +552,34 @@ export class WordService {
     const nextReview = BigInt(Date.now());
     const importedWords = await this.prisma.$transaction(async (tx) => {
       const created = await tx.word.createManyAndReturn({
-        data: pendingWords.map(({ word, meaningVi, example, contextVi, type, phonetic, audioUrl }) => {
-          let normalizedType = (type || 'other').toLowerCase().trim();
-          if (normalizedType.includes('/') || normalizedType.includes(',')) {
-            normalizedType = normalizedType.split(/[/,]/)[0].trim();
-          }
-          normalizedType = this.normalizeWordTypeAlias(normalizedType);
-          if (!validTypes.includes(normalizedType)) normalizedType = 'other';
-
-          return {
+        data: pendingWords.map(
+          ({
             word,
             meaningVi,
-            example: example?.trim() || contextVi?.trim() || '',
-            phonetic: phonetic || null,
-            audioUrl: audioUrl || null,
-            type: normalizedType,
-            ownerId: userId,
-          };
-        }),
+            example,
+            contextVi,
+            type,
+            phonetic,
+            audioUrl,
+          }) => {
+            let normalizedType = (type || 'other').toLowerCase().trim();
+            if (normalizedType.includes('/') || normalizedType.includes(',')) {
+              normalizedType = normalizedType.split(/[/,]/)[0].trim();
+            }
+            normalizedType = this.normalizeWordTypeAlias(normalizedType);
+            if (!validTypes.includes(normalizedType)) normalizedType = 'other';
+
+            return {
+              word,
+              meaningVi,
+              example: example?.trim() || contextVi?.trim() || '',
+              phonetic: phonetic || null,
+              audioUrl: audioUrl || null,
+              type: normalizedType,
+              ownerId: userId,
+            };
+          },
+        ),
         skipDuplicates: true,
         select: { id: true },
       });

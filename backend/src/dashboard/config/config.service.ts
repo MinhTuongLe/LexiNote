@@ -16,6 +16,8 @@ export class DashboardConfigService {
   private flagsCache: {
     isMaintenanceMode: boolean;
     isRegistrationOpen: boolean;
+    rateLimit: number;
+    corsEnabled: boolean;
   } | null = null;
   private flagsCacheExpiresAt = 0;
 
@@ -61,7 +63,11 @@ export class DashboardConfigService {
       security: {
         rateLimit: config.rateLimit,
         cors:
-          this.configService.get<string>('ALLOWED_ORIGINS')?.split(',') || [],
+          this.configService
+            .get<string>('ALLOWED_ORIGINS')
+            ?.split(',')
+            .map((origin) => origin.trim())
+            .filter(Boolean) || [],
         corsEnabled: config.corsEnabled,
         autoBackup: config.autoBackup,
         debugMode: config.debugMode,
@@ -107,6 +113,8 @@ export class DashboardConfigService {
     this.flagsCache = {
       isMaintenanceMode: next.isMaintenanceMode,
       isRegistrationOpen: next.isRegistrationOpen,
+      rateLimit: next.rateLimit,
+      corsEnabled: next.corsEnabled,
     };
     this.flagsCacheExpiresAt =
       Date.now() + DashboardConfigService.FLAGS_CACHE_TTL_MS;
@@ -129,7 +137,7 @@ export class DashboardConfigService {
     };
   }
 
-  async getFlags() {
+  async getRuntimeFlags() {
     const now = Date.now();
     if (this.flagsCache && now < this.flagsCacheExpiresAt) {
       return this.flagsCache;
@@ -138,10 +146,19 @@ export class DashboardConfigService {
     this.flagsCache = {
       isMaintenanceMode: config.isMaintenanceMode,
       isRegistrationOpen: config.isRegistrationOpen,
+      rateLimit: config.rateLimit ?? 100,
+      corsEnabled: config.corsEnabled ?? true,
     };
-    this.flagsCacheExpiresAt =
-      now + DashboardConfigService.FLAGS_CACHE_TTL_MS;
+    this.flagsCacheExpiresAt = now + DashboardConfigService.FLAGS_CACHE_TTL_MS;
     return this.flagsCache;
+  }
+
+  async getFlags() {
+    const flags = await this.getRuntimeFlags();
+    return {
+      isMaintenanceMode: flags.isMaintenanceMode,
+      isRegistrationOpen: flags.isRegistrationOpen,
+    };
   }
 
   async purgeExpiredTokens(actor?: ConfigActor) {
