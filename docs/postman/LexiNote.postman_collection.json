@@ -36,7 +36,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{apiOrigin}}/api"
+            "url": "{{clientBaseUrl}}"
           }
         },
         {

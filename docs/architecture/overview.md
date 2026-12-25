@@ -1,5 +1,7 @@
 # Kiến trúc hệ thống LexiNote (Monorepo Overview)
 
+> Xem thêm bộ lược đồ trực quan (Topology, ERD Prisma, Sequence Auth/SRS/OTP, State Moderation) tại [`diagrams.md`](diagrams.md).
+
 ## 1. Luồng tổng thể
 
 ```text

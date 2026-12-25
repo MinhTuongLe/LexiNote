@@ -36,7 +36,7 @@ npm --prefix frontend run lint && npm --prefix frontend test -- --run && npm --p
 ## 4. Điểm vào tài liệu chi tiết
 
 - Tổng quan & điều hướng docs: [`docs/README.md`](README.md)
-- Kiến trúc, Auth, SRS SM-2 & Prisma Models: [`docs/architecture/overview.md`](architecture/overview.md)
+- Kiến trúc, Auth, SRS SM-2 & Prisma Models: [`docs/architecture/overview.md`](architecture/overview.md) · [`docs/architecture/diagrams.md`](architecture/diagrams.md)
 - Quy trình Release & Sync Production: [`docs/release.md`](release.md)
 - Hạ tầng Vercel / Render / Supabase & Env Vars: [`docs/deployment.md`](deployment.md)
 - Tài liệu từng package: [`docs/backend/README.md`](backend/README.md) · [`docs/frontend/README.md`](frontend/README.md) · [`docs/dashboard/README.md`](dashboard/README.md)

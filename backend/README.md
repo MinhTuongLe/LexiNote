@@ -28,7 +28,7 @@ When the server is running on the default port:
 
 - Swagger UI: `http://localhost:1337/api/docs`
 - OpenAPI JSON: `http://localhost:1337/api/docs-json`
-- Health check: `http://localhost:1337/api`
+- Health check: `http://localhost:1337/api/v1/client`
 
 The complete Postman collection is available at [`../docs/postman/LexiNote.postman_collection.json`](../docs/postman/LexiNote.postman_collection.json).
 
