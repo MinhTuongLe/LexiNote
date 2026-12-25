@@ -7,10 +7,10 @@
 
 ## 1. Tech Stack
 
-- **Core:** React 19, TypeScript `~5.9.3`, Vite 8
+- **Core:** React 19, TypeScript `~5.9.3` (`"strict": true`), Vite 8
 - **UI & Styling:** Tailwind CSS 4 (`@tailwindcss/postcss`), `shadcn` + `@base-ui/react`, `lucide-react`, `recharts`
-- **State & Data Fetching:** Redux Toolkit + **RTK Query** (`src/store/api/dashboardApi.ts`)
-- **Testing:** Vitest 4 + `@testing-library/react` + `jsdom` (`npm test`)
+- **State & Data Fetching:** Redux Toolkit + **RTK Query** (`src/store/api/dashboardApi.ts`, có single-flight 401 refresh mutex)
+- **Package Manager & Testing:** `yarn` (`yarn.lock`), Vitest 4 + `@testing-library/react` + `jsdom` (`yarn test -- --run`)
 
 ---
 
@@ -29,7 +29,7 @@ dashboard/src/
 │   ├── ModerationPage/        # Kiểm duyệt nội dung bị gắn cờ
 │   ├── AuditLogPage/          # Nhật ký hoạt động quản trị
 │   ├── TrashPage/             # Khôi phục / xóa vĩnh viễn bản ghi trong Archive
-│   ├── SystemConfigPage/      # Cấu hình hệ thống (maintenance mode, rate limit, CORS, backup)
+│   ├── SystemConfigPage/      # Cấu hình runtime (maintenance mode, registration, rate limit, CORS, debugMode) & DB cleaners
 │   ├── ProfilePage            # Hồ sơ admin
 │   └── SettingsPage           # Tùy chỉnh giao diện quản trị
 ├── components/                # common/ (PageHeader, EmailPreviewModal...) & ui/ (shadcn primitives, skeletons)
@@ -56,6 +56,6 @@ dashboard/src/
 
 ## 4. Lưu ý cho AI Agent
 
-- Khác với `frontend/` (dùng Plain CSS), `dashboard/` dùng **Tailwind CSS 4 + shadcn/Base UI + RTK Query** và toàn bộ giao diện quản trị sử dụng tiếng Anh.
-- Toàn bộ 13 lỗi E2E Dashboard trước đó (`DASH-BUG-01` → `DASH-BUG-13`) và backlog đợt 1 đã được xử lý ở PR #54 (`7880665`).
+- Khác với `frontend/` (dùng Plain CSS & `package-lock.json`), `dashboard/` dùng **Tailwind CSS 4 + shadcn/Base UI + RTK Query + `yarn.lock`** và toàn bộ giao diện quản trị sử dụng tiếng Anh.
+- `dashboard/tsconfig.app.json` bật `"strict": true`; `ProtectedRoute` giữ phiên khi gặp lỗi mạng/5xx tạm thời và kiểm tra nghiêm ngặt `role === 'ADMIN'`.
 - **Danh sách lỗi & cải thiện:** Xem quy ước và trạng thái backlog tại [`docs/bugs/README.md`](../bugs/README.md) (toàn bộ backlog đợt 2 đã hoàn tất).

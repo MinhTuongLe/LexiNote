@@ -7,9 +7,9 @@ Dashboard endpoints require a JWT issued to a user with `role=ADMIN`.
 ## Setup
 
 ```powershell
-npm install
+yarn install
 Copy-Item .env.example .env
-npm run dev
+yarn dev
 ```
 
 The default environment variable points to the dashboard API:
@@ -23,11 +23,11 @@ Vite normally chooses the next available port when the client frontend is alread
 ## Commands
 
 ```powershell
-npm run dev
-npm run lint
-npm test
-npm run build
-npm run preview
+yarn dev
+yarn lint
+yarn test -- --run
+yarn build
+yarn preview
 ```
 
 See the [root README](../README.md) for the complete local setup, Swagger links, and Postman collection.

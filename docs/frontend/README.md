@@ -7,12 +7,13 @@
 
 ## 1. Tech Stack
 
-- **Core:** React 19, TypeScript `~6.0.2`, Vite 8
+- **Core:** React 19, TypeScript `~5.9.3`, Vite 8
 - **Routing:** `react-router-dom@^7.14.0`
 - **State & Data Fetching:** Redux Toolkit (`authSlice`) + RTK Query (`apiSlice`)
 - **i18n:** `i18next` + `react-i18next` + `i18next-browser-languagedetector` (2 ngôn ngữ: `en`, `vi`, 12 namespaces)
-- **UI & Animation:** Plain CSS với CSS custom properties (`index.css`), `lucide-react`, `framer-motion` (cho `Button`/`Card`)
-- **Import/Export:** `xlsx` (CSV/Excel)
+- **UI & Animation:** Plain CSS với CSS custom properties (`index.css`), `lucide-react`
+- **Import/Export:** `xlsx` (CSV/Excel, nạp động bằng `import('xlsx')`)
+- **Testing:** Vitest 4 + `@testing-library/react` + `jsdom` (`npm test -- --run`)
 
 ---
 
@@ -53,11 +54,12 @@ frontend/src/
     ├── guide/                   # WelcomePage (onboarding 4 slides)
     ├── Library.tsx              # Kho từ vựng cá nhân (search, filter, load more, bulk actions, export Excel)
     ├── StudyMode.tsx            # Ôn tập 4 chế độ: Flashcard 3D, Quiz, Writing, Listening
+    ├── dashboard/               # DashboardPage (tổng quan học tập, streak, hành động nhanh, từ gần đây)
     ├── decks/                   # DecksPage & DeckDetailModal (bộ từ vựng chuẩn)
     ├── games/                   # MatchGame (minigame ghép cặp Anh-Việt)
-    ├── profile/                 # ProfilePage (hồ sơ, đổi avatar emoji, đổi mật khẩu, xóa tài khoản)
+    ├── profile/                 # ProfilePage (hồ sơ, avatar emoji, đổi email OTP 2 bước, quản lý phiên đăng nhập/thiết bị, đổi mật khẩu, xóa tài khoản)
     ├── settings/                # SettingsPage & LanguageSettingsPage (ngôn ngữ, âm thanh, mục tiêu tháng, custom word types)
-    └── stats/                   # StatsPage + components/dashboard/* + components/details/*
+    └── stats/                   # StatsPage + styles/ (9 file CSS mô-đun) + components/dashboard/* + components/details/*
 ```
 
 ---
