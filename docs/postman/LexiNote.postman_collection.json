@@ -176,6 +176,45 @@
               }
             },
             {
+              "name": "List active sessions",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "X-Refresh-Token", "value": "{{refreshToken}}" }],
+                "url": "{{clientBaseUrl}}/auth/sessions"
+              }
+            },
+            {
+              "name": "Revoke session",
+              "request": { "method": "DELETE", "header": [], "url": "{{clientBaseUrl}}/auth/sessions/{{sessionId}}" }
+            },
+            {
+              "name": "Revoke other sessions",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}" },
+                "url": "{{clientBaseUrl}}/auth/sessions/revoke-others"
+              }
+            },
+            {
+              "name": "Request email change (OTP)",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"newEmail\": \"new-email@example.com\",\n  \"currentPassword\": \"{{userPassword}}\"\n}" },
+                "url": "{{clientBaseUrl}}/auth/request-email-change"
+              }
+            },
+            {
+              "name": "Confirm email change (OTP)",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"newEmail\": \"new-email@example.com\",\n  \"token\": \"{{verificationCode}}\",\n  \"refreshToken\": \"{{refreshToken}}\"\n}" },
+                "url": "{{clientBaseUrl}}/auth/confirm-email-change"
+              }
+            },
+            {
               "name": "Logout",
               "event": [{
                 "listen": "test",
@@ -201,7 +240,8 @@
             { "name": "Update word", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"meaningVi\": \"nghĩa cập nhật\",\n  \"example\": \"Updated example.\"\n}" }, "url": "{{clientBaseUrl}}/words/{{wordId}}" } },
             { "name": "Delete word", "request": { "method": "DELETE", "header": [], "url": "{{clientBaseUrl}}/words/{{wordId}}" } },
             { "name": "Bulk delete words", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"wordIds\": [{{wordId}}]\n}" }, "url": "{{clientBaseUrl}}/words/delete-bulk" } },
-            { "name": "Import words", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"words\": [\n    {\n      \"word\": \"resilient\",\n      \"meaningVi\": \"kiên cường\",\n      \"type\": \"adjective\"\n    }\n  ]\n}" }, "url": "{{clientBaseUrl}}/words/import" } }
+            { "name": "Import words", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"words\": [\n    {\n      \"word\": \"resilient\",\n      \"meaningVi\": \"kiên cường\",\n      \"type\": \"adjective\"\n    }\n  ]\n}" }, "url": "{{clientBaseUrl}}/words/import" } },
+            { "name": "AI extract words", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"text\": \"Building resilience helps teams mitigate setbacks over time.\",\n  \"maxWords\": 5\n}" }, "url": "{{clientBaseUrl}}/words/ai-extract" } }
           ]
         },
         {
@@ -209,7 +249,6 @@
           "item": [
             { "name": "Due reviews", "request": { "method": "GET", "header": [], "url": "{{clientBaseUrl}}/reviews/due" } },
             { "name": "Update SRS review", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"reviewId\": 1,\n  \"quality\": 4\n}" }, "url": "{{clientBaseUrl}}/reviews/update" } },
-            { "name": "Record review game session", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"wordIds\": [{{wordId}}]\n}" }, "url": "{{clientBaseUrl}}/reviews/game-session" } },
             { "name": "Reset word progress", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"wordIds\": [{{wordId}}]\n}" }, "url": "{{clientBaseUrl}}/reviews/reset" } },
             { "name": "Study stats", "request": { "method": "GET", "header": [], "url": "{{clientBaseUrl}}/reviews/stats?year=2026&month=9" } },
             { "name": "Dashboard stats", "request": { "method": "GET", "header": [], "url": "{{clientBaseUrl}}/dashboard" } }
@@ -297,7 +336,7 @@
             { "name": "List distinct word types", "request": { "method": "GET", "header": [], "url": "{{dashboardBaseUrl}}/words/types" } },
             { "name": "Export glossary CSV", "request": { "method": "GET", "header": [], "url": "{{dashboardBaseUrl}}/words/export?format=csv&search=&type=" } },
             { "name": "Export glossary JSON", "request": { "method": "GET", "header": [], "url": "{{dashboardBaseUrl}}/words/export?format=json" } },
-            { "name": "Import glossary words", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"rawWords\": \"resilient | kiên cường\\nserendipity | sự tình cờ may mắn\",\n  \"type\": \"noun\",\n  \"autoEnrich\": false\n}" }, "url": "{{dashboardBaseUrl}}/words/import" } },
+            { "name": "Import glossary words", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"rawWords\": \"resilient | kiên cường\\nserendipity | sự tình cờ may mắn\",\n  \"type\": \"noun\"\n}" }, "url": "{{dashboardBaseUrl}}/words/import" } },
             { "name": "Update glossary word", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"meaningVi\": \"nghĩa cập nhật\",\n  \"type\": \"noun\",\n  \"example\": \"Updated example.\",\n  \"phonetic\": \"/ˈsɜːr.ənˌdɪp.ə.ti/\",\n  \"audioUrl\": \"https://cdn.example.com/audio/word.mp3\"\n}" }, "url": "{{dashboardBaseUrl}}/words/{{wordId}}" } },
             { "name": "Reset word SRS progress", "request": { "method": "POST", "header": [], "url": "{{dashboardBaseUrl}}/words/{{wordId}}/reset-srs" } },
             { "name": "Delete glossary word", "request": { "method": "DELETE", "header": [], "url": "{{dashboardBaseUrl}}/words/{{wordId}}" } },
@@ -315,7 +354,7 @@
           "name": "Config & Audit",
           "item": [
             { "name": "Get system config", "request": { "method": "GET", "header": [], "url": "{{dashboardBaseUrl}}/config" } },
-            { "name": "Update system config", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"maintenanceMode\": false\n}" }, "url": "{{dashboardBaseUrl}}/config" } },
+            { "name": "Update system config", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"isMaintenanceMode\": false,\n  \"debugMode\": false\n}" }, "url": "{{dashboardBaseUrl}}/config" } },
             { "name": "Audit logs", "request": { "method": "GET", "header": [], "url": "{{dashboardBaseUrl}}/audit/logs?page=1&limit=20&search=&action=&targetType=" } },
             { "name": "Export audit logs CSV", "request": { "method": "GET", "header": [], "url": "{{dashboardBaseUrl}}/audit/logs/export?format=csv&search=&action=" } },
             { "name": "Archived records", "request": { "method": "GET", "header": [], "url": "{{dashboardBaseUrl}}/audit/archives?page=1&limit=20" } },

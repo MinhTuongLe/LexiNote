@@ -9,12 +9,37 @@ and this project adheres to Semantic Versioning as it matures.
 
 ## [Unreleased]
 
-### ✨ Added
-- **Round-2 Full-Stack Audit Backlogs (`docs/bugs/`)** — Added comprehensive `backend-backlog.md` (security, data integrity, Prisma, API & tooling) alongside updated Round-2 audits for `frontend-backlog.md` and `dashboard-backlog.md`.
+_No unreleased changes yet._
 
 ---
 
-## 🚀 [Released / Latest] — 2026-11-28 to 2026-11-29
+## 🚀 [Released / Latest] — 2026-11-30 to 2026-12-26
+
+### ✨ Added
+- **Client Profile Security (`frontend/`, `backend/`)** — Added active device/session management (`GET /auth/sessions`, `DELETE /auth/sessions/:sessionId`, `POST /auth/sessions/revoke-others`, `DELETE /auth/sessions`) and two-step email change with 6-digit OTP verification (`POST /auth/request-email-change`, `POST /auth/confirm-email-change`), including full EN/VI translations and unit tests (`ProfilePage.spec.tsx`, `auth.service.spec.ts`).
+- **Gemini AI Vocabulary Extraction (`backend/`)** — Integrated Gemini REST API (`GEMINI_API_KEY`, `GEMINI_MODEL`, default `gemini-2.5-flash`) with 15s timeout and automatic fallback to the local heuristic extractor in `POST /words/ai-extract`.
+- **Append-Only Review History & SM-2 Repetitions (`backend/`)** — Added Prisma migration `20261205000000_srs_repetitions_review_log_and_indexes` introducing `ReviewLog` and separate `repetitions` tracking for accurate streaks and SM-2 interval calculation.
+- **Dynamic Runtime Security & Logging (`backend/`, `dashboard/`)** — Wired `SystemConfig.rateLimit`, `corsEnabled`, and `debugMode` directly into NestJS runtime throttler, Fastify CORS, and `Logger.overrideLogger(...)` with 10s TTL caching and unit tests.
+- **Frontend Test Suite & Modular Stats CSS (`frontend/`)** — Installed and configured Vitest + React Testing Library + jsdom (`11` test files, `21` tests) and split the monolithic 3,275-line `StatsPage.css` into 9 modular stylesheets under `src/views/stats/styles/` with zero duplicate selectors.
+
+### 🔧 Changed
+- **Strict TypeScript & Zero Explicit `any` (`backend/`, `dashboard/`)** — Enabled `"strict": true` in `dashboard/tsconfig.app.json`, introduced typed request interfaces (`backend/src/common/types/request.types.ts`), eliminated all explicit `any` usages across `backend/src/`, and enforced `@typescript-eslint/no-explicit-any: "error"` with `lint:check` (0 errors, 0 warnings).
+- **Documentation & Lockfile Sync** — Synced `backend/package-lock.json` and `frontend/package-lock.json`, updated the Postman collection to match current Client & Dashboard APIs, and cleared all completed Round-2 backlog docs in `docs/bugs/`.
+- **Frontend Dependency & CSS Hygiene (`frontend/`)** — Resolved `typescript` vs `typescript-eslint` peer-dependency conflict for clean `npm install` without `--legacy-peer-deps`, centralized shared form/toggle/animation CSS primitives in `index.css`, updated transparent PNG app logo & favicon, and achieved complete EN/VI locale parity.
+
+### 🐛 Fixed
+- **Backend Security, Auth & Data Integrity (`backend/`)** — Hardened auth/query/audit flows, fixed Fastify health E2E test (`test/app.e2e-spec.ts`), added comprehensive `AuthService` and `WordService` unit tests (`19` suites, `54` tests), and cleaned up `dependencies`/`devDependencies`.
+- **Dashboard P0–P3 Audit Completion (`dashboard/`)** — Fixed 401 refresh race conditions and `/auth/logout` bypass, blocked admin self-reset-password, preserved sessions on transient 5xx/network errors in `ProtectedRoute`, fixed `['Admin']` RTK Query tag invalidation, added focus trapping & error handling in `ReModal`/`ConfirmModal`, sandboxed `EmailPreviewModal`, aligned CSV export filters across all 5 management pages, and improved A11y across badges, tooltips, toasts, pagination, and mobile navigation.
+- **Client Auth Resilience (`frontend/`)** — Hardened `localStorage` access in `authSlice.ts` against restricted/private browser storage contexts and resolved client UX/A11y/stats bugs.
+
+### 🗑️ Removed
+- Removed unused `autoEnrich` and `autoBackup` config flags from Backend and Dashboard UI.
+- Removed duplicate `POST /reviews/game-session` endpoint (superseded by `POST /games/session`).
+- Removed duplicate `yarn.lock` files from `backend/` and `frontend/`, unused `@nestjs/platform-express`, legacy `MetaService`, unused Vite/Tailwind template leftovers, and completed backlog files in `docs/bugs/`.
+
+---
+
+## 🧹 [Docs Hub, Dashboard Overhaul & Client Polish] — 2026-11-28 to 2026-11-29
 
 ### ✨ Added
 - **Centralized Documentation Hub (`docs/`)** — Reorganized architecture, `frontend/`, `dashboard/`, `backend/`, Postman, and bug backlog docs under `docs/` with unified `P0`–`P3` priority and tag conventions.
