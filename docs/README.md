@@ -14,7 +14,8 @@ docs/
 ├── release.md                           # Runbook quy trình release, CHANGELOG, verify production & sync nhánh
 ├── deployment.md                        # Bản đồ hạ tầng Vercel / Render / Supabase, env vars & troubleshooting
 ├── architecture/
-│   └── overview.md                      # Kiến trúc tổng thể, data model, auth flow, SRS SM-2 & local setup
+│   ├── overview.md                      # Kiến trúc tổng thể, data model, auth flow, SRS SM-2 & local setup
+│   └── diagrams.md                      # Bộ lược đồ Mermaid (Topology, ERD Prisma, Sequence Auth/SRS/OTP, State Moderation)
 ├── frontend/
 │   └── README.md                        # Chi tiết Client Web App (frontend/)
 ├── backend/
@@ -22,7 +23,8 @@ docs/
 ├── dashboard/
 │   └── README.md                        # Chi tiết Admin Dashboard App (dashboard/)
 ├── bugs/
-│   └── README.md                        # Quy ước log bug, độ ưu tiên (P0-P3) & quy trình dọn task (hiện không còn backlog mở)
+│   ├── README.md                        # Quy ước log bug, độ ưu tiên (P0-P3) & quy trình dọn task
+│   └── frontend-backlog.md              # Backlog tính năng mới phía Client Web (BYOK Gemini API Key)
 └── postman/
     ├── README.md                        # Hướng dẫn import & test API qua Postman
     └── LexiNote.postman_collection.json # Collection đầy đủ Client + Dashboard APIs

@@ -43,10 +43,10 @@ Start the backend, open the collection, set `userEmail`/`userPassword` or `admin
 
 ## Run against production
 
-Change only the collection variable `apiOrigin` to the backend origin deployed for production, for example:
+Change only the collection variable `apiOrigin` to the backend origin deployed for production (see [`docs/deployment.md`](../deployment.md)), for example:
 
 ```text
-https://api.example.com
+https://lexinote-9dk0.onrender.com
 ```
 
 The collection derives both API roots automatically:
@@ -56,7 +56,7 @@ The collection derives both API roots automatically:
 {{apiOrigin}}/api/v1/dashboard
 ```
 
-The repository does not contain a production backend domain, so the production origin cannot be hard-coded safely. No endpoint URLs need to be edited after changing this one variable.
+No individual endpoint URLs need to be edited after changing `apiOrigin`.
 
 ## Recommended order
 

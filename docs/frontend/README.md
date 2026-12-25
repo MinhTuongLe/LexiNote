@@ -10,7 +10,7 @@
 - **Core:** React 19, TypeScript `~5.9.3`, Vite 8
 - **Routing:** `react-router-dom@^7.14.0`
 - **State & Data Fetching:** Redux Toolkit (`authSlice`) + RTK Query (`apiSlice`)
-- **i18n:** `i18next` + `react-i18next` + `i18next-browser-languagedetector` (2 ngôn ngữ: `en`, `vi`, 12 namespaces)
+- **i18n:** `i18next` + `react-i18next` + `i18next-browser-languagedetector` (2 ngôn ngữ: `en`, `vi`, 14 namespaces)
 - **UI & Animation:** Plain CSS với CSS custom properties (`index.css`), `lucide-react`
 - **Import/Export:** `xlsx` (CSV/Excel, nạp động bằng `import('xlsx')`)
 - **Testing:** Vitest 4 + `@testing-library/react` + `jsdom` (`npm test -- --run`)
@@ -46,8 +46,8 @@ frontend/src/
 │   ├── wordTypeUtils.ts         # CANONICAL_WORD_TYPES & normalizeWordType
 │   └── wordUtils.ts             # getTypeLabel (hệ thống + custom word types)
 ├── locales/
-│   ├── en/ & en.ts              # 12 file JSON tiếng Anh (auth, common, dashboard, games, library, nav, profile, settings, stats, study, welcome, words)
-│   └── vi/ & vi.ts              # 12 file JSON tiếng Việt
+│   ├── en/ & en.ts              # 14 file JSON tiếng Anh (ai_extract, auth, common, dashboard, decks, games, library, nav, profile, settings, stats, study, welcome, words)
+│   └── vi/ & vi.ts              # 14 file JSON tiếng Việt
 ├── components/                  # UI tái sử dụng: Button, Card, Modal, Dialog, CuteSelect, Navbar, WordForm, WordImport, AiExtractModal, BackButton, Confetti, CountUp, ScrollToTop, SkeletonWordCard
 └── views/
     ├── auth/                    # Login, Register, VerifyEmail, ForgotPassword
@@ -72,7 +72,7 @@ frontend/src/
   - `/dashboard` — Trang chủ tổng quan, streak, action cards, từ gần đây
   - `/library` — Thư viện từ vựng (hỗ trợ `?filter=new|learning|mastered`)
   - `/decks` — Bộ từ vựng tuyển chọn
-  - `/study` — Ôn tập SRS 4 chế độ
+  - `/study` — Ôn tập SRS 4 chế độ (hỗ trợ `?mode=weak` và `?wordId=<id>`)
   - `/match-game` — Minigame ghép từ
   - `/stats` và các trang chi tiết: `/stats/activity`, `/stats/performance`, `/stats/mastery`, `/stats/focus`, `/stats/types`
   - `/profile`, `/settings`, `/settings/language`
@@ -83,6 +83,6 @@ frontend/src/
 
 - **Design system:** Dùng các CSS variables trong `src/index.css` (`--primary`, `--secondary`, `--accent`, `--background`, `--card-bg`, `--text`, `--text-muted`, `--border`). Tránh dùng class Tailwind (dự án `frontend/` **không cài Tailwind CSS**, khác với `dashboard/`).
 - **Ghi chú kỹ thuật:**
-  - `npm --prefix frontend install` sạch không cần `--legacy-peer-deps`; unit test chạy qua Vitest (`npm --prefix frontend test -- --run`).
+  - Cài dependency bằng `npm install` (`package-lock.json`); chạy unit test bằng `npm test -- --run` (Vitest).
   - `apiSlice.ts` map `limit: 'all'` thành `200`; backend `BulkImportWordsDto`/`BulkDeleteWordsDto` giới hạn tối đa `100` phần tử/request.
 - **Danh sách lỗi & cải thiện:** Xem quy ước và trạng thái backlog tại [`docs/bugs/README.md`](../bugs/README.md) (toàn bộ backlog đợt 2 và audit chức năng đã hoàn tất).

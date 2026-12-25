@@ -40,13 +40,13 @@ LexiNote/
 
 ## Features
 
-- Personal vocabulary CRUD and bulk import/export.
-- Spaced repetition reviews and learning statistics.
+- Personal vocabulary CRUD, Curated Decks, AI/heuristic vocabulary extraction, and bulk CSV/Excel import & export.
+- Spaced repetition (SM-2) reviews with append-only `ReviewLog` history and detailed learning statistics.
 - Weekly activity, progress analytics, weak-word insights, and achievements.
 - Match Game with recorded scores and weekly leaderboard.
-- JWT access/refresh-token authentication with email verification and password recovery.
-- Vietnamese and English interfaces.
-- Admin user/session management, moderation, audit logs, archive recovery, configuration, and analytics.
+- JWT access/refresh-token rotation, active session/device management, email verification, two-step email change OTP, and password recovery.
+- Vietnamese and English interfaces (14 locale namespaces).
+- Admin user/session management, curated deck CRUD, word moderation, audit logs, archive recovery, runtime configuration (`rateLimit`, `corsEnabled`, `debugMode`, maintenance mode), and analytics.
 
 ## Requirements
 
@@ -96,9 +96,9 @@ VITE_API_URL=http://localhost:1337/api/v1/client
 
 ```powershell
 cd dashboard
-npm install
+yarn install
 Copy-Item .env.example .env
-npm run dev
+yarn dev
 ```
 
 The default `dashboard/.env` value is:
@@ -115,7 +115,7 @@ With the backend running, open:
 
 - Swagger UI: [http://localhost:1337/api/docs](http://localhost:1337/api/docs)
 - OpenAPI JSON: [http://localhost:1337/api/docs-json](http://localhost:1337/api/docs-json)
-- Health check: [http://localhost:1337/api](http://localhost:1337/api)
+- Health check: [http://localhost:1337/api/v1/client](http://localhost:1337/api/v1/client)
 
 For repeatable requests, import [the Postman collection](docs/postman/LexiNote.postman_collection.json). It includes all client and dashboard routes, stores tokens automatically after login, and uses `http://localhost:1337` by default. To target production, change only the collection variable `apiOrigin` to the deployed backend origin.
 
@@ -134,6 +134,7 @@ Client and dashboard tokens are separate in the Postman collection. Dashboard en
 ```powershell
 cd backend
 npm run lint
+npm run lint:check
 npm test
 npm run test:e2e
 ```
@@ -151,9 +152,9 @@ npm run build
 
 ```powershell
 cd dashboard
-npm run lint
-npm test
-npm run build
+yarn lint
+yarn test -- --run
+yarn build
 ```
 
 ## Documentation
