@@ -29,13 +29,14 @@
 
 - **JWT Access Token + Refresh Token:**
   - Client dùng `/api/v1/client/auth/*`; Admin dùng `/api/v1/dashboard/auth/*`.
-  - Refresh token được lưu trong bảng `RefreshToken` và hỗ trợ thu hồi khi đăng xuất.
-  - Khi gặp `401`, client tự gọi `POST /auth/refresh` để cấp token mới và retry request gốc.
-- **Xác thực Email & Quên mật khẩu:**
-  - Gửi mã 6 chữ số qua Brevo HTTPS API (`BREVO_API_KEY`, `SENDER_EMAIL`).
+  - Refresh token được lưu dạng hash trong bảng `RefreshToken`, hỗ trợ token rotation, phát hiện token reuse (thu hồi toàn bộ phiên), quản lý thiết bị đang đăng nhập (`GET /auth/sessions` kèm header `X-Refresh-Token`, `DELETE /auth/sessions/:sessionId`, `POST /auth/sessions/revoke-others`) và thu hồi khi đăng xuất.
+  - Khi gặp `401`, cả `frontend` và `dashboard` dùng single-flight refresh mutex để gọi `POST /auth/refresh` một lần rồi retry request gốc.
+- **Xác thực Email, Đổi Email (OTP) & Quên mật khẩu:**
+  - Gửi mã OTP 6 chữ số qua Brevo HTTPS API (`BREVO_API_KEY`, `SENDER_EMAIL`), có fallback Nodemailer SMTP và console log (ẩn mã OTP).
+  - Đổi email gồm 2 bước: `POST /auth/request-email-change` (xác minh mật khẩu hiện tại, gửi OTP tới email mới) → `POST /auth/confirm-email-change` (xác minh OTP, cập nhật email, cấp access token mới và thu hồi các phiên thiết bị khác).
   - Ở môi trường non-production (`NODE_ENV !== 'production'`), backend cho phép mã test `MASTER_VERIFY_CODE` (mặc định dev `123456`).
-- **Global Guards (`backend/src/app.module.ts`):**
-  - `ThrottlerGuard`: Rate limit đọc động từ bảng `SystemConfig` (mặc định 100 req/phút).
+- **Global Guards & Runtime Config (`backend/src/app.module.ts`, `dashboard/config/config.service.ts`):**
+  - `DashboardConfigService.getRuntimeFlags()` cache 10 giây, điều khiển trực tiếp `rateLimit` (`ThrottlerGuard`), `corsEnabled` (Fastify CORS), `isMaintenanceMode` (`SystemMaintenanceGuard`), `isRegistrationOpen` và `debugMode` (`Logger.overrideLogger`).
   - `SystemMaintenanceGuard`: Khi bật chế độ bảo trì trong `SystemConfig`, API client trả `503 Service Unavailable` và `frontend` bắt sự kiện `system-maintenance` để hiện modal thông báo.
 - **Validation & Serialization:**
   - `ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true })` → **mọi field thừa không khai báo trong DTO đều bị trả `400 Bad Request`**.
@@ -46,14 +47,15 @@
 ## 3. Thuật toán Spaced Repetition (SRS — SM-2)
 
 Triển khai tại `backend/src/client/review/review.service.ts`:
-- Khi tạo hoặc import từ mới, hệ thống tự tạo bản ghi `Review` đến hạn ngay (`interval = 0`, `easeFactor = 2.5`).
+- Khi tạo hoặc import từ mới, hệ thống tự tạo bản ghi `Review` đến hạn ngay (`interval = 0`, `easeFactor = 2.5`, `repetitions = 0`).
 - Khi ôn tập (`POST /api/v1/client/reviews/update`), chất lượng ghi nhớ `quality` (`1` Hard, `3` Medium, `5` Easy):
-  - `quality >= 3`: tăng `correctCount`, tính `interval` (`1` → `6` → `round(interval * easeFactor)`), cập nhật `easeFactor` (tối thiểu `1.3`).
-  - `quality < 3`: reset `correctCount = 0`, `interval = 1`, tăng `wrongCount`.
+  - `quality >= 3`: tăng cả `repetitions` (chuỗi đúng liên tiếp) và `correctCount` (tổng số lần đúng trọn đời), tính `interval` (`1` → `6` → `round(interval * easeFactor)`), cập nhật `easeFactor` (tối thiểu `1.3`).
+  - `quality < 3`: reset `repetitions = 0`, `interval = 1`, tăng `wrongCount` (giữ nguyên `correctCount` trọn đời để thống kê chính xác).
+  - Mọi lượt ôn tập đều ghi thêm bản ghi bất biến vào bảng `ReviewLog` (append-only) để tính streak & lịch sử hoạt động chính xác không bị ghi đè.
 - Phân loại trạng thái từ (dùng chung ở Library & Stats):
-  - **New:** `correctCount === 0`
-  - **Mastered:** `correctCount >= 4 && interval >= 14`
-  - **Learning:** còn lại (`correctCount > 0` nhưng chưa đạt Mastered)
+  - **Mastered:** `repetitions >= 4 && interval >= 14`
+  - **Learning:** đã từng ôn tập (`lastReviewed !== null || correctCount > 0 || wrongCount > 0`) nhưng chưa đạt Mastered
+  - **New:** chưa ôn tập lần nào (`lastReviewed === null && correctCount === 0 && wrongCount === 0`)
 
 ---
 
@@ -62,25 +64,27 @@ Triển khai tại `backend/src/client/review/review.service.ts`:
 | Model / Enum | Vai trò |
 | --- | --- |
 | `User` | Tài khoản người dùng (`role`: `Role`, `status`, `avatar` emoji, JSON `settings` gồm preferences/wordTypes/audio/learning/profile) |
-| `RefreshToken` | Quản lý phiên đăng nhập & token rotation |
-| `Word` | Từ vựng cá nhân (`word`, `meaningVi`, `example`, `type`, `phonetic`, `audioUrl`, `ownerId`) |
+| `RefreshToken` | Quản lý phiên đăng nhập, thiết bị (`userAgent`, `ipAddress`) & token rotation |
+| `Word` | Từ vựng cá nhân (`word`, `meaningVi`, `example`, `type`, `phonetic`, `audioUrl`, `moderationStatus`, `ownerId`) |
 | `WordRelation` | Quan hệ `synonym` / `antonym` gắn với `Word` |
-| `Review` | Trạng thái SRS của từng từ (`nextReview`, `lastReviewed`, `interval`, `easeFactor`, `correctCount`, `wrongCount`) |
+| `Review` | Trạng thái SRS của từng từ (`nextReview`, `lastReviewed`, `interval`, `easeFactor`, `repetitions`, `correctCount`, `wrongCount`) |
+| `ReviewLog` | Lịch sử ôn tập bất biến (append-only) phục vụ tính streak, biểu đồ hoạt động & độ chính xác theo ngày |
 | `Deck` & `DeckWord` | Bộ từ vựng tuyển chọn (Curated Decks: IELTS, TOEIC, IT_TECH, TRAVEL, GENERAL) |
 | `GameSession` | Lịch sử chơi minigame (`GameType.MATCH_GAME`), phục vụ thống kê & bảng xếp hạng tuần |
 | `AchievementUnlock` | Lưu các huy hiệu/thành tựu người dùng đã mở khóa |
-| `AuditLog` | Nhật ký thao tác quản trị (Admin Dashboard) |
+| `AuditLog` | Nhật ký thao tác quản trị (Admin Dashboard) kèm `actorId`, `actorEmail`, `ipAddress` |
 | `archive` | Thùng rác lưu trữ bản ghi bị xóa mềm (Trash & Recovery) |
-| `SystemConfig` | Cấu hình hệ thống toàn cục (maintenance mode, rate limit, CORS, backup...) |
+| `SystemConfig` | Cấu hình runtime toàn cục (`isMaintenanceMode`, `isRegistrationOpen`, `rateLimit`, `corsEnabled`, `debugMode`) |
 
 ---
 
 ## 5. Thiết lập chạy Local nhanh
 
 ### Biến môi trường cần thiết
-- **`backend/.env`** (xem `backend/.env.example`): `PORT=1337`, `NODE_ENV=development`, `ALLOWED_ORIGINS`, `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `BREVO_API_KEY`, `SENDER_EMAIL`, tùy chọn `MASTER_VERIFY_CODE`.
+- **`backend/.env`** (xem `backend/.env.example`): `PORT=1337`, `NODE_ENV=development`, `ALLOWED_ORIGINS`, `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `BREVO_API_KEY`, `SENDER_EMAIL`; tùy chọn `GEMINI_API_KEY`, `GEMINI_MODEL`, `MASTER_VERIFY_CODE`.
 - **`frontend/.env`** (xem `frontend/.env.example`): `VITE_API_URL=http://localhost:1337/api/v1/client`, tùy chọn `VITE_MASTER_VERIFY_CODE=123456`.
 - **`dashboard/.env`** (xem `dashboard/.env.example`): `VITE_API_URL=http://localhost:1337/api/v1/dashboard`.
+> Xem ma trận biến môi trường đầy đủ và cấu hình Vercel/Render/Supabase tại [`docs/deployment.md`](../deployment.md).
 
 ### Lệnh khởi chạy
 ```bash
@@ -88,9 +92,8 @@ Triển khai tại `backend/src/client/review/review.service.ts`:
 cd backend && npm install && npx prisma generate && npm run start:dev
 
 # 2. Frontend Client (http://localhost:5173)
-# Lưu ý: nếu npm báo ERESOLVE do typescript@6 vs typescript-eslint@8, thêm --legacy-peer-deps
-cd frontend && npm install --legacy-peer-deps && npm run dev
+cd frontend && npm install && npm run dev
 
-# 3. Admin Dashboard (http://localhost:5174)
-cd dashboard && npm install && npm run dev
+# 3. Admin Dashboard (http://localhost:5174 — dùng yarn.lock)
+cd dashboard && yarn install && yarn dev
 ```

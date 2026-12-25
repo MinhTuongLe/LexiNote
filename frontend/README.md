@@ -23,6 +23,7 @@ The Vite development server normally runs at `http://localhost:5173`.
 ```powershell
 npm run dev
 npm run lint
+npm test -- --run
 npm run build
 npm run preview
 ```

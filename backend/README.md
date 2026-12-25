@@ -40,6 +40,7 @@ npm run start       # development without watch mode
 npm run build       # compile the backend
 npm run start:prod  # run the compiled backend
 npm run lint
+npm run lint:check
 npm test
 npm run test:e2e
 npm run test:cov

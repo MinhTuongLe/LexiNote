@@ -158,7 +158,10 @@ npm run build
 
 ## Documentation
 
+- [AI Agent Quick Guide (`docs/agent-guide.md`)](docs/agent-guide.md)
 - [Documentation Hub (Monorepo & Agent Guide)](docs/README.md)
+- [Release & Sync Runbook](docs/release.md)
+- [Deployment & Environment Guide](docs/deployment.md)
 - [Bug Log & Backlog](docs/bugs/README.md)
 - [Postman collection guide](docs/postman/README.md)
 - [Contribution guide](CONTRIBUTING.md)
