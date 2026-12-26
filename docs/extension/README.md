@@ -45,12 +45,24 @@
 2. **Đồng bộ 1 chạm (Account + BYOK Gemini Key):**
    - Người dùng bấm *"Sync Account & Gemini Key"* trong `ExtensionGuideModal` trên Web → gửi `window.postMessage` (`LEXINOTE_EXTENSION_SYNC_REQUEST`) tới `web-bridge.ts` → chuyển vào `service-worker.ts` lưu vào `chrome.storage.local`.
 3. **Thân thiện với Render Free Tier:**
-   - Badge đếm từ đến hạn (`chrome.action.setBadgeText`) được cache cục bộ và chỉ sync nền mỗi **90 phút** qua `chrome.alarms` (không polling dày).
+   - Badge đếm từ đến hạn (`chrome.action.setBadgeText`) được cache cục bộ, tăng tức thì khi lưu/import từ mới và chỉ sync nền mỗi **90 phút** qua `chrome.alarms` (không polling dày).
    - Khi lưu từ mà Render đang cold-start / mất mạng, từ tự động được đưa vào **Pending Word Queue** cục bộ để không mất dữ liệu và tự đồng bộ lại sau.
 
 ---
 
-## 3. Lệnh Build, Test & Đóng gói `.zip`
+## 3. Sử dụng không cần API Key & Các giới hạn
+
+| Tính năng | Không có Gemini API Key | Có BYOK Gemini API Key |
+| --- | --- | --- |
+| **Bôi đen 1 từ / cụm ngắn → Lưu nhanh** | Hoạt động đầy đủ: tự bắt câu ngữ cảnh, tra IPA + từ loại + định nghĩa EN qua `api.dictionaryapi.dev` và tự dịch EN→VI qua `api.mymemory.translated.net` (miễn phí). | Tương tự + sẵn sàng cho AI Extract ngữ cảnh sâu. |
+| **Popup Quick Add, Mini Flashcard SRS, Badge Due** | Hoạt động 100% đầy đủ. | Hoạt động 100% đầy đủ. |
+| **AI Smart Extract cả đoạn văn** | Fallback sang `GEMINI_API_KEY` server (nếu bật) hoặc bộ trích xuất **Heuristic cục bộ** (chỉ tách từ đơn theo quy tắc, nghĩa thô hơn). | Trích xuất bằng **Gemini AI** (hiểu ngữ cảnh, cụm từ/idiom, dịch nghĩa tiếng Việt chuẩn xác, hiện badge `Gemini AI`). |
+
+> **Giới hạn free-tier không cần key:** Free Dictionary API hỗ trợ tốt nhất cho từ đơn / cụm ≤ 2 từ tiếng Anh chuẩn; MyMemory free tier giới hạn khoảng ~5.000 ký tự/ngày theo IP và dịch máy cơ bản (người dùng luôn chỉnh sửa lại được trước khi lưu).
+
+---
+
+## 4. Lệnh Build, Test & Đóng gói `.zip`
 
 ```bash
 # Kiểm tra ESLint + Vitest
