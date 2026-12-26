@@ -1,6 +1,8 @@
 import { normalizeWordType } from './textUtils';
 import type {
   AiExtractResult,
+  AiModel,
+  AiProvider,
   CreateWordPayload,
   DueReviewItem,
   ExtensionAuthState,
@@ -160,6 +162,9 @@ export async function aiExtractRequest(
   params: {
     text: string;
     maxWords?: number;
+    aiProvider?: AiProvider;
+    aiApiKey?: string;
+    aiModel?: AiModel;
     geminiApiKey?: string;
     geminiModel?: GeminiModel;
   },
@@ -168,9 +173,12 @@ export async function aiExtractRequest(
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
-  const trimmedKey = params.geminiApiKey?.trim();
+  const resolvedProvider: AiProvider = params.aiProvider || 'gemini';
+  const trimmedKey = (params.aiApiKey ?? params.geminiApiKey)?.trim();
+  const resolvedModel = params.aiModel ?? params.geminiModel;
+
   if (trimmedKey) {
-    headers['X-Gemini-Api-Key'] = trimmedKey;
+    headers['X-AI-Api-Key'] = trimmedKey;
   }
 
   return authedRequest(
@@ -183,7 +191,8 @@ export async function aiExtractRequest(
       body: JSON.stringify({
         text: params.text,
         maxWords: params.maxWords ?? 8,
-        ...(params.geminiModel ? { model: params.geminiModel } : {}),
+        provider: resolvedProvider,
+        ...(resolvedModel ? { model: resolvedModel } : {}),
       }),
     },
     onTokensRefreshed,

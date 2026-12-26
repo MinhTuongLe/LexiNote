@@ -8,8 +8,17 @@ import {
   Settings,
   Sparkles,
 } from 'lucide-react';
-import { DEFAULT_SETTINGS, GEMINI_MODELS, WORD_TYPES } from '../shared/constants';
+import {
+  AI_MODELS_BY_PROVIDER,
+  AI_PROVIDER_KEY_PLACEHOLDERS,
+  AI_PROVIDER_OPTIONS,
+  DEFAULT_MODEL_BY_PROVIDER,
+  DEFAULT_SETTINGS,
+  WORD_TYPES,
+} from '../shared/constants';
 import type {
+  AiModel,
+  AiProvider,
   DueReviewItem,
   ExtensionLocale,
   ExtensionSettings,
@@ -496,39 +505,73 @@ const PopupApp: React.FC = () => {
                 </label>
 
                 <div className="ext-field">
-                  <label htmlFor="ext-gemini-key">{s.byokTitle}</label>
-                  <input
-                    id="ext-gemini-key"
-                    type="password"
-                    autoComplete="off"
-                    value={settingsDraft.geminiApiKey}
-                    onChange={(e) =>
+                  <label htmlFor="ext-ai-provider">{s.providerLabel}</label>
+                  <select
+                    id="ext-ai-provider"
+                    value={settingsDraft.aiProvider}
+                    onChange={(e) => {
+                      const nextProvider = e.target.value as AiProvider;
+                      const nextModel = DEFAULT_MODEL_BY_PROVIDER[nextProvider];
                       setSettingsDraft((prev) => ({
                         ...prev,
-                        geminiApiKey: e.target.value,
-                      }))
-                    }
-                    placeholder={s.byokPlaceholder}
+                        aiProvider: nextProvider,
+                        aiModel: nextModel,
+                        ...(nextProvider === 'gemini'
+                          ? { geminiModel: nextModel as GeminiModel }
+                          : {}),
+                      }));
+                    }}
+                  >
+                    {AI_PROVIDER_OPTIONS.map((p) => (
+                      <option key={p.value} value={p.value}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="ext-field">
+                  <label htmlFor="ext-ai-key">{s.byokTitle}</label>
+                  <input
+                    id="ext-ai-key"
+                    type="password"
+                    autoComplete="off"
+                    value={settingsDraft.aiApiKey}
+                    onChange={(e) => {
+                      const nextKey = e.target.value;
+                      setSettingsDraft((prev) => ({
+                        ...prev,
+                        aiApiKey: nextKey,
+                        ...(prev.aiProvider === 'gemini' ? { geminiApiKey: nextKey } : {}),
+                      }));
+                    }}
+                    placeholder={`${s.byokPlaceholder} (${AI_PROVIDER_KEY_PLACEHOLDERS[settingsDraft.aiProvider]})`}
                   />
                 </div>
 
                 <div className="ext-field">
-                  <label htmlFor="ext-gemini-model">{s.modelLabel}</label>
+                  <label htmlFor="ext-ai-model">{s.modelLabel}</label>
                   <select
-                    id="ext-gemini-model"
-                    value={settingsDraft.geminiModel}
-                    onChange={(e) =>
+                    id="ext-ai-model"
+                    value={settingsDraft.aiModel}
+                    onChange={(e) => {
+                      const nextModel = e.target.value as AiModel;
                       setSettingsDraft((prev) => ({
                         ...prev,
-                        geminiModel: e.target.value as GeminiModel,
-                      }))
-                    }
+                        aiModel: nextModel,
+                        ...(prev.aiProvider === 'gemini'
+                          ? { geminiModel: nextModel as GeminiModel }
+                          : {}),
+                      }));
+                    }}
                   >
-                    {GEMINI_MODELS.map((m) => (
-                      <option key={m.value} value={m.value}>
-                        {m.label}
-                      </option>
-                    ))}
+                    {(AI_MODELS_BY_PROVIDER[settingsDraft.aiProvider] || AI_MODELS_BY_PROVIDER.gemini).map(
+                      (m) => (
+                        <option key={m.value} value={m.value}>
+                          {m.label}
+                        </option>
+                      ),
+                    )}
                   </select>
                 </div>
 

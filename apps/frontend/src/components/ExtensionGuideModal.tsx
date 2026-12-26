@@ -19,7 +19,13 @@ import {
   getInstalledExtensionVersion,
   syncSessionToExtension,
 } from '../utils/extensionUtils';
-import { getStoredGeminiApiKey, getStoredGeminiModel } from '../utils/aiSettings';
+import {
+  getStoredAiApiKey,
+  getStoredAiModel,
+  getStoredAiProvider,
+  getStoredGeminiApiKey,
+  getStoredGeminiModel,
+} from '../utils/aiSettings';
 import type { RootState } from '../store';
 import './ExtensionGuideModal.css';
 
@@ -56,6 +62,10 @@ const ExtensionGuideModal: React.FC<ExtensionGuideModalProps> = ({ isOpen, onClo
     setSyncState('idle');
     setSyncError('');
 
+    const activeProvider = getStoredAiProvider();
+    const activeApiKey = getStoredAiApiKey(activeProvider);
+    const activeModel = getStoredAiModel(activeProvider);
+
     const result = await syncSessionToExtension({
       token,
       refreshToken,
@@ -65,6 +75,9 @@ const ExtensionGuideModal: React.FC<ExtensionGuideModalProps> = ({ isOpen, onClo
         fullName: user.fullName,
         avatar: user.avatar,
       },
+      aiProvider: activeProvider,
+      aiApiKey: activeApiKey,
+      aiModel: activeModel,
       geminiApiKey: getStoredGeminiApiKey(),
       geminiModel: getStoredGeminiModel(),
       apiBaseUrl: import.meta.env.VITE_API_URL || 'http://localhost:1337/api/v1/client',
@@ -114,7 +127,7 @@ const ExtensionGuideModal: React.FC<ExtensionGuideModalProps> = ({ isOpen, onClo
             <p>
               {t(
                 'settings.ext_hero_desc',
-                'Highlight any English word or passage on news sites, blogs, or docs to save with context, run BYOK Gemini AI extraction, and review flashcards without switching tabs.',
+                'Highlight any English word or passage on news sites, blogs, or docs to save with context, run BYOK AI extraction (Gemini, OpenAI, Groq, OpenRouter), and review flashcards without switching tabs.',
               )}
             </p>
           </div>
@@ -138,7 +151,7 @@ const ExtensionGuideModal: React.FC<ExtensionGuideModalProps> = ({ isOpen, onClo
               isLoading={syncBusy}
             >
               <RefreshCw size={15} />
-              {t('settings.ext_sync_btn', 'Sync Account & Gemini Key')}
+              {t('settings.ext_sync_btn', 'Sync Account & AI Key')}
             </Button>
           )}
         </div>
@@ -147,7 +160,7 @@ const ExtensionGuideModal: React.FC<ExtensionGuideModalProps> = ({ isOpen, onClo
           <p role="status" className="ext-guide-status ok">
             {t(
               'settings.ext_sync_success',
-              'Synced successfully! Your LexiNote account and personal Gemini API key are ready in the extension.',
+              'Synced successfully! Your LexiNote account and personal AI API key are ready in the extension.',
             )}
           </p>
         )}
@@ -225,7 +238,7 @@ const ExtensionGuideModal: React.FC<ExtensionGuideModalProps> = ({ isOpen, onClo
                 <p>
                   {t(
                     'settings.ext_use2_desc',
-                    'Highlight a paragraph or right-click to extract key words using your BYOK Gemini key.',
+                    'Highlight a paragraph or right-click to extract key words using your BYOK AI key.',
                   )}
                 </p>
               </div>

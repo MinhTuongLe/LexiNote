@@ -4,6 +4,11 @@ import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import authReducer from '../store/authSlice';
 import ExtensionGuideModal from './ExtensionGuideModal';
+import {
+  setStoredAiApiKey,
+  setStoredAiModel,
+  setStoredAiProvider,
+} from '../utils/aiSettings';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -46,6 +51,7 @@ function renderGuideModal() {
 describe('ExtensionGuideModal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
     delete document.documentElement.dataset.lexinoteExtension;
   });
 
@@ -59,12 +65,21 @@ describe('ExtensionGuideModal', () => {
     expect(screen.getByText(/Load unpacked & sync:/i)).toBeInTheDocument();
   });
 
-  it('shows connected badge and performs 1-click session sync when extension is detected', async () => {
+  it('shows connected badge and performs 1-click session sync with multi-provider AI config when extension is detected', async () => {
     document.documentElement.dataset.lexinoteExtension = '1.0.0';
+    setStoredAiProvider('groq');
+    setStoredAiApiKey('gsk_SyncModalKey123456789012345', 'groq');
+    setStoredAiModel('llama-3.3-70b-versatile', 'groq');
 
+    let capturedPayload: Record<string, unknown> | undefined;
     const listener = (event: MessageEvent) => {
-      const data = event.data as { type?: string; requestId?: string };
+      const data = event.data as {
+        type?: string;
+        requestId?: string;
+        payload?: Record<string, unknown>;
+      };
       if (data?.type === 'LEXINOTE_EXTENSION_SYNC_REQUEST') {
+        capturedPayload = data.payload;
         window.postMessage(
           {
             type: 'LEXINOTE_EXTENSION_SYNC_RESPONSE',
@@ -82,11 +97,18 @@ describe('ExtensionGuideModal', () => {
       renderGuideModal();
 
       expect(screen.getByText(/Connected \(v1\.0\.0\)/i)).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: /Sync Account & Gemini Key/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Sync Account & AI Key/i }));
 
       await waitFor(() => {
         expect(screen.getByRole('status')).toHaveTextContent(/Synced successfully/i);
       });
+      expect(capturedPayload).toEqual(
+        expect.objectContaining({
+          aiProvider: 'groq',
+          aiApiKey: 'gsk_SyncModalKey123456789012345',
+          aiModel: 'llama-3.3-70b-versatile',
+        }),
+      );
     } finally {
       window.removeEventListener('message', listener);
     }

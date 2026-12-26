@@ -6,6 +6,9 @@ import { MemoryRouter } from 'react-router-dom';
 import authReducer from '../../store/authSlice';
 import SettingsPage from './SettingsPage';
 import {
+  AI_API_KEY_STORAGE_KEYS,
+  AI_MODEL_STORAGE_KEYS,
+  AI_PROVIDER_STORAGE_KEY,
   GEMINI_API_KEY_STORAGE_KEY,
   GEMINI_MODEL_STORAGE_KEY,
   GOOGLE_AI_STUDIO_URL,
@@ -22,12 +25,17 @@ vi.mock('../../context/useCuteDialog', () => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, defaultOrOpts?: string | { defaultValue?: string; masked?: string }) => {
+    t: (
+      key: string,
+      defaultOrOpts?: string | { defaultValue?: string; masked?: string; provider?: string; prefix?: string },
+    ) => {
       if (typeof defaultOrOpts === 'string') return defaultOrOpts;
       if (defaultOrOpts?.defaultValue) {
-        return defaultOrOpts.masked
-          ? defaultOrOpts.defaultValue.replace('{{masked}}', defaultOrOpts.masked)
-          : defaultOrOpts.defaultValue;
+        let out = defaultOrOpts.defaultValue;
+        if (defaultOrOpts.masked) out = out.replace('{{masked}}', defaultOrOpts.masked);
+        if (defaultOrOpts.provider) out = out.replace('{{provider}}', defaultOrOpts.provider);
+        if (defaultOrOpts.prefix) out = out.replace('{{prefix}}', defaultOrOpts.prefix);
+        return out;
       }
       return key;
     },
@@ -77,7 +85,7 @@ function renderSettingsPage() {
   );
 }
 
-describe('SettingsPage BYOK Gemini AI configuration', () => {
+describe('SettingsPage Multi-Provider BYOK AI configuration', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();
@@ -86,10 +94,10 @@ describe('SettingsPage BYOK Gemini AI configuration', () => {
     });
   });
 
-  it('renders BYOK Gemini section with Google AI Studio link and unconfigured state', () => {
+  it('renders BYOK AI section defaulting to Google Gemini with AI Studio link and unconfigured state', () => {
     renderSettingsPage();
 
-    expect(screen.getByText('AI & Gemini API Key (BYOK)')).toBeInTheDocument();
+    expect(screen.getByText('AI & Personal API Key (BYOK)')).toBeInTheDocument();
     expect(screen.getByText('Not configured')).toBeInTheDocument();
 
     const studioLink = screen.getByRole('link', {
@@ -98,14 +106,14 @@ describe('SettingsPage BYOK Gemini AI configuration', () => {
     expect(studioLink).toHaveAttribute('href', GOOGLE_AI_STUDIO_URL);
     expect(studioLink).toHaveAttribute('target', '_blank');
 
-    const keyInput = screen.getByLabelText(/Personal Gemini API Key/i) as HTMLInputElement;
+    const keyInput = screen.getByLabelText(/Personal Gemini AI API Key/i) as HTMLInputElement;
     expect(keyInput.type).toBe('password');
   });
 
   it('validates invalid keys and prevents saving malformed keys', () => {
     renderSettingsPage();
 
-    const keyInput = screen.getByLabelText(/Personal Gemini API Key/i);
+    const keyInput = screen.getByLabelText(/Personal Gemini AI API Key/i);
     fireEvent.change(keyInput, { target: { value: 'too-short' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Key' }));
 
@@ -116,7 +124,7 @@ describe('SettingsPage BYOK Gemini AI configuration', () => {
   it('saves, reveals/hides, changes model, and clears Gemini API key in localStorage', () => {
     renderSettingsPage();
 
-    const keyInput = screen.getByLabelText(/Personal Gemini API Key/i) as HTMLInputElement;
+    const keyInput = screen.getByLabelText(/Personal Gemini AI API Key/i) as HTMLInputElement;
     const validKey = 'AIzaSyTestPersonalKey1234567890ABCD';
 
     fireEvent.change(keyInput, { target: { value: validKey } });
@@ -145,6 +153,34 @@ describe('SettingsPage BYOK Gemini AI configuration', () => {
     expect(window.localStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)).toBeNull();
     expect(screen.getByText('Not configured')).toBeInTheDocument();
     expect(keyInput.value).toBe('');
+  });
+
+  it('switches AI provider to Groq, saves Groq key & model independently of Gemini', () => {
+    renderSettingsPage();
+
+    // Switch provider via CuteSelect
+    const providerTrigger = screen.getByRole('button', { name: /Google Gemini \(Free tier\)/i });
+    fireEvent.click(providerTrigger);
+    fireEvent.click(screen.getByText('Groq (Free tier)'));
+
+    expect(window.localStorage.getItem(AI_PROVIDER_STORAGE_KEY)).toBe('groq');
+    expect(screen.getByRole('link', { name: /Get a free API key from Groq Console/i })).toHaveAttribute(
+      'href',
+      'https://console.groq.com/keys',
+    );
+
+    const groqKeyInput = screen.getByLabelText(/Personal Groq AI API Key/i) as HTMLInputElement;
+    const groqKey = 'gsk_GroqTestPersonalKey1234567890';
+    fireEvent.change(groqKeyInput, { target: { value: groqKey } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Key' }));
+
+    expect(window.localStorage.getItem(AI_API_KEY_STORAGE_KEYS.groq)).toBe(groqKey);
+    expect(window.localStorage.getItem(GEMINI_API_KEY_STORAGE_KEY)).toBeNull();
+
+    const modelTrigger = screen.getByRole('button', { name: /Llama 3.3 70B Versatile/i });
+    fireEvent.click(modelTrigger);
+    fireEvent.click(screen.getByText('Llama 3.1 8B Instant (Ultra Fast)'));
+    expect(window.localStorage.getItem(AI_MODEL_STORAGE_KEYS.groq)).toBe('llama-3.1-8b-instant');
   });
 
   it('renders Chrome Extension section and opens the setup guide modal', () => {

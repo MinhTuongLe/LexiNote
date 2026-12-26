@@ -62,6 +62,7 @@ describe('LexiNote API Health & BYOK AI Extract (e2e)', () => {
         'Accept',
         'Accept-Language',
         'X-Refresh-Token',
+        'X-AI-Api-Key',
         'X-Gemini-Api-Key',
       ],
       credentials: true,
@@ -94,7 +95,7 @@ describe('LexiNote API Health & BYOK AI Extract (e2e)', () => {
     );
   });
 
-  it('OPTIONS /api/v1/client/words/ai-extract allows X-Gemini-Api-Key header in CORS preflight', async () => {
+  it('OPTIONS /api/v1/client/words/ai-extract allows X-AI-Api-Key and legacy X-Gemini-Api-Key headers in CORS preflight', async () => {
     const res = await app.inject({
       method: 'OPTIONS',
       url: '/api/v1/client/words/ai-extract',
@@ -102,7 +103,7 @@ describe('LexiNote API Health & BYOK AI Extract (e2e)', () => {
         origin: 'http://localhost:5173',
         'access-control-request-method': 'POST',
         'access-control-request-headers':
-          'content-type,authorization,x-gemini-api-key',
+          'content-type,authorization,x-ai-api-key,x-gemini-api-key',
       },
     });
 
@@ -110,6 +111,7 @@ describe('LexiNote API Health & BYOK AI Extract (e2e)', () => {
     const allowHeaders = String(
       res.headers['access-control-allow-headers'] || '',
     ).toLowerCase();
+    expect(allowHeaders).toContain('x-ai-api-key');
     expect(allowHeaders).toContain('x-gemini-api-key');
   });
 
@@ -189,8 +191,64 @@ describe('LexiNote API Health & BYOK AI Extract (e2e)', () => {
     );
   });
 
-  it('POST /api/v1/client/words/ai-extract rejects unsupported model values via ValidationPipe', async () => {
+  it('POST /api/v1/client/words/ai-extract uses BYOK X-AI-Api-Key with Groq provider and model', async () => {
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify([
+                {
+                  word: 'tenacity',
+                  meaningVi: 'sự kiên trì',
+                  type: 'noun',
+                  phonetic: '/təˈnæs.ə.ti/',
+                  example: 'Tenacity helps learners finish tough goals.',
+                  context: 'học tập',
+                },
+              ]),
+            },
+          },
+        ],
+      }),
+    } as unknown as Response);
+
     const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/client/words/ai-extract',
+      headers: {
+        'content-type': 'application/json',
+        'x-ai-api-key': 'gsk_TestGroqE2EKey1234567890',
+      },
+      payload: {
+        text: 'Tenacity helps learners finish tough vocabulary goals over time.',
+        maxWords: 5,
+        provider: 'groq',
+        model: 'llama-3.3-70b-versatile',
+      },
+    });
+
+    expect(res.statusCode).toBe(201);
+    const body = res.json();
+    expect(body.success).toBe(true);
+    expect(body.source).toBe('groq');
+    expect(body.provider).toBe('groq');
+    expect(body.keySource).toBe('user');
+    expect(body.model).toBe('llama-3.3-70b-versatile');
+    expect(body.words[0].word).toBe('tenacity');
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'https://api.groq.com/openai/v1/chat/completions',
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Authorization: 'Bearer gsk_TestGroqE2EKey1234567890',
+        }),
+      }),
+    );
+  });
+
+  it('POST /api/v1/client/words/ai-extract rejects unsupported model values or provider/model mismatch via ValidationPipe', async () => {
+    const invalidModelRes = await app.inject({
       method: 'POST',
       url: '/api/v1/client/words/ai-extract',
       headers: {
@@ -202,8 +260,22 @@ describe('LexiNote API Health & BYOK AI Extract (e2e)', () => {
         model: '../../evil-path',
       },
     });
+    expect(invalidModelRes.statusCode).toBe(400);
 
-    expect(res.statusCode).toBe(400);
+    const mismatchRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/client/words/ai-extract',
+      headers: {
+        'content-type': 'application/json',
+      },
+      payload: {
+        text: 'Building resilience helps learners mitigate setbacks over time.',
+        maxWords: 5,
+        provider: 'openai',
+        model: 'gemini-2.5-flash',
+      },
+    });
+    expect(mismatchRes.statusCode).toBe(400);
   });
 
   it('POST /api/v1/client/words/ai-extract falls back to heuristic when no key is provided', async () => {

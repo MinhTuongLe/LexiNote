@@ -2,7 +2,7 @@
 
 # 📝 LexiNote
 
-**A full-stack vocabulary learning monorepo with spaced repetition, BYOK Gemini AI extraction, analytics, an admin dashboard, and a free Chrome Extension.**
+**A full-stack vocabulary learning monorepo with spaced repetition, multi-provider BYOK AI extraction (Gemini, OpenAI, Groq, OpenRouter), analytics, an admin dashboard, and a free Chrome Extension.**
 
 [![React](https://img.shields.io/badge/React-19-20232A?logo=react&logoColor=61DAFB)](https://react.dev/)
 [![NestJS](https://img.shields.io/badge/NestJS-11-E0234E?logo=nestjs&logoColor=white)](https://nestjs.com/)
@@ -45,7 +45,7 @@ LexiNote/
 
 ## Features
 
-- Personal vocabulary CRUD, Curated Decks, BYOK Gemini AI / heuristic vocabulary extraction (`X-Gemini-Api-Key`), and bulk CSV/Excel import & export.
+- Personal vocabulary CRUD, Curated Decks, Multi-Provider BYOK AI / heuristic vocabulary extraction (`gemini`, `openai`, `groq`, `openrouter` via `X-AI-Api-Key`), and bulk CSV/Excel import & export.
 - Free Chrome Extension (Manifest V3): highlight-to-save with auto-captured context sentence & Free Dictionary lookup, passage AI Extract, mini flashcard popup review, offline cold-start queue, and 1-click sync from LexiNote Web.
 - Spaced repetition (SM-2) reviews with append-only `ReviewLog` history and detailed learning statistics.
 - Weekly activity, progress analytics, weak-word insights, achievements, and Match Game with weekly leaderboard.

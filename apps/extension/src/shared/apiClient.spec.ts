@@ -56,15 +56,16 @@ describe('extension apiClient', () => {
     expect(data).toEqual([{ id: 10 }]);
   });
 
-  it('sends BYOK X-Gemini-Api-Key header and model on aiExtractRequest', async () => {
+  it('sends BYOK X-AI-Api-Key header, provider, and model on aiExtractRequest', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
       status: 201,
       json: async () => ({
         success: true,
-        source: 'gemini',
+        source: 'groq',
+        provider: 'groq',
         keySource: 'user',
-        model: 'gemini-2.5-flash-lite',
+        model: 'llama-3.3-70b-versatile',
         words: [],
       }),
     } as Response);
@@ -75,20 +76,22 @@ describe('extension apiClient', () => {
       {
         text: 'Resilience helps learners recover quickly from setbacks.',
         maxWords: 5,
-        geminiApiKey: 'AIzaSyExtKey12345678901234567890',
-        geminiModel: 'gemini-2.5-flash-lite',
+        aiProvider: 'groq',
+        aiApiKey: 'gsk_ExtGroqKey123456789012345678',
+        aiModel: 'llama-3.3-70b-versatile',
       },
     );
 
-    expect(res.source).toBe('gemini');
+    expect(res.source).toBe('groq');
     const [, init] = fetchSpy.mock.calls[0];
     const headers = init?.headers as Headers;
-    expect(headers.get('X-Gemini-Api-Key')).toBe('AIzaSyExtKey12345678901234567890');
+    expect(headers.get('X-AI-Api-Key')).toBe('gsk_ExtGroqKey123456789012345678');
     expect(headers.get('Authorization')).toBe('Bearer live-token');
     expect(JSON.parse(String(init?.body))).toEqual({
       text: 'Resilience helps learners recover quickly from setbacks.',
       maxWords: 5,
-      model: 'gemini-2.5-flash-lite',
+      provider: 'groq',
+      model: 'llama-3.3-70b-versatile',
     });
   });
 

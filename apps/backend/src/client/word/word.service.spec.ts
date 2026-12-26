@@ -370,4 +370,193 @@ describe('WordService', () => {
     );
     expect(rateLimitedResult.fallbackReason).toBe('rate_limited');
   });
+
+  it('extracts vocabulary using OpenAI, Groq, and OpenRouter BYOK providers', async () => {
+    const fetchSpy = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  words: [
+                    {
+                      word: 'meticulous',
+                      meaningVi: 'tỉ mỉ, kỹ lưỡng',
+                      type: 'adjective',
+                      phonetic: '/məˈtɪk.jə.ləs/',
+                      example: 'She kept meticulous notes.',
+                      context: 'công việc',
+                    },
+                  ],
+                }),
+              },
+            },
+          ],
+        }),
+      } as unknown as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content:
+                  '```json\n[{"word":"alacrity","meaningVi":"sự hăng hái","type":"noun","phonetic":"/əˈlæk.rə.ti/","example":"He accepted with alacrity.","context":"giao tiếp"}]\n```',
+              },
+            },
+          ],
+        }),
+      } as unknown as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify([
+                  {
+                    word: 'ubiquitous',
+                    meaningVi: 'phổ biến khắp nơi',
+                    type: 'adj',
+                    phonetic: '/juːˈbɪk.wɪ.təs/',
+                    example: 'Smartphones are ubiquitous today.',
+                    context: 'công nghệ',
+                  },
+                ]),
+              },
+            },
+          ],
+        }),
+      } as unknown as Response);
+
+    const openAiRes = await service.extractVocabulary(
+      'She kept meticulous notes during the complex product launch.',
+      5,
+      {
+        provider: 'openai',
+        apiKey: 'sk-test-openai-key-1234567890',
+        model: 'gpt-4o-mini',
+      },
+    );
+    expect(openAiRes.source).toBe('openai');
+    expect(openAiRes.provider).toBe('openai');
+    expect(openAiRes.keySource).toBe('user');
+    expect(openAiRes.model).toBe('gpt-4o-mini');
+    expect(openAiRes.words[0].type).toBe('adj');
+    expect(fetchSpy).toHaveBeenNthCalledWith(
+      1,
+      'https://api.openai.com/v1/chat/completions',
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Authorization: 'Bearer sk-test-openai-key-1234567890',
+        }),
+      }),
+    );
+
+    const groqRes = await service.extractVocabulary(
+      'He accepted the challenging assignment with remarkable alacrity.',
+      5,
+      {
+        provider: 'groq',
+        apiKey: 'gsk_test_groq_key_1234567890',
+        model: 'llama-3.3-70b-versatile',
+      },
+    );
+    expect(groqRes.source).toBe('groq');
+    expect(groqRes.provider).toBe('groq');
+    expect(groqRes.words[0].word).toBe('alacrity');
+    expect(fetchSpy).toHaveBeenNthCalledWith(
+      2,
+      'https://api.groq.com/openai/v1/chat/completions',
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Authorization: 'Bearer gsk_test_groq_key_1234567890',
+        }),
+      }),
+    );
+
+    const openRouterRes = await service.extractVocabulary(
+      'Smartphones have become ubiquitous across modern daily life.',
+      5,
+      {
+        provider: 'openrouter',
+        apiKey: 'sk-or-v1-test-openrouter-key-12345',
+        model: 'openrouter/free',
+      },
+    );
+    expect(openRouterRes.source).toBe('openrouter');
+    expect(openRouterRes.provider).toBe('openrouter');
+    expect(openRouterRes.words[0].word).toBe('ubiquitous');
+    expect(fetchSpy).toHaveBeenNthCalledWith(
+      3,
+      'https://openrouter.ai/api/v1/chat/completions',
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Authorization: 'Bearer sk-or-v1-test-openrouter-key-12345',
+          'HTTP-Referer': 'https://lexi-note.vercel.app',
+          'X-Title': 'LexiNote',
+        }),
+      }),
+    );
+  });
+
+  it('falls back from failed non-Gemini BYOK provider to server Gemini with default Gemini model', async () => {
+    configService.get.mockImplementation((key: string) =>
+      key === 'GEMINI_API_KEY' ? 'server-gemini-key' : undefined,
+    );
+    const fetchSpy = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+      } as unknown as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify([
+                      {
+                        word: 'resilience',
+                        meaningVi: 'khả năng phục hồi',
+                        type: 'noun',
+                        phonetic: '/rɪˈzɪl.jəns/',
+                        example: 'Resilience matters.',
+                        context: 'tâm lý',
+                      },
+                    ]),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      } as unknown as Response);
+
+    const result = await service.extractVocabulary(
+      'Resilience matters for consistent language learning habits.',
+      4,
+      {
+        provider: 'openai',
+        apiKey: 'sk-bad-openai-key-1234567890',
+        model: 'gpt-4o-mini',
+      },
+    );
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(fetchSpy).toHaveBeenNthCalledWith(
+      2,
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+      expect.any(Object),
+    );
+    expect(result.source).toBe('gemini');
+    expect(result.keySource).toBe('server');
+    expect(result.model).toBe('gemini-2.5-flash');
+  });
 });

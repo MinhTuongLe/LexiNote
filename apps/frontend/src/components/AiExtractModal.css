@@ -209,7 +209,10 @@
   letter-spacing: 0.02em;
 }
 
-.ai-extract-source-badge.gemini {
+.ai-extract-source-badge.gemini,
+.ai-extract-source-badge.openai,
+.ai-extract-source-badge.groq,
+.ai-extract-source-badge.openrouter {
   background: var(--accent);
   color: var(--text);
 }

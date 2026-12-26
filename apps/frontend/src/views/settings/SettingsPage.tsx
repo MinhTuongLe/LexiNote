@@ -25,19 +25,22 @@ import { useUpdateSettingsMutation, useGetSettingsQuery } from '../../store/apiS
 import { useCuteDialog } from '../../context/useCuteDialog';
 import { getApiErrorMessage } from '../../utils/errorUtils';
 import {
-  GEMINI_MODELS,
-  GOOGLE_AI_STUDIO_URL,
-  clearStoredGeminiApiKey,
-  getStoredGeminiApiKey,
-  getStoredGeminiModel,
-  isGeminiModel,
-  isLikelyValidGeminiApiKey,
-  maskGeminiApiKey,
-  setStoredGeminiApiKey,
-  setStoredGeminiModel,
+  AI_PROVIDERS,
+  clearStoredAiApiKey,
+  getAiProviderConfig,
+  getStoredAiApiKey,
+  getStoredAiModel,
+  getStoredAiProvider,
+  isAiProvider,
+  isLikelyValidAiApiKey,
+  isModelValidForProvider,
+  maskAiApiKey,
+  setStoredAiApiKey,
+  setStoredAiModel,
+  setStoredAiProvider,
 } from '../../utils/aiSettings';
 import { getInstalledExtensionVersion } from '../../utils/extensionUtils';
-import type { GeminiModel, UpdateSettingsPayload } from '../../types';
+import type { AiModel, AiProvider, UpdateSettingsPayload } from '../../types';
 import './SettingsPage.css';
 
 interface SettingsPageProps {
@@ -66,13 +69,20 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
   const pendingGoalRef = useRef<number | null>(null);
   const updateSettingsRef = useRef(updateSettings);
 
-  // Local BYOK Gemini API Key & Model state (stored strictly in browser localStorage)
-  const [savedGeminiKey, setSavedGeminiKey] = useState<string>(() => getStoredGeminiApiKey());
-  const [geminiKeyDraft, setGeminiKeyDraft] = useState<string>(() => getStoredGeminiApiKey());
-  const [geminiModel, setGeminiModel] = useState<GeminiModel>(() => getStoredGeminiModel());
-  const [showGeminiKey, setShowGeminiKey] = useState(false);
-  const [hasGeminiKeyError, setHasGeminiKeyError] = useState(false);
-  const [geminiKeyFeedback, setGeminiKeyFeedback] = useState<
+  // Local BYOK Multi-Provider AI Key & Model state (stored strictly in browser localStorage)
+  const [aiProvider, setAiProvider] = useState<AiProvider>(() => getStoredAiProvider());
+  const [savedAiKey, setSavedAiKey] = useState<string>(() =>
+    getStoredAiApiKey(getStoredAiProvider()),
+  );
+  const [aiKeyDraft, setAiKeyDraft] = useState<string>(() =>
+    getStoredAiApiKey(getStoredAiProvider()),
+  );
+  const [aiModel, setAiModel] = useState<AiModel>(() =>
+    getStoredAiModel(getStoredAiProvider()),
+  );
+  const [showAiKey, setShowAiKey] = useState(false);
+  const [hasAiKeyError, setHasAiKeyError] = useState(false);
+  const [aiKeyFeedback, setAiKeyFeedback] = useState<
     { type: 'saved'; masked: string } | { type: 'cleared' } | null
   >(null);
   const [isExtensionGuideOpen, setIsExtensionGuideOpen] = useState(false);
@@ -156,34 +166,49 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
     }, 500);
   };
 
-  const handleSaveGeminiKey = () => {
-    const trimmed = geminiKeyDraft.trim();
-    if (!isLikelyValidGeminiApiKey(trimmed)) {
-      setGeminiKeyFeedback(null);
-      setHasGeminiKeyError(true);
+  const activeProviderConfig = getAiProviderConfig(aiProvider);
+
+  const handleAiProviderChange = (value: string) => {
+    if (!isAiProvider(value)) return;
+    setStoredAiProvider(value);
+    setAiProvider(value);
+    const nextSavedKey = getStoredAiApiKey(value);
+    setSavedAiKey(nextSavedKey);
+    setAiKeyDraft(nextSavedKey);
+    setAiModel(getStoredAiModel(value));
+    setShowAiKey(false);
+    setHasAiKeyError(false);
+    setAiKeyFeedback(null);
+  };
+
+  const handleSaveAiKey = () => {
+    const trimmed = aiKeyDraft.trim();
+    if (!isLikelyValidAiApiKey(trimmed)) {
+      setAiKeyFeedback(null);
+      setHasAiKeyError(true);
       return;
     }
 
-    setStoredGeminiApiKey(trimmed);
-    setSavedGeminiKey(trimmed);
-    setGeminiKeyDraft(trimmed);
-    setHasGeminiKeyError(false);
-    setGeminiKeyFeedback({ type: 'saved', masked: maskGeminiApiKey(trimmed) });
+    setStoredAiApiKey(trimmed, aiProvider);
+    setSavedAiKey(trimmed);
+    setAiKeyDraft(trimmed);
+    setHasAiKeyError(false);
+    setAiKeyFeedback({ type: 'saved', masked: maskAiApiKey(trimmed) });
   };
 
-  const handleClearGeminiKey = () => {
-    clearStoredGeminiApiKey();
-    setSavedGeminiKey('');
-    setGeminiKeyDraft('');
-    setShowGeminiKey(false);
-    setHasGeminiKeyError(false);
-    setGeminiKeyFeedback({ type: 'cleared' });
+  const handleClearAiKey = () => {
+    clearStoredAiApiKey(aiProvider);
+    setSavedAiKey('');
+    setAiKeyDraft('');
+    setShowAiKey(false);
+    setHasAiKeyError(false);
+    setAiKeyFeedback({ type: 'cleared' });
   };
 
-  const handleGeminiModelChange = (value: string) => {
-    if (!isGeminiModel(value)) return;
-    setGeminiModel(value);
-    setStoredGeminiModel(value);
+  const handleAiModelChange = (value: string) => {
+    if (!isModelValidForProvider(aiProvider, value)) return;
+    setAiModel(value);
+    setStoredAiModel(value, aiProvider);
   };
 
   const langOptions = [
@@ -191,27 +216,36 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
     { value: 'vi', label: t('profile.lang_vi') },
   ];
 
-  const geminiModelOptions = GEMINI_MODELS.map((option) => ({
+  const aiProviderOptions = AI_PROVIDERS.map((provider) => ({
+    value: provider.id,
+    label: t(provider.labelKey, provider.defaultLabel),
+  }));
+
+  const aiModelOptions = activeProviderConfig.models.map((option) => ({
     value: option.value,
     label: t(option.labelKey, option.defaultLabel),
   }));
 
-  const isGeminiKeyConfigured = savedGeminiKey.length > 0;
-  const isGeminiKeyUnchanged = geminiKeyDraft.trim() === savedGeminiKey;
-  const geminiKeyErrorMessage = hasGeminiKeyError
-    ? t(
-        'settings.ai_key_invalid_error',
-        'Please enter a valid Gemini API key (at least 20 characters, no spaces).',
-      )
+  const isAiKeyConfigured = savedAiKey.length > 0;
+  const isAiKeyUnchanged = aiKeyDraft.trim() === savedAiKey;
+  const aiKeyErrorMessage = hasAiKeyError
+    ? t('settings.ai_key_invalid_error', {
+        provider: activeProviderConfig.badgeLabel,
+        defaultValue: `Please enter a valid ${activeProviderConfig.badgeLabel} API key (at least 20 characters, no spaces).`,
+      })
     : '';
-  const geminiKeyFeedbackMessage =
-    geminiKeyFeedback?.type === 'saved'
+  const aiKeyFeedbackMessage =
+    aiKeyFeedback?.type === 'saved'
       ? t('settings.ai_key_saved_msg', {
-          masked: geminiKeyFeedback.masked,
-          defaultValue: `Gemini API key saved locally in your browser (${geminiKeyFeedback.masked}).`,
+          provider: activeProviderConfig.badgeLabel,
+          masked: aiKeyFeedback.masked,
+          defaultValue: `${activeProviderConfig.badgeLabel} API key saved locally in your browser (${aiKeyFeedback.masked}).`,
         })
-      : geminiKeyFeedback?.type === 'cleared'
-        ? t('settings.ai_key_cleared_msg', 'Personal Gemini API key removed from this browser.')
+      : aiKeyFeedback?.type === 'cleared'
+        ? t('settings.ai_key_cleared_msg', {
+            provider: activeProviderConfig.badgeLabel,
+            defaultValue: `Personal ${activeProviderConfig.badgeLabel} API key removed from this browser.`,
+          })
         : '';
 
   return (
@@ -334,7 +368,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
 
             <div className="settings-divider"></div>
 
-            {/* BYOK Gemini AI Configuration */}
+            {/* BYOK Multi-Provider AI Configuration */}
             <div
               ref={aiSectionRef}
               id="settings-ai-byok"
@@ -343,11 +377,11 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
             >
               <div className="settings-header">
                 <KeyRound className="settings-icon" size={20} />
-                <h4>{t('settings.ai_settings_title', 'AI & Gemini API Key (BYOK)')}</h4>
+                <h4>{t('settings.ai_settings_title', 'AI & Personal API Key (BYOK)')}</h4>
                 <span
-                  className={`ai-status-pill ${isGeminiKeyConfigured ? 'configured' : 'unconfigured'}`}
+                  className={`ai-status-pill ${isAiKeyConfigured ? 'configured' : 'unconfigured'}`}
                 >
-                  {isGeminiKeyConfigured
+                  {isAiKeyConfigured
                     ? t('settings.ai_status_configured', 'Key saved')
                     : t('settings.ai_status_not_configured', 'Not configured')}
                 </span>
@@ -357,58 +391,81 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                 <p className="ai-settings-intro">
                   {t(
                     'settings.ai_settings_desc',
-                    'Use your own free Gemini API key for smarter contextual vocabulary extraction.',
+                    'Bring your own API key (Gemini, OpenAI, Groq, or OpenRouter) for smarter contextual vocabulary extraction.',
                   )}
                 </p>
 
+                <div className="setting-item ai-model-setting-item">
+                  <div className="setting-label">
+                    <span>{t('settings.ai_provider_label', 'AI Provider')}</span>
+                    <p>
+                      {t(
+                        'settings.ai_provider_desc',
+                        'Choose your preferred AI provider. Gemini and Groq offer generous free tiers.',
+                      )}
+                    </p>
+                  </div>
+                  <CuteSelect
+                    options={aiProviderOptions}
+                    value={aiProvider}
+                    onChange={handleAiProviderChange}
+                    className="settings-cute-select ai-model-select"
+                    align="right"
+                  />
+                </div>
+
                 <div className="ai-key-box">
                   <div className="ai-key-field">
-                    <label htmlFor="settings-gemini-api-key" className="ai-key-label">
-                      {t('settings.ai_api_key_label', 'Personal Gemini API Key')}
+                    <label htmlFor="settings-ai-api-key" className="ai-key-label">
+                      {t('settings.ai_api_key_label', {
+                        provider: activeProviderConfig.badgeLabel,
+                        defaultValue: `Personal ${activeProviderConfig.badgeLabel} API Key`,
+                      })}
                     </label>
                     <div className="ai-key-input-row">
                       <input
-                        id="settings-gemini-api-key"
-                        type={showGeminiKey ? 'text' : 'password'}
+                        id="settings-ai-api-key"
+                        type={showAiKey ? 'text' : 'password'}
                         className="ai-key-input"
-                        value={geminiKeyDraft}
+                        value={aiKeyDraft}
                         onChange={(event) => {
-                          setGeminiKeyDraft(event.target.value);
-                          if (hasGeminiKeyError) setHasGeminiKeyError(false);
-                          if (geminiKeyFeedback) setGeminiKeyFeedback(null);
+                          setAiKeyDraft(event.target.value);
+                          if (hasAiKeyError) setHasAiKeyError(false);
+                          if (aiKeyFeedback) setAiKeyFeedback(null);
                         }}
-                        placeholder={t(
-                          'settings.ai_api_key_placeholder',
-                          'Paste your Gemini API key (AIza...)',
-                        )}
+                        placeholder={t('settings.ai_api_key_placeholder', {
+                          provider: activeProviderConfig.badgeLabel,
+                          prefix: activeProviderConfig.keyPlaceholder,
+                          defaultValue: `Paste your ${activeProviderConfig.badgeLabel} API key (${activeProviderConfig.keyPlaceholder})`,
+                        })}
                         autoComplete="off"
                         spellCheck={false}
-                        aria-invalid={hasGeminiKeyError}
+                        aria-invalid={hasAiKeyError}
                       />
                       <button
                         type="button"
                         className="ai-key-visibility-btn"
-                        onClick={() => setShowGeminiKey((prev) => !prev)}
+                        onClick={() => setShowAiKey((prev) => !prev)}
                         aria-label={
-                          showGeminiKey
+                          showAiKey
                             ? t('settings.ai_hide_key', 'Hide API key')
                             : t('settings.ai_show_key', 'Show API key')
                         }
                       >
-                        {showGeminiKey ? <EyeOff size={18} /> : <Eye size={18} />}
+                        {showAiKey ? <EyeOff size={18} /> : <Eye size={18} />}
                       </button>
                     </div>
                   </div>
 
-                  {geminiKeyErrorMessage && (
+                  {aiKeyErrorMessage && (
                     <p role="alert" className="ai-key-message error">
-                      {geminiKeyErrorMessage}
+                      {aiKeyErrorMessage}
                     </p>
                   )}
 
-                  {geminiKeyFeedbackMessage && (
+                  {aiKeyFeedbackMessage && (
                     <p role="status" className="ai-key-message success">
-                      {geminiKeyFeedbackMessage}
+                      {aiKeyFeedbackMessage}
                     </p>
                   )}
 
@@ -416,17 +473,17 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                     <Button
                       variant="primary"
                       size="sm"
-                      onClick={handleSaveGeminiKey}
-                      disabled={!geminiKeyDraft.trim() || isGeminiKeyUnchanged}
+                      onClick={handleSaveAiKey}
+                      disabled={!aiKeyDraft.trim() || isAiKeyUnchanged}
                     >
                       <Check size={15} />
                       {t('settings.ai_save_key', 'Save Key')}
                     </Button>
-                    {isGeminiKeyConfigured && (
+                    {isAiKeyConfigured && (
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={handleClearGeminiKey}
+                        onClick={handleClearAiKey}
                       >
                         <Trash2 size={15} />
                         {t('settings.ai_clear_key', 'Remove Key')}
@@ -443,12 +500,15 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                       </Button>
                     )}
                     <a
-                      href={GOOGLE_AI_STUDIO_URL}
+                      href={activeProviderConfig.keyUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="ai-studio-link"
                     >
-                      {t('settings.ai_get_key_link', 'Get a free API key from Google AI Studio')}
+                      {t(
+                        activeProviderConfig.keyLinkLabelKey,
+                        activeProviderConfig.defaultKeyLinkLabel,
+                      )}
                       <ExternalLink size={14} />
                     </a>
                   </div>
@@ -466,18 +526,18 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
 
                 <div className="setting-item ai-model-setting-item">
                   <div className="setting-label">
-                    <span>{t('settings.ai_model_label', 'Gemini Model')}</span>
+                    <span>{t('settings.ai_model_label', 'AI Model')}</span>
                     <p>
-                      {t(
-                        'settings.ai_model_desc',
-                        'Choose which Gemini model to use when extracting vocabulary with your key.',
-                      )}
+                      {t('settings.ai_model_desc', {
+                        provider: activeProviderConfig.badgeLabel,
+                        defaultValue: `Choose which ${activeProviderConfig.badgeLabel} model to use when extracting vocabulary with your key.`,
+                      })}
                     </p>
                   </div>
                   <CuteSelect
-                    options={geminiModelOptions}
-                    value={geminiModel}
-                    onChange={handleGeminiModelChange}
+                    options={aiModelOptions}
+                    value={aiModel}
+                    onChange={handleAiModelChange}
                     className="settings-cute-select ai-model-select"
                     align="right"
                   />
@@ -512,7 +572,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                     <p>
                       {t(
                         'settings.ext_section_desc',
-                        'Highlight English words or passages anywhere to save with context, run BYOK Gemini AI extraction, and review due flashcards from your Chrome toolbar.',
+                        'Highlight English words or passages anywhere to save with context, run BYOK AI extraction (Gemini, OpenAI, Groq, OpenRouter), and review due flashcards from your Chrome toolbar.',
                       )}
                     </p>
                   </div>

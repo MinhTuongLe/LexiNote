@@ -1,7 +1,24 @@
+export type AiProvider = 'gemini' | 'openai' | 'groq' | 'openrouter';
+
 export type GeminiModel =
   | 'gemini-2.5-flash'
   | 'gemini-2.5-flash-lite'
   | 'gemini-2.0-flash';
+
+export type OpenAiModel = 'gpt-4o-mini' | 'gpt-4.1-mini' | 'gpt-4.1-nano';
+
+export type GroqModel =
+  | 'llama-3.3-70b-versatile'
+  | 'llama-3.1-8b-instant'
+  | 'qwen/qwen3-32b';
+
+export type OpenRouterModel =
+  | 'openrouter/free'
+  | 'meta-llama/llama-3.3-70b-instruct:free'
+  | 'google/gemini-2.0-flash-exp:free'
+  | 'openai/gpt-4o-mini';
+
+export type AiModel = GeminiModel | OpenAiModel | GroqModel | OpenRouterModel;
 
 export type ExtensionLocale = 'en' | 'vi';
 
@@ -21,6 +38,9 @@ export interface ExtensionAuthState {
 export interface ExtensionSettings {
   apiBaseUrl: string;
   webAppUrl: string;
+  aiProvider: AiProvider;
+  aiApiKey: string;
+  aiModel: AiModel;
   geminiApiKey: string;
   geminiModel: GeminiModel;
   locale: ExtensionLocale;
@@ -61,7 +81,8 @@ export interface AiExtractedWord {
 
 export interface AiExtractResult {
   success: boolean;
-  source?: 'gemini' | 'heuristic';
+  source?: AiProvider | 'heuristic';
+  provider?: AiProvider;
   keySource?: 'user' | 'server' | 'none';
   model?: string;
   fallbackReason?: string;
@@ -101,6 +122,9 @@ export type ExtensionMessage =
         token: string;
         refreshToken?: string;
         user: ExtensionUser;
+        aiProvider?: AiProvider;
+        aiApiKey?: string;
+        aiModel?: AiModel;
         geminiApiKey?: string;
         geminiModel?: GeminiModel;
         apiBaseUrl?: string;

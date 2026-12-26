@@ -54,7 +54,7 @@ Tài liệu này tổng hợp bản đồ hạ tầng production, biến môi tr
 | `BREVO_API_KEY` | Khuyến nghị | API key Brevo HTTPS (Port 443). Nếu thiếu và không có SMTP, `MailService` rơi về console fallback (không log mã OTP). |
 | `SENDER_EMAIL` / `MAIL_FROM` | Khuyến nghị | Địa chỉ email người gửi đã đăng ký trên Brevo. |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` | Tùy chọn | Fallback Nodemailer SMTP khi không dùng Brevo. |
-| `GEMINI_API_KEY` | Tùy chọn | API key Gemini phía server cho `POST /api/v1/client/words/ai-extract`. Hệ thống ưu tiên header BYOK `X-Gemini-Api-Key` của người dùng trước khi fallback về key này hoặc heuristic. |
+| `GEMINI_API_KEY` | Tùy chọn | API key Gemini phía server cho `POST /api/v1/client/words/ai-extract`. Hệ thống ưu tiên header BYOK `X-AI-Api-Key` (hoặc alias cũ `X-Gemini-Api-Key`) cho provider người dùng chọn (`gemini`, `openai`, `groq`, `openrouter`) trước khi fallback về key này hoặc heuristic. |
 | `GEMINI_MODEL` | Tùy chọn | Model Gemini mặc định cho AI Extract (mặc định `gemini-2.5-flash`). |
 | `ENABLE_SWAGGER` | Tùy chọn | Mặc định Swagger `/api/docs` tắt ở `production`; đặt `true` nếu cần bật tạm thời. |
 | `MASTER_VERIFY_CODE` | Dev only | Mã xác thực test nhanh cho môi trường non-production (tuyệt đối bị bỏ qua khi `NODE_ENV=production`). |
@@ -77,7 +77,7 @@ Tài liệu này tổng hợp bản đồ hạ tầng production, biến môi tr
    - Kiểm tra xem `@nestjs/cli` hoặc `typescript` có bị chuyển nhầm sang `devDependencies` trong `apps/backend/package.json` hay không (xem mục 2).
 2. **Request bị chặn CORS trên production:**
    - Kiểm tra `ALLOWED_ORIGINS` trên Render đã gồm đúng origin Vercel (không có dấu `/` ở cuối) và kiểm tra cờ `corsEnabled` trong bảng `SystemConfig` (có cache TTL 10 giây).
-   - Header `X-Refresh-Token` và `X-Gemini-Api-Key` đã được whitelist trong `apps/backend/src/main.ts` để phục vụ `GET /api/v1/client/auth/sessions` và BYOK AI Extract.
+   - Header `X-Refresh-Token`, `X-AI-Api-Key` và `X-Gemini-Api-Key` đã được whitelist trong `apps/backend/src/main.ts` để phục vụ `GET /api/v1/client/auth/sessions` và Multi-Provider BYOK AI Extract.
 3. **Frontend/Dashboard nhận `400 Bad Request` (`property ... should not exist`):**
    - Do global `ValidationPipe` bật `forbidNonWhitelisted: true`. Kiểm tra DTO tương ứng ở `apps/backend/` trước khi gửi thêm field mới từ UI.
 4. **Prisma báo `FATAL: (ENOTFOUND) tenant/user ... not found` ở máy local:**

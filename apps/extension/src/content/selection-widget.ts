@@ -1,4 +1,4 @@
-import { WORD_TYPES } from '../shared/constants';
+import { AI_PROVIDER_BADGE_LABELS, WORD_TYPES } from '../shared/constants';
 import { classifySelection, extractContextSentence, normalizeWordType } from '../shared/textUtils';
 import type {
   AiExtractedWord,
@@ -493,8 +493,17 @@ async function openExtractCard(passageText: string, rect: DOMRect | null): Promi
     }
 
     const words: AiExtractedWord[] = res.data.words;
-    const isGemini = res.data.source === 'gemini';
-    sourceEl.innerHTML = `<span class="ln-badge ${isGemini ? '' : 'heuristic'}">${isGemini ? 'Gemini AI' : 'Heuristic'}</span>`;
+    const source = res.data.source;
+    const isAiProvider = Boolean(source && source !== 'heuristic');
+    const sourceLabel =
+      isAiProvider && source && source !== 'heuristic'
+        ? AI_PROVIDER_BADGE_LABELS[source] || 'AI'
+        : 'Heuristic';
+    sourceEl.textContent = '';
+    const badgeEl = document.createElement('span');
+    badgeEl.className = `ln-badge ${isAiProvider ? '' : 'heuristic'}`;
+    badgeEl.textContent = sourceLabel;
+    sourceEl.appendChild(badgeEl);
 
     const selected = new Set<number>(words.map((_, i) => i));
     const listEl = document.createElement('div');

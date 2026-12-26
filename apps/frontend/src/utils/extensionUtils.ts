@@ -1,4 +1,4 @@
-import type { GeminiModel } from '../types';
+import type { AiModel, AiProvider, GeminiModel } from '../types';
 
 export const EXTENSION_DOWNLOAD_URL = '/downloads/lexinote-extension.zip';
 export const CHROME_EXTENSIONS_URL = 'chrome://extensions';
@@ -74,6 +74,9 @@ export interface SyncSessionPayload {
     fullName: string;
     avatar?: string;
   };
+  aiProvider?: AiProvider;
+  aiApiKey?: string;
+  aiModel?: AiModel;
   geminiApiKey?: string;
   geminiModel?: GeminiModel;
   apiBaseUrl?: string;

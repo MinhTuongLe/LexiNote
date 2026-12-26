@@ -139,4 +139,58 @@ describe('PopupApp', () => {
       });
     });
   });
+
+  it('allows selecting a multi-provider BYOK provider, key, and model in Settings tab', async () => {
+    const signedInState: ExtensionStateSnapshot = {
+      auth: {
+        token: 'tok',
+        user: { id: 1, email: 'alice@lexinote.app', fullName: 'Alice', avatar: '🐰' },
+      },
+      settings: { ...DEFAULT_SETTINGS },
+      dueCount: 0,
+      lastDueSyncAt: Date.now(),
+      pendingQueueCount: 0,
+    };
+
+    mockSendMessage.mockImplementation(async (msg: { type: string; settings?: unknown }) => {
+      if (msg.type === 'GET_STATE') return { ok: true, data: signedInState };
+      if (msg.type === 'UPDATE_SETTINGS') {
+        return {
+          ok: true,
+          data: { ...DEFAULT_SETTINGS, ...(msg.settings as Record<string, unknown>) },
+        };
+      }
+      return { ok: true };
+    });
+
+    render(<PopupApp />);
+
+    const settingsTab = await screen.findByRole('button', { name: /Settings/i });
+    fireEvent.click(settingsTab);
+
+    const providerSelect = screen.getByLabelText(/AI Provider/i);
+    fireEvent.change(providerSelect, { target: { value: 'groq' } });
+
+    const keyInput = screen.getByLabelText(/Personal AI API Key/i);
+    fireEvent.change(keyInput, { target: { value: 'gsk_PopupTestKey123456789012345' } });
+
+    const modelSelect = screen.getByLabelText(/AI Model/i);
+    fireEvent.change(modelSelect, { target: { value: 'llama-3.1-8b-instant' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Save Settings/i }));
+
+    await waitFor(() => {
+      expect(mockSendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'UPDATE_SETTINGS',
+          settings: expect.objectContaining({
+            aiProvider: 'groq',
+            aiApiKey: 'gsk_PopupTestKey123456789012345',
+            aiModel: 'llama-3.1-8b-instant',
+          }),
+        }),
+      );
+    });
+    expect(await screen.findByText(/Extension settings saved/i)).toBeInTheDocument();
+  });
 });
