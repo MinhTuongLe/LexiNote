@@ -18,8 +18,12 @@ import { useCuteDialog } from '../../context/useCuteDialog';
 import { getTypeLabel } from '../../utils/wordUtils';
 import { getApiErrorMessage } from '../../utils/errorUtils';
 import {
+  LATEST_EXTENSION_VERSION,
   dismissExtensionBanner,
+  dismissExtensionUpdateBanner,
+  getInstalledExtensionVersion,
   shouldShowExtensionNudge,
+  shouldShowExtensionUpdateNotice,
 } from '../../utils/extensionUtils';
 import type { CreateWordDTO, ImportedWord } from '../../types';
 import type { RootState } from '../../store';
@@ -43,8 +47,12 @@ const DashboardPage: React.FC = () => {
     () => searchParams.get('open') === 'ai-extract',
   );
   const [isExtensionGuideOpen, setIsExtensionGuideOpen] = useState(false);
+  const installedExtensionVersion = getInstalledExtensionVersion();
   const [extensionBannerDismissed, setExtensionBannerDismissed] = useState<boolean>(
     () => !shouldShowExtensionNudge(),
+  );
+  const [extensionUpdateDismissed, setExtensionUpdateDismissed] = useState<boolean>(
+    () => !shouldShowExtensionUpdateNotice(installedExtensionVersion),
   );
 
   useEffect(() => {
@@ -58,6 +66,11 @@ const DashboardPage: React.FC = () => {
   const handleDismissExtensionBanner = () => {
     dismissExtensionBanner();
     setExtensionBannerDismissed(true);
+  };
+
+  const handleDismissExtensionUpdate = () => {
+    dismissExtensionUpdateBanner();
+    setExtensionUpdateDismissed(true);
   };
 
   const {
@@ -248,6 +261,49 @@ const DashboardPage: React.FC = () => {
           </div>
         </Card>
       </div>
+
+      {!extensionUpdateDismissed && installedExtensionVersion && (
+        <div className="extension-nudge-banner" data-testid="dashboard-extension-update-banner">
+          <div className="extension-nudge-left">
+            <div className="extension-nudge-icon">
+              <Puzzle size={20} />
+            </div>
+            <div className="extension-nudge-text">
+              <strong>
+                {t('dashboard.ext_update_banner_title', {
+                  version: LATEST_EXTENSION_VERSION,
+                  defaultValue: `Chrome Extension v${LATEST_EXTENSION_VERSION} is available`,
+                })}
+              </strong>
+              <p>
+                {t('dashboard.ext_update_banner_desc', {
+                  current: installedExtensionVersion,
+                  latest: LATEST_EXTENSION_VERSION,
+                  defaultValue: `You are on v${installedExtensionVersion}. Download the latest .zip to get saved-word highlighting and the newest improvements.`,
+                })}
+              </p>
+            </div>
+          </div>
+          <div className="extension-nudge-actions">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setIsExtensionGuideOpen(true)}
+            >
+              {t('dashboard.ext_update_banner_cta', 'Update Extension')}
+            </Button>
+            <button
+              type="button"
+              className="extension-nudge-dismiss"
+              onClick={handleDismissExtensionUpdate}
+              aria-label={t('dashboard.ext_banner_dismiss', "Don't show again")}
+              title={t('dashboard.ext_banner_dismiss', "Don't show again")}
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+      )}
 
       {!extensionBannerDismissed && (stats?.totalWords ?? 0) >= 1 && (
         <div className="extension-nudge-banner" data-testid="dashboard-extension-banner">

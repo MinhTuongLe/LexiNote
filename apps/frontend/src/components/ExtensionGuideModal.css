@@ -74,6 +74,31 @@
   color: var(--text);
 }
 
+.ext-guide-pill.update {
+  background: var(--primary);
+  color: #33272A;
+}
+
+.ext-guide-update-box {
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border);
+  background: var(--secondary-soft);
+  color: var(--text);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.ext-guide-update-box strong {
+  display: block;
+  margin-bottom: 3px;
+}
+
+.ext-guide-update-box p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
 .ext-guide-actions-card {
   display: flex;
   align-items: center;

@@ -12,10 +12,18 @@ import {
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, defaultOrOpts?: string | { defaultValue?: string; version?: string }) => {
+    t: (
+      key: string,
+      defaultOrOpts?:
+        | string
+        | { defaultValue?: string; version?: string; current?: string; latest?: string },
+    ) => {
       if (typeof defaultOrOpts === 'string') return defaultOrOpts;
-      const text = defaultOrOpts?.defaultValue || key;
-      return defaultOrOpts?.version ? text.replace('{{version}}', defaultOrOpts.version) : text;
+      let text = defaultOrOpts?.defaultValue || key;
+      if (defaultOrOpts?.version) text = text.replace('{{version}}', defaultOrOpts.version);
+      if (defaultOrOpts?.current) text = text.replace('{{current}}', defaultOrOpts.current);
+      if (defaultOrOpts?.latest) text = text.replace('{{latest}}', defaultOrOpts.latest);
+      return text;
     },
     i18n: { language: 'en' },
   }),
@@ -65,8 +73,16 @@ describe('ExtensionGuideModal', () => {
     expect(screen.getByText(/Load unpacked & sync:/i)).toBeInTheDocument();
   });
 
-  it('shows connected badge and performs 1-click session sync with multi-provider AI config when extension is detected', async () => {
+  it('shows update notice when an older extension version is detected', () => {
     document.documentElement.dataset.lexinoteExtension = '1.0.0';
+    renderGuideModal();
+
+    expect(screen.getByTestId('ext-update-notice')).toHaveTextContent(/v1\.0\.0 → v1\.1\.0/i);
+    expect(screen.getByText(/Update v1\.1\.0/i)).toBeInTheDocument();
+  });
+
+  it('shows connected badge and performs 1-click session sync with multi-provider AI config when latest extension is detected', async () => {
+    document.documentElement.dataset.lexinoteExtension = '1.1.0';
     setStoredAiProvider('groq');
     setStoredAiApiKey('gsk_SyncModalKey123456789012345', 'groq');
     setStoredAiModel('llama-3.3-70b-versatile', 'groq');
@@ -85,7 +101,7 @@ describe('ExtensionGuideModal', () => {
             type: 'LEXINOTE_EXTENSION_SYNC_RESPONSE',
             requestId: data.requestId,
             ok: true,
-            version: '1.0.0',
+            version: '1.1.0',
           },
           '*',
         );
@@ -96,7 +112,8 @@ describe('ExtensionGuideModal', () => {
     try {
       renderGuideModal();
 
-      expect(screen.getByText(/Connected \(v1\.0\.0\)/i)).toBeInTheDocument();
+      expect(screen.getByText(/Connected \(v1\.1\.0\)/i)).toBeInTheDocument();
+      expect(screen.queryByTestId('ext-update-notice')).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /Sync Account & AI Key/i }));
 
       await waitFor(() => {

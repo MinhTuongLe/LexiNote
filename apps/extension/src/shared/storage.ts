@@ -1,9 +1,10 @@
-import { DEFAULT_SETTINGS, STORAGE_KEYS } from './constants';
+import { DEFAULT_SETTINGS, MAX_CACHED_SAVED_WORDS, STORAGE_KEYS } from './constants';
 import type {
   ExtensionAuthState,
   ExtensionSettings,
   ExtensionStateSnapshot,
   PendingWordItem,
+  SavedWordGloss,
 } from './types';
 
 export async function getStoredAuth(): Promise<ExtensionAuthState | null> {
@@ -96,12 +97,61 @@ export async function enqueuePendingWord(item: PendingWordItem): Promise<Pending
   return next;
 }
 
+export async function getCachedSavedWords(): Promise<{
+  words: SavedWordGloss[];
+  lastWordsSyncAt: number | null;
+}> {
+  const data = await chrome.storage.local.get([
+    STORAGE_KEYS.SAVED_WORDS,
+    STORAGE_KEYS.LAST_WORDS_SYNC,
+  ]);
+  const rawWords = data[STORAGE_KEYS.SAVED_WORDS];
+  const rawSync = data[STORAGE_KEYS.LAST_WORDS_SYNC];
+  return {
+    words: Array.isArray(rawWords) ? (rawWords as SavedWordGloss[]) : [],
+    lastWordsSyncAt: typeof rawSync === 'number' ? rawSync : null,
+  };
+}
+
+export async function setCachedSavedWords(words: SavedWordGloss[]): Promise<SavedWordGloss[]> {
+  const deduped = new Map<string, SavedWordGloss>();
+  for (const item of words) {
+    const cleanWord = item.word?.trim();
+    const cleanMeaning = item.meaningVi?.trim();
+    if (!cleanWord || !cleanMeaning) continue;
+    deduped.set(cleanWord.toLowerCase(), {
+      id: item.id,
+      word: cleanWord,
+      meaningVi: cleanMeaning,
+      phonetic: item.phonetic?.trim() || undefined,
+      type: item.type?.trim() || undefined,
+      example: item.example?.trim() || undefined,
+    });
+  }
+  const normalized = Array.from(deduped.values()).slice(0, MAX_CACHED_SAVED_WORDS);
+  await chrome.storage.local.set({
+    [STORAGE_KEYS.SAVED_WORDS]: normalized,
+    [STORAGE_KEYS.LAST_WORDS_SYNC]: Date.now(),
+  });
+  return normalized;
+}
+
+export async function upsertCachedSavedWords(items: SavedWordGloss[]): Promise<SavedWordGloss[]> {
+  const current = await getCachedSavedWords();
+  return setCachedSavedWords([...items, ...current.words]);
+}
+
+export async function clearCachedSavedWords(): Promise<void> {
+  await chrome.storage.local.remove([STORAGE_KEYS.SAVED_WORDS, STORAGE_KEYS.LAST_WORDS_SYNC]);
+}
+
 export async function getStateSnapshot(): Promise<ExtensionStateSnapshot> {
-  const [auth, settings, dueMeta, queue] = await Promise.all([
+  const [auth, settings, dueMeta, queue, savedCache] = await Promise.all([
     getStoredAuth(),
     getStoredSettings(),
     getCachedDueMeta(),
     getPendingWordQueue(),
+    getCachedSavedWords(),
   ]);
   return {
     auth,
@@ -109,5 +159,6 @@ export async function getStateSnapshot(): Promise<ExtensionStateSnapshot> {
     dueCount: dueMeta.dueCount,
     lastDueSyncAt: dueMeta.lastDueSyncAt,
     pendingQueueCount: queue.length,
+    savedWordsCount: savedCache.words.length,
   };
 }

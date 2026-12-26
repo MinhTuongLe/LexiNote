@@ -33,5 +33,8 @@
   "ext_banner_title": "Lưu từ vựng từ mọi trang web chỉ với 1 click",
   "ext_banner_desc": "Dùng thử LexiNote Chrome Extension miễn phí — bôi đen lưu từ kèm ngữ cảnh hoặc chạy AI Extract ngay trên tab đang đọc.",
   "ext_banner_cta": "Tải Extension miễn phí",
-  "ext_banner_dismiss": "Không hiện lại"
+  "ext_banner_dismiss": "Không hiện lại",
+  "ext_update_banner_title": "Đã có Chrome Extension phiên bản v{{version}}",
+  "ext_update_banner_desc": "Bạn đang dùng v{{current}}. Tải file .zip mới nhất để dùng tính năng gạch chân từ đã lưu và các cải tiến mới.",
+  "ext_update_banner_cta": "Cập nhật Extension"
 }

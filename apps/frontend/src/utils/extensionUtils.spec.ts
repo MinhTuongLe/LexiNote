@@ -1,12 +1,17 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import {
   EXTENSION_BANNER_DISMISSED_KEY,
+  LATEST_EXTENSION_VERSION,
+  compareSemver,
   dismissExtensionBanner,
+  dismissExtensionUpdateBanner,
   getInstalledExtensionVersion,
   isChromiumDesktopBrowser,
   isExtensionBannerDismissed,
+  isExtensionUpdateAvailable,
   resetExtensionBannerDismissed,
   shouldShowExtensionNudge,
+  shouldShowExtensionUpdateNotice,
   syncSessionToExtension,
 } from './extensionUtils';
 
@@ -70,6 +75,25 @@ describe('extensionUtils', () => {
     document.documentElement.dataset.lexinoteExtension = '1.0.0';
     expect(getInstalledExtensionVersion()).toBe('1.0.0');
     expect(shouldShowExtensionNudge(chromeDesktopUa)).toBe(false);
+  });
+
+  it('detects outdated installed extension versions and respects per-version dismissal', () => {
+    expect(compareSemver('1.0.0', '1.1.0')).toBe(-1);
+    expect(compareSemver('1.1.0', '1.1.0')).toBe(0);
+    expect(compareSemver('1.2.0', '1.1.0')).toBe(1);
+
+    expect(isExtensionUpdateAvailable(null)).toBe(false);
+    expect(isExtensionUpdateAvailable('1.0.0', '1.1.0')).toBe(true);
+    expect(isExtensionUpdateAvailable('1.1.0', '1.1.0')).toBe(false);
+
+    document.documentElement.dataset.lexinoteExtension = '1.0.0';
+    expect(shouldShowExtensionUpdateNotice()).toBe(true);
+
+    dismissExtensionUpdateBanner(LATEST_EXTENSION_VERSION);
+    expect(shouldShowExtensionUpdateNotice()).toBe(false);
+
+    // Future release version re-enables notice automatically
+    expect(shouldShowExtensionUpdateNotice('1.0.0', '1.2.0')).toBe(true);
   });
 
   it('completes 1-click postMessage sync handshake with web-bridge', async () => {

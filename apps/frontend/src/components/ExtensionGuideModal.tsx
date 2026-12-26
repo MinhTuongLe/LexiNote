@@ -16,7 +16,9 @@ import Button from './Button';
 import {
   CHROME_EXTENSIONS_URL,
   EXTENSION_DOWNLOAD_URL,
+  LATEST_EXTENSION_VERSION,
   getInstalledExtensionVersion,
+  isExtensionUpdateAvailable,
   syncSessionToExtension,
 } from '../utils/extensionUtils';
 import {
@@ -44,6 +46,7 @@ const ExtensionGuideModal: React.FC<ExtensionGuideModalProps> = ({ isOpen, onClo
   const [syncError, setSyncError] = useState('');
 
   const installedVersion = isOpen ? getInstalledExtensionVersion() : null;
+  const updateAvailable = isOpen && isExtensionUpdateAvailable(installedVersion);
   const currentLang: 'en' | 'vi' = i18n?.language?.startsWith('vi') ? 'vi' : 'en';
 
   const handleCopyUrl = async () => {
@@ -115,13 +118,20 @@ const ExtensionGuideModal: React.FC<ExtensionGuideModalProps> = ({ isOpen, onClo
           <div className="ext-guide-hero-text">
             <div className="ext-guide-badge-row">
               <h4>{t('settings.ext_hero_heading', 'Learn Vocabulary Anywhere on the Web')}</h4>
-              <span className={`ext-guide-pill ${installedVersion ? 'connected' : 'free'}`}>
-                {installedVersion
-                  ? t('settings.ext_connected_badge', {
-                      version: installedVersion,
-                      defaultValue: `Connected (v${installedVersion})`,
+              <span
+                className={`ext-guide-pill ${updateAvailable ? 'update' : installedVersion ? 'connected' : 'free'}`}
+              >
+                {updateAvailable
+                  ? t('settings.ext_update_badge', {
+                      version: LATEST_EXTENSION_VERSION,
+                      defaultValue: `Update v${LATEST_EXTENSION_VERSION}`,
                     })
-                  : t('settings.ext_free_badge', '100% Free')}
+                  : installedVersion
+                    ? t('settings.ext_connected_badge', {
+                        version: installedVersion,
+                        defaultValue: `Connected (v${installedVersion})`,
+                      })
+                    : t('settings.ext_free_badge', '100% Free')}
               </span>
             </div>
             <p>
@@ -132,6 +142,24 @@ const ExtensionGuideModal: React.FC<ExtensionGuideModalProps> = ({ isOpen, onClo
             </p>
           </div>
         </div>
+
+        {updateAvailable && installedVersion && (
+          <div className="ext-guide-update-box" data-testid="ext-update-notice" role="status">
+            <strong>
+              {t('settings.ext_update_title', {
+                current: installedVersion,
+                latest: LATEST_EXTENSION_VERSION,
+                defaultValue: `New Extension update available (v${installedVersion} → v${LATEST_EXTENSION_VERSION})`,
+              })}
+            </strong>
+            <p>
+              {t(
+                'settings.ext_update_desc',
+                'Download the latest .zip below, extract it over your existing extension folder, then click Reload on chrome://extensions.',
+              )}
+            </p>
+          </div>
+        )}
 
         <div className="ext-guide-actions-card">
           <a

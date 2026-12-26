@@ -9,9 +9,24 @@ const extDistDir = path.join(repoRoot, 'apps/extension/dist');
 const outDir = path.join(repoRoot, 'apps/frontend/public/downloads');
 const outZip = path.join(outDir, 'lexinote-extension.zip');
 
-if (!fs.existsSync(path.join(extDistDir, 'manifest.json'))) {
+const manifestPath = path.join(extDistDir, 'manifest.json');
+if (!fs.existsSync(manifestPath)) {
   console.error('Missing apps/extension/dist/manifest.json. Run extension build first.');
   process.exit(1);
+}
+
+const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+const manifestVersion = String(manifest.version || '').trim();
+const frontendExtUtilsPath = path.join(repoRoot, 'apps/frontend/src/utils/extensionUtils.ts');
+if (manifestVersion && fs.existsSync(frontendExtUtilsPath)) {
+  const utilsSrc = fs.readFileSync(frontendExtUtilsPath, 'utf8');
+  const match = utilsSrc.match(/LATEST_EXTENSION_VERSION\s*=\s*['"]([^'"]+)['"]/);
+  if (match && match[1] !== manifestVersion) {
+    console.error(
+      `Extension version mismatch: manifest.json (${manifestVersion}) !== frontend LATEST_EXTENSION_VERSION (${match[1]}).`,
+    );
+    process.exit(1);
+  }
 }
 
 fs.mkdirSync(outDir, { recursive: true });

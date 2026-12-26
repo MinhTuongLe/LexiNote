@@ -4,6 +4,7 @@ import {
   ApiHttpError,
   createWordRequest,
   getDueReviewsRequest,
+  getWordsForHighlightRequest,
   importWordsRequest,
   loginRequest,
   lookupFreeDictionary,
@@ -13,20 +14,25 @@ import {
   AI_PROVIDER_BADGE_LABELS,
   DUE_ALARM_NAME,
   DUE_ALARM_PERIOD_MINUTES,
+  SAVED_WORDS_SYNC_TTL_MS,
 } from '../shared/constants';
 import {
+  clearCachedSavedWords,
   enqueuePendingWord,
   getCachedDueMeta,
+  getCachedSavedWords,
   getPendingWordQueue,
   getStateSnapshot,
   getStoredAuth,
   getStoredSettings,
   setCachedDueMeta,
+  setCachedSavedWords,
   setPendingWordQueue,
   setStoredAuth,
   updateStoredSettings,
+  upsertCachedSavedWords,
 } from '../shared/storage';
-import type { ExtensionMessage } from '../shared/types';
+import type { ExtensionMessage, SavedWordGloss } from '../shared/types';
 
 const MENU_SAVE_WORD = 'lexinote-save-word';
 const MENU_AI_EXTRACT = 'lexinote-ai-extract';
@@ -65,6 +71,43 @@ async function syncDueBadgeFromServer(): Promise<number> {
     const cached = await getCachedDueMeta();
     await updateBadge(cached.dueCount);
     return cached.dueCount;
+  }
+}
+
+async function syncSavedWordsFromServer(forceRefresh = false): Promise<{
+  words: SavedWordGloss[];
+  lastWordsSyncAt: number | null;
+}> {
+  const [auth, settings, cached] = await Promise.all([
+    getStoredAuth(),
+    getStoredSettings(),
+    getCachedSavedWords(),
+  ]);
+  if (!auth) {
+    return { words: [], lastWordsSyncAt: null };
+  }
+
+  const isCacheFresh =
+    !forceRefresh &&
+    cached.lastWordsSyncAt !== null &&
+    Date.now() - cached.lastWordsSyncAt < SAVED_WORDS_SYNC_TTL_MS;
+
+  if (isCacheFresh) {
+    return cached;
+  }
+
+  try {
+    const fetched = await getWordsForHighlightRequest(
+      settings.apiBaseUrl,
+      auth,
+      async (refreshed) => {
+        await setStoredAuth(refreshed);
+      },
+    );
+    const stored = await setCachedSavedWords(fetched);
+    return { words: stored, lastWordsSyncAt: Date.now() };
+  } catch {
+    return cached;
   }
 }
 
@@ -192,12 +235,16 @@ async function handleMessage(message: ExtensionMessage): Promise<unknown> {
     case 'LOGOUT': {
       await setStoredAuth(null);
       await setCachedDueMeta(0);
+      await clearCachedSavedWords();
       await updateBadge(0);
       return { ok: true, data: await getStateSnapshot() };
     }
 
     case 'UPDATE_SETTINGS': {
       const settings = await updateStoredSettings(message.settings);
+      if (message.settings.highlightSavedWords === true) {
+        await syncSavedWordsFromServer(false);
+      }
       return { ok: true, data: settings };
     }
 
@@ -290,6 +337,16 @@ async function handleMessage(message: ExtensionMessage): Promise<unknown> {
         const nextDue = cached.dueCount + 1;
         await setCachedDueMeta(nextDue);
         await updateBadge(nextDue);
+        await upsertCachedSavedWords([
+          {
+            id: created?.id,
+            word: message.payload.word,
+            meaningVi: message.payload.meaningVi,
+            phonetic: message.payload.phonetic,
+            type: message.payload.type,
+            example: message.payload.example,
+          },
+        ]);
         return { ok: true, data: created, queued: false };
       } catch (error) {
         if (error instanceof ApiHttpError && error.status === 409) {
@@ -326,6 +383,15 @@ async function handleMessage(message: ExtensionMessage): Promise<unknown> {
         const nextDue = cached.dueCount + res.imported;
         await setCachedDueMeta(nextDue);
         await updateBadge(nextDue);
+        await upsertCachedSavedWords(
+          message.words.map((w) => ({
+            word: w.word,
+            meaningVi: w.meaningVi,
+            phonetic: w.phonetic,
+            type: w.type,
+            example: w.example,
+          })),
+        );
       }
       return { ok: true, data: res };
     }
@@ -394,6 +460,11 @@ async function handleMessage(message: ExtensionMessage): Promise<unknown> {
     case 'FLUSH_QUEUE': {
       const res = await flushPendingWordQueue();
       return { ok: true, data: res };
+    }
+
+    case 'GET_SAVED_WORDS': {
+      const data = await syncSavedWordsFromServer(Boolean(message.forceRefresh));
+      return { ok: true, data };
     }
   }
 }

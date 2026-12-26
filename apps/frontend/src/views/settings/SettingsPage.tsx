@@ -45,7 +45,11 @@ import {
   setStoredAiModel,
   setStoredAiProvider,
 } from '../../utils/aiSettings';
-import { getInstalledExtensionVersion } from '../../utils/extensionUtils';
+import {
+  LATEST_EXTENSION_VERSION,
+  getInstalledExtensionVersion,
+  isExtensionUpdateAvailable,
+} from '../../utils/extensionUtils';
 import {
   isIosSafariBrowser,
   isStandalonePwa,
@@ -111,6 +115,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
   >(null);
   const [isExtensionGuideOpen, setIsExtensionGuideOpen] = useState(false);
   const installedExtensionVersion = getInstalledExtensionVersion();
+  const isExtensionOutdated = isExtensionUpdateAvailable(installedExtensionVersion);
   const [pwaInstallPrompt, setPwaInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isPwaInstalled, setIsPwaInstalled] = useState<boolean>(() => isStandalonePwa());
   const isIosSafari = isIosSafariBrowser();
@@ -669,14 +674,19 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                 <Puzzle className="settings-icon" size={20} />
                 <h4>{t('settings.ext_section_title', 'Chrome Extension (Free)')}</h4>
                 <span
-                  className={`ai-status-pill ${installedExtensionVersion ? 'configured' : 'unconfigured'}`}
+                  className={`ai-status-pill ${installedExtensionVersion && !isExtensionOutdated ? 'configured' : 'unconfigured'}`}
                 >
-                  {installedExtensionVersion
-                    ? t('settings.ext_connected_badge', {
-                        version: installedExtensionVersion,
-                        defaultValue: `Connected (v${installedExtensionVersion})`,
+                  {isExtensionOutdated
+                    ? t('settings.ext_update_badge', {
+                        version: LATEST_EXTENSION_VERSION,
+                        defaultValue: `Update v${LATEST_EXTENSION_VERSION}`,
                       })
-                    : t('settings.ext_free_badge', '100% Free')}
+                    : installedExtensionVersion
+                      ? t('settings.ext_connected_badge', {
+                          version: installedExtensionVersion,
+                          defaultValue: `Connected (v${installedExtensionVersion})`,
+                        })
+                      : t('settings.ext_free_badge', '100% Free')}
                 </span>
               </div>
               <div className="settings-content">
@@ -686,21 +696,29 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                       {t('settings.ext_section_subtitle', 'Capture vocabulary on any webpage')}
                     </span>
                     <p>
-                      {t(
-                        'settings.ext_section_desc',
-                        'Highlight English words or passages anywhere to save with context, run BYOK AI extraction (Gemini, OpenAI, Groq, OpenRouter), and review due flashcards from your Chrome toolbar.',
-                      )}
+                      {isExtensionOutdated && installedExtensionVersion
+                        ? t('settings.ext_update_title', {
+                            current: installedExtensionVersion,
+                            latest: LATEST_EXTENSION_VERSION,
+                            defaultValue: `New Extension update available (v${installedExtensionVersion} → v${LATEST_EXTENSION_VERSION})`,
+                          })
+                        : t(
+                            'settings.ext_section_desc',
+                            'Highlight English words or passages anywhere to save with context, run BYOK AI extraction (Gemini, OpenAI, Groq, OpenRouter), and review due flashcards from your Chrome toolbar.',
+                          )}
                     </p>
                   </div>
                   <Button
-                    variant="outline"
+                    variant={isExtensionOutdated ? 'primary' : 'outline'}
                     size="sm"
                     onClick={() => setIsExtensionGuideOpen(true)}
                   >
                     <Download size={15} />
-                    {installedExtensionVersion
-                      ? t('settings.ext_manage_btn', 'Guide & Sync')
-                      : t('settings.ext_install_btn', 'Install Guide')}
+                    {isExtensionOutdated
+                      ? t('settings.ext_update_btn', 'Update (.zip)')
+                      : installedExtensionVersion
+                        ? t('settings.ext_manage_btn', 'Guide & Sync')
+                        : t('settings.ext_install_btn', 'Install Guide')}
                   </Button>
                 </div>
               </div>

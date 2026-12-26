@@ -46,6 +46,16 @@ export interface ExtensionSettings {
   locale: ExtensionLocale;
   darkTheme: boolean;
   quickWidgetEnabled: boolean;
+  highlightSavedWords: boolean;
+}
+
+export interface SavedWordGloss {
+  id?: number;
+  word: string;
+  meaningVi: string;
+  phonetic?: string;
+  type?: string;
+  example?: string;
 }
 
 export interface CreateWordPayload {
@@ -127,6 +137,7 @@ export interface ExtensionStateSnapshot {
   dueCount: number;
   lastDueSyncAt: number | null;
   pendingQueueCount: number;
+  savedWordsCount: number;
 }
 
 export type ExtensionMessage =
@@ -157,4 +168,5 @@ export type ExtensionMessage =
   | { type: 'AI_EXTRACT'; text: string; maxWords?: number }
   | { type: 'GET_DUE_REVIEWS'; forceRefresh?: boolean }
   | { type: 'SUBMIT_REVIEW'; reviewId: number; quality: number }
-  | { type: 'FLUSH_QUEUE' };
+  | { type: 'FLUSH_QUEUE' }
+  | { type: 'GET_SAVED_WORDS'; forceRefresh?: boolean };

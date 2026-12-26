@@ -12,7 +12,7 @@ beforeEach(() => {
   (globalThis as unknown as { chrome: unknown }).chrome = {
     runtime: {
       sendMessage: mockSendMessage,
-      getManifest: () => ({ version: '1.0.0', name: 'LexiNote' }),
+      getManifest: () => ({ version: '1.1.0', name: 'LexiNote' }),
     },
     tabs: {
       create: mockTabsCreate,
@@ -28,6 +28,7 @@ describe('PopupApp', () => {
       dueCount: 0,
       lastDueSyncAt: null,
       pendingQueueCount: 0,
+      savedWordsCount: 0,
     };
     const signedInState: ExtensionStateSnapshot = {
       ...signedOutState,
@@ -72,6 +73,7 @@ describe('PopupApp', () => {
       dueCount: 1,
       lastDueSyncAt: Date.now(),
       pendingQueueCount: 0,
+      savedWordsCount: 12,
     };
 
     mockSendMessage.mockImplementation(async (msg: { type: string }) => {
@@ -150,10 +152,14 @@ describe('PopupApp', () => {
       dueCount: 0,
       lastDueSyncAt: Date.now(),
       pendingQueueCount: 0,
+      savedWordsCount: 5,
     };
 
     mockSendMessage.mockImplementation(async (msg: { type: string; settings?: unknown }) => {
       if (msg.type === 'GET_STATE') return { ok: true, data: signedInState };
+      if (msg.type === 'GET_SAVED_WORDS') {
+        return { ok: true, data: { words: [{ word: 'resilience', meaningVi: 'kiên cường' }] } };
+      }
       if (msg.type === 'UPDATE_SETTINGS') {
         return {
           ok: true,
@@ -167,6 +173,19 @@ describe('PopupApp', () => {
 
     const settingsTab = await screen.findByRole('button', { name: /Settings/i });
     fireEvent.click(settingsTab);
+
+    const highlightToggle = screen.getByLabelText(/Highlight my saved words/i);
+    expect(highlightToggle).not.toBeChecked();
+    fireEvent.click(highlightToggle);
+    expect(highlightToggle).toBeChecked();
+
+    fireEvent.click(screen.getByRole('button', { name: /Refresh words/i }));
+    await waitFor(() => {
+      expect(mockSendMessage).toHaveBeenCalledWith({
+        type: 'GET_SAVED_WORDS',
+        forceRefresh: true,
+      });
+    });
 
     const providerSelect = screen.getByLabelText(/AI Provider/i);
     fireEvent.change(providerSelect, { target: { value: 'groq' } });
@@ -184,6 +203,7 @@ describe('PopupApp', () => {
         expect.objectContaining({
           type: 'UPDATE_SETTINGS',
           settings: expect.objectContaining({
+            highlightSavedWords: true,
             aiProvider: 'groq',
             aiApiKey: 'gsk_PopupTestKey123456789012345',
             aiModel: 'llama-3.1-8b-instant',

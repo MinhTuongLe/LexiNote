@@ -1,10 +1,12 @@
 import type { AiModel, AiProvider, ExtensionSettings, GeminiModel } from './types';
 
-export const EXTENSION_VERSION = '1.0.0';
+export const EXTENSION_VERSION = '1.1.0';
 export const DEFAULT_API_BASE_URL = 'https://lexinote-9dk0.onrender.com/api/v1/client';
 export const DEFAULT_WEB_APP_URL = 'https://lexi-note.vercel.app';
 export const DUE_ALARM_NAME = 'lexinote-sync-due-badge';
 export const DUE_ALARM_PERIOD_MINUTES = 90;
+export const SAVED_WORDS_SYNC_TTL_MS = 6 * 60 * 60 * 1000;
+export const MAX_CACHED_SAVED_WORDS = 600;
 
 export const GEMINI_MODELS: readonly { value: GeminiModel; label: string }[] = [
   { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
@@ -81,6 +83,8 @@ export const STORAGE_KEYS = {
   DUE_COUNT: 'lexinote_ext_due_count',
   LAST_DUE_SYNC: 'lexinote_ext_last_due_sync',
   PENDING_QUEUE: 'lexinote_ext_pending_queue',
+  SAVED_WORDS: 'lexinote_ext_saved_words',
+  LAST_WORDS_SYNC: 'lexinote_ext_last_words_sync',
 } as const;
 
 export const DEFAULT_SETTINGS: ExtensionSettings = {
@@ -94,6 +98,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   locale: 'en',
   darkTheme: false,
   quickWidgetEnabled: true,
+  highlightSavedWords: false,
 };
 
 export const WEB_BRIDGE_EVENTS = {

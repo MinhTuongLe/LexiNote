@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "LexiNote — Smart Vocabulary Capture",
   "short_name": "LexiNote",
-  "version": "1.0.0",
-  "description": "Highlight English words or passages on any webpage to save with context, run BYOK Gemini AI extraction, and review SRS flashcards anywhere.",
+  "version": "1.1.0",
+  "description": "Highlight English words or passages on any webpage to save with context, highlight your saved vocabulary while reading, run multi-provider BYOK AI extraction (Gemini, OpenAI, Groq, OpenRouter), and review SRS flashcards anywhere.",
   "permissions": [
     "storage",
     "contextMenus",

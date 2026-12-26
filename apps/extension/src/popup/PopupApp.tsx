@@ -47,6 +47,7 @@ const PopupApp: React.FC = () => {
     dueCount: 0,
     lastDueSyncAt: null,
     pendingQueueCount: 0,
+    savedWordsCount: 0,
   });
   const [loadingState, setLoadingState] = useState(true);
   const [activeTab, setActiveTab] = useState<ActiveTab>('add');
@@ -74,6 +75,7 @@ const PopupApp: React.FC = () => {
   // Settings draft
   const [settingsDraft, setSettingsDraft] = useState<ExtensionSettings>({ ...DEFAULT_SETTINGS });
   const [settingsNotice, setSettingsNotice] = useState('');
+  const [syncWordsBusy, setSyncWordsBusy] = useState(false);
 
   const s = getPopupStrings(state.settings.locale);
 
@@ -214,6 +216,27 @@ const PopupApp: React.FC = () => {
       setState((prev) => ({ ...prev, settings: res.data! }));
       setSettingsDraft(res.data);
       setSettingsNotice(getPopupStrings(res.data.locale).settingsSaved);
+      if (res.data.highlightSavedWords) {
+        const snapshot = await sendBgMessage<ExtensionStateSnapshot>({ type: 'GET_STATE' });
+        if (snapshot?.ok && snapshot.data) {
+          setState(snapshot.data);
+        }
+      }
+    }
+  };
+
+  const handleRefreshSavedWords = async () => {
+    setSyncWordsBusy(true);
+    try {
+      const res = await sendBgMessage<{ words: unknown[] }>({
+        type: 'GET_SAVED_WORDS',
+        forceRefresh: true,
+      });
+      if (res?.ok && Array.isArray(res.data?.words)) {
+        setState((prev) => ({ ...prev, savedWordsCount: res.data!.words.length }));
+      }
+    } finally {
+      setSyncWordsBusy(false);
     }
   };
 
@@ -503,6 +526,37 @@ const PopupApp: React.FC = () => {
                   />
                   <span>{s.quickWidgetToggle}</span>
                 </label>
+
+                <label className="ext-checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={settingsDraft.highlightSavedWords}
+                    onChange={(e) =>
+                      setSettingsDraft((prev) => ({
+                        ...prev,
+                        highlightSavedWords: e.target.checked,
+                      }))
+                    }
+                  />
+                  <span>{s.highlightSavedWordsToggle}</span>
+                </label>
+
+                {settingsDraft.highlightSavedWords && (
+                  <div className="ext-highlight-meta">
+                    <span>
+                      {state.savedWordsCount} {s.highlightCachedLabel}
+                    </span>
+                    <button
+                      type="button"
+                      className="ext-inline-btn"
+                      onClick={handleRefreshSavedWords}
+                      disabled={syncWordsBusy}
+                    >
+                      <RefreshCw size={12} />
+                      {syncWordsBusy ? s.highlightSyncing : s.highlightSyncBtn}
+                    </button>
+                  </div>
+                )}
 
                 <div className="ext-field">
                   <label htmlFor="ext-ai-provider">{s.providerLabel}</label>

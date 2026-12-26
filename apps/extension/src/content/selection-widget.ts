@@ -1,10 +1,12 @@
-import { AI_PROVIDER_BADGE_LABELS, WORD_TYPES } from '../shared/constants';
+import { AI_PROVIDER_BADGE_LABELS, STORAGE_KEYS, WORD_TYPES } from '../shared/constants';
 import { classifySelection, extractContextSentence, normalizeWordType } from '../shared/textUtils';
+import { clearSavedWordHighlights, highlightSavedWordsInDocument } from './highlighter';
 import type {
   AiExtractedWord,
   AiExtractResult,
   ExtensionStateSnapshot,
   LookupResult,
+  SavedWordGloss,
 } from '../shared/types';
 
 const HOST_ID = 'lexinote-extension-shadow-host';
@@ -222,6 +224,8 @@ const SHADOW_STYLES = `
 let shadowRoot: ShadowRoot | null = null;
 let container: HTMLDivElement | null = null;
 let quickWidgetEnabled = true;
+let highlightSavedWordsEnabled = false;
+let webAppUrlPref = 'https://lexi-note.vercel.app';
 let darkTheme = false;
 
 function ensureShadowContainer(): HTMLDivElement {
@@ -275,7 +279,27 @@ function getActiveSelectionInfo(): { text: string; context: string; rect: DOMRec
   return { text, context, rect };
 }
 
-async function refreshPreferences(): Promise<void> {
+async function syncPageHighlights(): Promise<void> {
+  if (!highlightSavedWordsEnabled) {
+    clearSavedWordHighlights();
+    return;
+  }
+  try {
+    const res = (await chrome.runtime.sendMessage({ type: 'GET_SAVED_WORDS' })) as {
+      ok?: boolean;
+      data?: { words?: SavedWordGloss[] };
+    };
+    const words = res?.ok && Array.isArray(res.data?.words) ? res.data.words : [];
+    highlightSavedWordsInDocument(words, {
+      darkTheme,
+      webAppUrl: webAppUrlPref,
+    });
+  } catch {
+    // Ignore when extension reloads or tab is closing.
+  }
+}
+
+async function refreshPreferences(applyHighlights = false): Promise<void> {
   try {
     const res = (await chrome.runtime.sendMessage({ type: 'GET_STATE' })) as {
       ok?: boolean;
@@ -283,7 +307,12 @@ async function refreshPreferences(): Promise<void> {
     };
     if (res?.ok && res.data) {
       quickWidgetEnabled = res.data.settings.quickWidgetEnabled;
+      highlightSavedWordsEnabled = Boolean(res.data.settings.highlightSavedWords);
+      webAppUrlPref = res.data.settings.webAppUrl || webAppUrlPref;
       darkTheme = res.data.settings.darkTheme;
+      if (applyHighlights) {
+        await syncPageHighlights();
+      }
     }
   } catch {
     // Ignore when extension reloads.
@@ -653,4 +682,11 @@ chrome.runtime.onMessage.addListener((rawMessage) => {
   }
 });
 
-void refreshPreferences();
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== 'local') return;
+  if (STORAGE_KEYS.SETTINGS in changes || STORAGE_KEYS.SAVED_WORDS in changes) {
+    void refreshPreferences(true);
+  }
+});
+
+void refreshPreferences(true);

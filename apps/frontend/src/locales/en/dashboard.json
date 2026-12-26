@@ -33,5 +33,8 @@
   "ext_banner_title": "Save vocabulary from any webpage in 1 click",
   "ext_banner_desc": "Try the free LexiNote Chrome Extension — highlight words with context or run AI Extract without leaving your tab.",
   "ext_banner_cta": "Get Free Extension",
-  "ext_banner_dismiss": "Don't show again"
+  "ext_banner_dismiss": "Don't show again",
+  "ext_update_banner_title": "Chrome Extension v{{version}} is available",
+  "ext_update_banner_desc": "You are on v{{current}}. Download the latest .zip to get saved-word highlighting and the newest improvements.",
+  "ext_update_banner_cta": "Update Extension"
 }

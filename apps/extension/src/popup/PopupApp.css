@@ -228,6 +228,38 @@ body {
   padding-bottom: 8px;
 }
 
+.ext-highlight-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1.5px dashed var(--ext-border);
+  background: var(--ext-card);
+  font-size: 0.74rem;
+  color: var(--ext-muted);
+}
+
+.ext-inline-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  border: 1.5px solid var(--ext-border);
+  background: var(--ext-bg);
+  color: var(--ext-text);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ext-inline-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .ext-btn {
   padding: 9px 12px;
   border-radius: 10px;

@@ -1,8 +1,10 @@
 import type { AiModel, AiProvider, GeminiModel } from '../types';
 
+export const LATEST_EXTENSION_VERSION = '1.1.0';
 export const EXTENSION_DOWNLOAD_URL = '/downloads/lexinote-extension.zip';
 export const CHROME_EXTENSIONS_URL = 'chrome://extensions';
 export const EXTENSION_BANNER_DISMISSED_KEY = 'lexinote_extension_banner_dismissed';
+export const EXTENSION_UPDATE_DISMISSED_KEY = 'lexinote_extension_update_dismissed_version';
 
 export const EXTENSION_BRIDGE_EVENTS = {
   SYNC_REQUEST: 'LEXINOTE_EXTENSION_SYNC_REQUEST',
@@ -31,6 +33,63 @@ export function getInstalledExtensionVersion(): string | null {
   if (typeof document === 'undefined') return null;
   const version = document.documentElement.dataset.lexinoteExtension?.trim();
   return version || null;
+}
+
+export function compareSemver(a: string, b: string): number {
+  const parse = (v: string) =>
+    v
+      .replace(/^v/i, '')
+      .split('.')
+      .slice(0, 3)
+      .map((part) => {
+        const num = Number.parseInt(part.replace(/[^0-9].*$/, ''), 10);
+        return Number.isFinite(num) ? num : 0;
+      });
+  const pa = parse(a);
+  const pb = parse(b);
+  for (let i = 0; i < 3; i += 1) {
+    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (diff !== 0) return diff > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+export function isExtensionUpdateAvailable(
+  installedVersion: string | null | undefined = getInstalledExtensionVersion(),
+  latestVersion: string = LATEST_EXTENSION_VERSION,
+): boolean {
+  if (!installedVersion) return false;
+  return compareSemver(installedVersion, latestVersion) < 0;
+}
+
+export function isExtensionUpdateDismissed(
+  latestVersion: string = LATEST_EXTENSION_VERSION,
+): boolean {
+  try {
+    return window.localStorage.getItem(EXTENSION_UPDATE_DISMISSED_KEY) === latestVersion;
+  } catch {
+    return false;
+  }
+}
+
+export function dismissExtensionUpdateBanner(
+  latestVersion: string = LATEST_EXTENSION_VERSION,
+): void {
+  try {
+    window.localStorage.setItem(EXTENSION_UPDATE_DISMISSED_KEY, latestVersion);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function shouldShowExtensionUpdateNotice(
+  installedVersion: string | null | undefined = getInstalledExtensionVersion(),
+  latestVersion: string = LATEST_EXTENSION_VERSION,
+): boolean {
+  return (
+    isExtensionUpdateAvailable(installedVersion, latestVersion) &&
+    !isExtensionUpdateDismissed(latestVersion)
+  );
 }
 
 export function isExtensionBannerDismissed(): boolean {

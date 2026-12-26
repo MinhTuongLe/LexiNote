@@ -9,6 +9,7 @@ import type {
   ExtensionAuthState,
   GeminiModel,
   LookupResult,
+  SavedWordGloss,
 } from './types';
 
 export class ApiHttpError extends Error {
@@ -251,6 +252,59 @@ export async function getDueReviewsRequest(
     { method: 'GET' },
     onTokensRefreshed,
   );
+}
+
+interface PaginatedWordsResponse {
+  data?: Array<{
+    id?: number;
+    word?: string;
+    meaningVi?: string;
+    phonetic?: string;
+    type?: string;
+    example?: string;
+  }>;
+  meta?: {
+    totalPages?: number;
+  };
+}
+
+export async function getWordsForHighlightRequest(
+  apiBaseUrl: string,
+  auth: ExtensionAuthState,
+  onTokensRefreshed?: (nextAuth: ExtensionAuthState) => Promise<void>,
+  maxPages = 3,
+): Promise<SavedWordGloss[]> {
+  const collected: SavedWordGloss[] = [];
+  let currentAuth = auth;
+  let totalPages = maxPages;
+
+  for (let page = 1; page <= totalPages; page += 1) {
+    const res = await authedRequest<PaginatedWordsResponse>(
+      apiBaseUrl,
+      currentAuth,
+      `/words?page=${page}&limit=200`,
+      { method: 'GET' },
+      async (refreshed) => {
+        currentAuth = refreshed;
+        if (onTokensRefreshed) await onTokensRefreshed(refreshed);
+      },
+    );
+    const items = Array.isArray(res?.data) ? res.data : [];
+    for (const item of items) {
+      if (!item.word || !item.meaningVi) continue;
+      collected.push({
+        id: item.id,
+        word: item.word,
+        meaningVi: item.meaningVi,
+        phonetic: item.phonetic,
+        type: item.type,
+        example: item.example,
+      });
+    }
+    totalPages = Math.min(res?.meta?.totalPages || 1, maxPages);
+  }
+
+  return collected;
 }
 
 export async function submitReviewRequest(
