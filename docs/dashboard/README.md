@@ -1,4 +1,4 @@
-# Admin Dashboard (`dashboard/`)
+# Admin Dashboard (`apps/dashboard/`)
 
 > Cổng quản trị hệ thống dành cho quản trị viên (`role = ADMIN`).  
 > **URL Local:** `http://localhost:5174` · **API Base:** `VITE_API_URL` (mặc định `http://localhost:1337/api/v1/dashboard`)
@@ -14,10 +14,10 @@
 
 ---
 
-## 2. Cấu trúc thư mục `dashboard/src/`
+## 2. Cấu trúc thư mục `apps/dashboard/src/`
 
 ```text
-dashboard/src/
+apps/dashboard/src/
 ├── App.tsx                    # Router & ProtectedRoute (kiểm tra auth từ Redux store)
 ├── layout/                    # AdminLayout (sidebar, topbar, quick search Cmd/Ctrl+K)
 ├── pages/

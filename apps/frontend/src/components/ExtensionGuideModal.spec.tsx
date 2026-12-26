@@ -1,0 +1,94 @@
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
+import authReducer from '../store/authSlice';
+import ExtensionGuideModal from './ExtensionGuideModal';
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, defaultOrOpts?: string | { defaultValue?: string; version?: string }) => {
+      if (typeof defaultOrOpts === 'string') return defaultOrOpts;
+      const text = defaultOrOpts?.defaultValue || key;
+      return defaultOrOpts?.version ? text.replace('{{version}}', defaultOrOpts.version) : text;
+    },
+    i18n: { language: 'en' },
+  }),
+}));
+
+function renderGuideModal() {
+  const store = configureStore({
+    reducer: { auth: authReducer },
+    preloadedState: {
+      auth: {
+        user: {
+          id: 1,
+          email: 'alice@example.com',
+          fullName: 'Alice',
+          avatar: '🐰',
+          settings: { preferences: { darkTheme: false } },
+        },
+        token: 'jwt-token',
+        refreshToken: 'refresh-token',
+        isAuthenticated: true,
+        isInitialized: true,
+      },
+    },
+  });
+
+  return render(
+    <Provider store={store}>
+      <ExtensionGuideModal isOpen={true} onClose={vi.fn()} />
+    </Provider>,
+  );
+}
+
+describe('ExtensionGuideModal', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    delete document.documentElement.dataset.lexinoteExtension;
+  });
+
+  it('shows download button and 4-step chrome://extensions guide when extension is not installed', () => {
+    renderGuideModal();
+
+    const downloadLink = screen.getByRole('link', { name: /Download Extension/i });
+    expect(downloadLink).toHaveAttribute('href', '/downloads/lexinote-extension.zip');
+    expect(screen.getByText('chrome://extensions')).toBeInTheDocument();
+    expect(screen.getByText(/Enable Developer mode:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Load unpacked & sync:/i)).toBeInTheDocument();
+  });
+
+  it('shows connected badge and performs 1-click session sync when extension is detected', async () => {
+    document.documentElement.dataset.lexinoteExtension = '1.0.0';
+
+    const listener = (event: MessageEvent) => {
+      const data = event.data as { type?: string; requestId?: string };
+      if (data?.type === 'LEXINOTE_EXTENSION_SYNC_REQUEST') {
+        window.postMessage(
+          {
+            type: 'LEXINOTE_EXTENSION_SYNC_RESPONSE',
+            requestId: data.requestId,
+            ok: true,
+            version: '1.0.0',
+          },
+          '*',
+        );
+      }
+    };
+    window.addEventListener('message', listener);
+
+    try {
+      renderGuideModal();
+
+      expect(screen.getByText(/Connected \(v1\.0\.0\)/i)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Sync Account & Gemini Key/i }));
+
+      await waitFor(() => {
+        expect(screen.getByRole('status')).toHaveTextContent(/Synced successfully/i);
+      });
+    } finally {
+      window.removeEventListener('message', listener);
+    }
+  });
+});
