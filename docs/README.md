@@ -54,7 +54,7 @@ docs/
 2. **An toàn cơ sở dữ liệu:**
    - Môi trường local có thể đang trỏ tới **Supabase PostgreSQL live**. Tuyệt đối không chạy các lệnh phá hủy dữ liệu (`prisma db push --force-reset`, `migrate reset`).
 3. **Render `NODE_ENV=production` Build Safety:**
-   - Không chuyển các gói build-time (`@nestjs/cli`, `typescript`, `prisma`, `@types/node`, `@types/bcryptjs`, `@types/nodemailer`, `@types/passport-jwt`, `@types/pg`) sang `devDependencies` trong `apps/backend/package.json`. Xem chi tiết tại [docs/deployment.md](deployment.md).
+   - Không chuyển các gói build-time (`@nestjs/cli`, `typescript`, `prisma`, `@types/node`, `@types/nodemailer`, `@types/passport-jwt`, `@types/pg`) sang `devDependencies` trong `apps/backend/package.json`. Xem chi tiết tại [docs/deployment.md](deployment.md).
 4. **Đồng bộ Extension `.zip`:**
    - Mỗi khi sửa mã nguồn `apps/extension/`, chạy `npm run build:extension` để cập nhật `apps/frontend/public/downloads/lexinote-extension.zip`.
 5. **Quy trình Release & Sync Production:**

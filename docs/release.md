@@ -28,7 +28,7 @@ Tài liệu này mô tả **quy trình release chuẩn** của monorepo **LexiNo
    - Nếu có thêm/xóa/sửa endpoint hoặc DTO → cập nhật [docs/postman/LexiNote.postman_collection.json](postman/LexiNote.postman_collection.json) và [docs/backend/README.md](backend/README.md).
 3. **Kiểm tra bẫy Render `NODE_ENV=production`:**
    - Render chạy `npm install` với `NODE_ENV=production` (bỏ qua `devDependencies`), sau đó chạy `npm run build:prod` (`npx prisma migrate deploy && npx nest build`).
-   - **Bắt buộc giữ** `@nestjs/cli`, `typescript`, `prisma`, `@types/node`, `@types/bcryptjs`, `@types/nodemailer`, `@types/passport-jwt`, `@types/pg` trong `dependencies` của `apps/backend/package.json` và đồng bộ `apps/backend/package-lock.json` (`npm --prefix apps/backend install --package-lock-only`).
+   - **Bắt buộc giữ** `@nestjs/cli`, `typescript`, `prisma`, `@types/node`, `@types/nodemailer`, `@types/passport-jwt`, `@types/pg` trong `dependencies` của `apps/backend/package.json` và đồng bộ `apps/backend/package-lock.json` (`npm --prefix apps/backend install --package-lock-only`).
 4. **Cảnh báo GitHub PAT (`workflow` scope):**
    - PAT mặc định trên máy dev thường **không có scope `workflow`**. Mọi commit sửa file trong `.github/workflows/*` sẽ bị GitHub từ chối push (`refusing to allow a Personal Access Token to create or update workflow ... without workflow scope`).
    - Nếu cần cập nhật `.github/workflows/ci.yml`, thực hiện trực tiếp trên **GitHub Web UI** hoặc dùng token/SSH có quyền `workflow` — **không trộn sửa `.github/workflows/*` vào commit release thường**.

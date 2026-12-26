@@ -31,7 +31,7 @@ npm run lint:extension && npm run test:extension && npm run build:extension
 ## 3. Quy tắc bắt buộc không được vi phạm
 
 1. **An toàn Database Live:** Không bao giờ chạy lệnh phá hủy DB (`prisma db push --force-reset`, `migrate reset`). `apps/backend/.env` có thể trỏ tới Supabase live.
-2. **Render `NODE_ENV=production` Build:** Không chuyển `@nestjs/cli`, `typescript`, `prisma`, `@types/node`, `@types/bcryptjs`, `@types/nodemailer`, `@types/passport-jwt`, `@types/pg` sang `devDependencies` trong `apps/backend/package.json` — Render bỏ qua `devDependencies` khi build.
+2. **Render `NODE_ENV=production` Build:** Không chuyển `@nestjs/cli`, `typescript`, `prisma`, `@types/node`, `@types/nodemailer`, `@types/passport-jwt`, `@types/pg` sang `devDependencies` trong `apps/backend/package.json` — Render bỏ qua `devDependencies` khi build.
 3. **Strict DTO Whitelist:** Global `ValidationPipe` bật `forbidNonWhitelisted: true`. Mọi field gửi từ frontend/dashboard/extension đều phải có decorator `class-validator` tương ứng ở DTO backend.
 4. **Quy ước Lockfile:** Giữ duy nhất `package-lock.json` ở `apps/backend/`, `apps/frontend/`, `apps/extension/`, và `yarn.lock` ở `apps/dashboard/`.
 5. **Backlog Hygiene (`docs/bugs/`):** Sau khi fix xong một task (đã code + test logic/e2e + verify UI nếu có), **xóa hẳn** mục đó khỏi backlog thay vì để lại `[x]`.
