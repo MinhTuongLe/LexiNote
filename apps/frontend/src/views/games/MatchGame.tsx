@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Card from '../../components/Card';
 import Button from '../../components/Button';
 import { Trophy, RefreshCw, Timer } from 'lucide-react';
@@ -45,6 +46,7 @@ const MatchGame: React.FC<MatchGameProps> = ({ onBack }) => {
   const { data: settingsData } = useGetSettingsQuery();
   const words = wordsData?.data ?? EMPTY_WORDS;
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { playSound } = useSound();
   const [recordGameSessionFull] = useRecordGameSessionFullMutation();
 
@@ -269,6 +271,14 @@ const MatchGame: React.FC<MatchGameProps> = ({ onBack }) => {
         <Card className="game-over-card">
           <h2>{t('games.not_enough_words')}</h2>
           <p>{t('games.not_enough_words_desc')}</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', justifyContent: 'center', marginTop: '14px' }}>
+            <Button variant="primary" onClick={() => navigate('/decks')}>
+              {t('dashboard.decks_title', 'Curated Decks')} ✨
+            </Button>
+            <Button variant="secondary" onClick={() => navigate('/library')}>
+              {t('dashboard.library', 'Library')}
+            </Button>
+          </div>
         </Card>
       </div>
     );

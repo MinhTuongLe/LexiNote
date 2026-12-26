@@ -259,7 +259,17 @@ function getActiveSelectionInfo(): { text: string; context: string; rect: DOMRec
   const text = (sel?.toString() || '').replace(/\s+/g, ' ').trim();
   if (!text) return { text: '', context: '', rect: null };
 
-  const anchorText = sel?.anchorNode?.textContent || '';
+  let contextNode: Node | null = sel?.anchorNode ?? null;
+  let anchorText = contextNode?.textContent || '';
+  const blockTags = new Set(['P', 'LI', 'DIV', 'BLOCKQUOTE', 'ARTICLE', 'SECTION', 'TD']);
+  while (contextNode && anchorText.trim().length < Math.max(40, text.length + 15)) {
+    const parent: HTMLElement | null = contextNode.parentElement;
+    if (!parent || parent === document.body) break;
+    anchorText = parent.textContent || anchorText;
+    contextNode = parent;
+    if (blockTags.has(parent.tagName)) break;
+  }
+
   const context = extractContextSentence(anchorText, text);
   const rect = sel && sel.rangeCount > 0 ? sel.getRangeAt(0).getBoundingClientRect() : null;
   return { text, context, rect };

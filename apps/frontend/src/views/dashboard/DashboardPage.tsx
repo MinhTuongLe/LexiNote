@@ -1,5 +1,5 @@
-import React, { useMemo, useState, lazy, Suspense } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useMemo, useState, lazy, Suspense } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { Plus, Play, Book, TrendingUp, Upload, Gamepad2, Sparkles, Layers, Puzzle, X } from 'lucide-react';
@@ -32,21 +32,32 @@ const BULK_CHUNK_SIZE = 100;
 
 const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { t, i18n } = useTranslation();
   const { user } = useSelector((state: RootState) => state.auth);
   const { showAlert } = useCuteDialog();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-  const [isAiExtractModalOpen, setIsAiExtractModalOpen] = useState(false);
-  const [isExtensionGuideOpen, setIsExtensionGuideOpen] = useState(false);
-  const [showExtensionBanner, setShowExtensionBanner] = useState<boolean>(() =>
-    shouldShowExtensionNudge(),
+  const [isAiExtractModalOpen, setIsAiExtractModalOpen] = useState(
+    () => searchParams.get('open') === 'ai-extract',
   );
+  const [isExtensionGuideOpen, setIsExtensionGuideOpen] = useState(false);
+  const [extensionBannerDismissed, setExtensionBannerDismissed] = useState<boolean>(
+    () => !shouldShowExtensionNudge(),
+  );
+
+  useEffect(() => {
+    if (searchParams.get('open') === 'ai-extract') {
+      const next = new URLSearchParams(searchParams);
+      next.delete('open');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const handleDismissExtensionBanner = () => {
     dismissExtensionBanner();
-    setShowExtensionBanner(false);
+    setExtensionBannerDismissed(true);
   };
 
   const {
@@ -238,7 +249,7 @@ const DashboardPage: React.FC = () => {
         </Card>
       </div>
 
-      {showExtensionBanner && (
+      {!extensionBannerDismissed && (stats?.totalWords ?? 0) >= 1 && (
         <div className="extension-nudge-banner" data-testid="dashboard-extension-banner">
           <div className="extension-nudge-left">
             <div className="extension-nudge-icon">
@@ -290,6 +301,14 @@ const DashboardPage: React.FC = () => {
           ) : !stats?.recentWords?.length ? (
             <Card className="empty-card">
               <p>{t('dashboard.empty_library')}</p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', justifyContent: 'center', marginTop: '14px' }}>
+                <Button variant="primary" size="sm" onClick={() => setIsModalOpen(true)}>
+                  <Plus size={15} /> {t('dashboard.add_word')}
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => navigate('/decks')}>
+                  <Layers size={15} /> {t('dashboard.decks_title', 'Curated Decks')}
+                </Button>
+              </div>
             </Card>
           ) : (
             stats.recentWords.map((word) => (

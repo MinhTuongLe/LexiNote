@@ -41,7 +41,7 @@ const Navbar: React.FC = () => {
   const navigate = useNavigate();
   const { user, isAuthenticated, refreshToken } = useSelector((state: RootState) => state.auth);
   const dispatch = useDispatch();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { showConfirm } = useCuteDialog();
   const [logoutServer] = useLogoutServerMutation();
   const [showDropdown, setShowDropdown] = useState(false);
@@ -128,6 +128,24 @@ const Navbar: React.FC = () => {
           )}
           
           <div className="navbar-actions">
+            {!isAuthenticated && (
+              <div className="navbar-lang-switch" role="group" aria-label="Language switcher">
+                <button
+                  type="button"
+                  className={`lang-pill-btn ${!i18n?.language?.startsWith('vi') ? 'active' : ''}`}
+                  onClick={() => void i18n?.changeLanguage('en')}
+                >
+                  EN
+                </button>
+                <button
+                  type="button"
+                  className={`lang-pill-btn ${i18n?.language?.startsWith('vi') ? 'active' : ''}`}
+                  onClick={() => void i18n?.changeLanguage('vi')}
+                >
+                  VI
+                </button>
+              </div>
+            )}
             {isAuthenticated && (
                <div className="user-profile" ref={dropdownRef}>
                 <button

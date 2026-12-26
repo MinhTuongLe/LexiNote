@@ -78,7 +78,7 @@ describe('AiExtractModal BYOK & source badge UX', () => {
     fireEvent.click(configureBtn);
 
     expect(onClose).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).toHaveBeenCalledWith('/settings');
+    expect(mockNavigate).toHaveBeenCalledWith('/settings?section=ai&from=ai-extract');
   });
 
   it('sends stored BYOK apiKey and model and renders Gemini AI source badge on success', async () => {

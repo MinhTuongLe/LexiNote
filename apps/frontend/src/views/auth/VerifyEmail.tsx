@@ -12,6 +12,7 @@ import Card from '../../components/Card';
 import { Mail, ArrowLeft, CheckCircle } from 'lucide-react';
 import './Auth.css';
 import { getApiErrorMessage } from '../../utils/errorUtils';
+import { checkHasSeenGuide } from '../../utils/authUtils';
 
 const VerifyEmail: React.FC = () => {
   const navigate = useNavigate();
@@ -60,7 +61,6 @@ const VerifyEmail: React.FC = () => {
     try {
       const result = await verifyEmail({ email: trimmedEmail, token }).unwrap();
       setVerifiedAuth(result);
-      showAlert(t('common.success'), t('auth.verify_success_desc'), 'success');
     } catch (error: unknown) {
       showAlert(t('common.error'), getApiErrorMessage(error, t('auth.invalid_reset_code', 'Invalid or expired code.')), 'error');
     }
@@ -85,6 +85,9 @@ const VerifyEmail: React.FC = () => {
   const handleContinueToDashboard = () => {
     if (verifiedAuth) {
       dispatch(setCredentials(verifiedAuth));
+      const nextRoute = checkHasSeenGuide(verifiedAuth.user) ? '/dashboard' : '/welcome';
+      navigate(nextRoute, { replace: true });
+      return;
     }
     navigate('/dashboard', { replace: true });
   };

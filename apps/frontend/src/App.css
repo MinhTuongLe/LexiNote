@@ -285,9 +285,9 @@
 }
 
 .tracker-day.future {
-  opacity: 0.4;
-  border: 1px dashed rgba(255, 255, 255, 0.5);
-  background: transparent;
+  opacity: 0.75;
+  border: 1.5px dashed rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .tracker-day.active.today {

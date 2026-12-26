@@ -1,16 +1,21 @@
 .word-form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
+}
+
+.word-form .required-star {
+  color: var(--danger);
+  font-weight: 800;
 }
 
 .word-form input, 
 .word-form textarea,
 .word-form .cute-select-trigger {
   width: 100%;
-  border: 3px solid var(--border);
+  border: 2.5px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 12px 16px;
+  padding: 9px 12px;
   background: var(--card-bg);
   color: var(--text);
   transition: all 0.2s;

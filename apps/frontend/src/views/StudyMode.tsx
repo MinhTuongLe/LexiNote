@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Card from '../components/Card';
 import Button from '../components/Button';
 import {
@@ -102,6 +102,7 @@ const StudyModeSession: React.FC<StudyModeSessionProps> = ({
   const [updateSRS] = useUpdateSRSMutation();
   const { showAlert } = useCuteDialog();
   const { t } = useTranslation();
+  const navigate = useNavigate();
 
   const clearPendingTimer = useCallback((options?: { flushAdvance?: boolean }) => {
     if (pendingTimerRef.current !== null) {
@@ -341,7 +342,17 @@ const StudyModeSession: React.FC<StudyModeSessionProps> = ({
       <div className="study-complete cute-card">
         <h2>{studyQueryMode === 'weak' ? t('study.no_weak_words', 'No weak words to practice right now! 🎉') : t('study.no_words_due')}</h2>
         <p>{t('study.empty_study_desc')}</p>
-        <Button onClick={onComplete}>{t('study.back_to_dashboard')}</Button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', justifyContent: 'center', marginTop: '8px' }}>
+          <Button variant="primary" onClick={() => navigate('/decks')}>
+            {t('dashboard.decks_title', 'Curated Decks')} ✨
+          </Button>
+          <Button variant="secondary" onClick={() => navigate('/library')}>
+            {t('dashboard.library', 'Library')}
+          </Button>
+          <Button variant="outline" onClick={onComplete}>
+            {t('study.back_to_dashboard')}
+          </Button>
+        </div>
       </div>
     );
   }

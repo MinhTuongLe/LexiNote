@@ -1,5 +1,6 @@
 {
   "title": "Cài đặt",
+  "page_subtitle": "Tùy chỉnh trải nghiệm học tập, Gemini API Key và tiện ích mở rộng",
   "word_types_manager": "Quản lý từ loại",
   "word_types_hint": "Thêm các danh mục riêng cho từ (Ví dụ: Từ lóng, Học thuật, Kỹ thuật).",
   "default_types": "Từ loại hệ thống",
@@ -59,6 +60,7 @@
   "ai_hide_key": "Ẩn API Key",
   "ai_save_key": "Lưu Key",
   "ai_clear_key": "Xóa Key",
+  "ai_return_to_extract": "Quay lại AI Extract",
   "ai_key_saved_msg": "Đã lưu Gemini API Key cục bộ trên trình duyệt ({{masked}}).",
   "ai_key_cleared_msg": "Đã xóa Gemini API Key cá nhân khỏi trình duyệt này.",
   "ai_key_invalid_error": "Vui lòng nhập Gemini API Key hợp lệ (tối thiểu 20 ký tự, không chứa khoảng trắng).",

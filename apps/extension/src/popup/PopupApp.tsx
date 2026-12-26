@@ -204,7 +204,7 @@ const PopupApp: React.FC = () => {
     if (res?.ok && res.data) {
       setState((prev) => ({ ...prev, settings: res.data! }));
       setSettingsDraft(res.data);
-      setSettingsNotice(s.settingsSaved);
+      setSettingsNotice(getPopupStrings(res.data.locale).settingsSaved);
     }
   };
 

@@ -67,7 +67,7 @@ const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
 
   const handleOpenSettings = () => {
     handleClose();
-    navigate('/settings');
+    navigate('/settings?section=ai&from=ai-extract');
   };
 
   const handleExtract = async () => {

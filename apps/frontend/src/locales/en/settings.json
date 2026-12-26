@@ -1,5 +1,6 @@
 {
   "title": "Settings",
+  "page_subtitle": "Customize study preferences, personal AI key, and tools",
   "word_types_manager": "Word Types Manager",
   "word_types_hint": "Add your own categories for words (e.g., Slang, Academic, Technical).",
   "default_types": "Default Types",
@@ -59,6 +60,7 @@
   "ai_hide_key": "Hide API key",
   "ai_save_key": "Save Key",
   "ai_clear_key": "Remove Key",
+  "ai_return_to_extract": "Return to AI Extract",
   "ai_key_saved_msg": "Gemini API key saved locally in your browser ({{masked}}).",
   "ai_key_cleared_msg": "Personal Gemini API key removed from this browser.",
   "ai_key_invalid_error": "Please enter a valid Gemini API key (at least 20 characters, no spaces).",

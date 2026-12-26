@@ -401,6 +401,14 @@
 }
 
 /* BYOK Gemini AI Settings */
+.settings-group-highlighted {
+  padding: 14px;
+  margin: -14px;
+  border-radius: var(--radius-md);
+  background: var(--primary-soft);
+  border: 2px dashed var(--primary);
+}
+
 .ai-status-pill {
   margin-left: auto;
   font-size: 0.75rem;

@@ -97,7 +97,9 @@ const WordForm: React.FC<WordFormProps> = ({
   return (
     <form className="word-form" onSubmit={handleSubmit}>
       <div className="form-group">
-        <label htmlFor={wordInputId}>{t('words.word')}</label>
+        <label htmlFor={wordInputId}>
+          {t('words.word')} <span className="required-star" aria-hidden="true">*</span>
+        </label>
         <input 
           id={wordInputId}
           type="text" 
@@ -113,7 +115,9 @@ const WordForm: React.FC<WordFormProps> = ({
       </div>
 
       <div className="form-group">
-        <label htmlFor={meaningInputId}>{t('words.meaning_vi')}</label>
+        <label htmlFor={meaningInputId}>
+          {t('words.meaning_vi')} <span className="required-star" aria-hidden="true">*</span>
+        </label>
         <input 
           id={meaningInputId}
           type="text" 
@@ -127,34 +131,19 @@ const WordForm: React.FC<WordFormProps> = ({
         />
       </div>
 
-      <div className="form-group">
-        <CuteSelect 
-          label={t('words.type')}
-          options={wordTypeOptions}
-          value={formData.type}
-          onChange={(val) => setFormData({ ...formData, type: val })}
-          disabled={isLoading}
-        />
-      </div>
-
-      <div className="form-group">
-        <label htmlFor={phoneticInputId}>{t('words.phonetic', 'Phonetic')}</label>
-        <input id={phoneticInputId} type="text" name="phonetic" maxLength={100} placeholder="/ˈwɜːrd/" value={formData.phonetic || ''} onChange={handleChange} disabled={isLoading} />
-      </div>
-
-      <div className="form-group">
-        <label htmlFor={audioUrlInputId}>{t('words.audio_url', 'Audio URL')}</label>
-        <input id={audioUrlInputId} type="url" name="audioUrl" maxLength={500} placeholder="https://..." value={formData.audioUrl || ''} onChange={handleChange} disabled={isLoading} />
-      </div>
-
       <div className="form-row">
         <div className="form-group">
-          <label htmlFor={synonymsInputId}>{t('words.synonyms', 'Synonyms')}</label>
-          <input id={synonymsInputId} type="text" maxLength={500} value={synonymsText} onChange={(event) => setSynonymsText(event.target.value)} placeholder={t('words.comma_separated', 'comma separated')} disabled={isLoading} />
+          <CuteSelect 
+            label={t('words.type')}
+            options={wordTypeOptions}
+            value={formData.type}
+            onChange={(val) => setFormData({ ...formData, type: val })}
+            disabled={isLoading}
+          />
         </div>
         <div className="form-group">
-          <label htmlFor={antonymsInputId}>{t('words.antonyms', 'Antonyms')}</label>
-          <input id={antonymsInputId} type="text" maxLength={500} value={antonymsText} onChange={(event) => setAntonymsText(event.target.value)} placeholder={t('words.comma_separated', 'comma separated')} disabled={isLoading} />
+          <label htmlFor={phoneticInputId}>{t('words.phonetic', 'Phonetic')}</label>
+          <input id={phoneticInputId} type="text" name="phonetic" maxLength={100} placeholder="/ˈwɜːrd/" value={formData.phonetic || ''} onChange={handleChange} disabled={isLoading} />
         </div>
       </div>
 
@@ -169,6 +158,22 @@ const WordForm: React.FC<WordFormProps> = ({
           onChange={handleChange}
           disabled={isLoading}
         />
+      </div>
+
+      <div className="form-row">
+        <div className="form-group">
+          <label htmlFor={synonymsInputId}>{t('words.synonyms', 'Synonyms')}</label>
+          <input id={synonymsInputId} type="text" maxLength={500} value={synonymsText} onChange={(event) => setSynonymsText(event.target.value)} placeholder={t('words.comma_separated', 'comma separated')} disabled={isLoading} />
+        </div>
+        <div className="form-group">
+          <label htmlFor={antonymsInputId}>{t('words.antonyms', 'Antonyms')}</label>
+          <input id={antonymsInputId} type="text" maxLength={500} value={antonymsText} onChange={(event) => setAntonymsText(event.target.value)} placeholder={t('words.comma_separated', 'comma separated')} disabled={isLoading} />
+        </div>
+      </div>
+
+      <div className="form-group">
+        <label htmlFor={audioUrlInputId}>{t('words.audio_url', 'Audio URL')}</label>
+        <input id={audioUrlInputId} type="url" name="audioUrl" maxLength={500} placeholder="https://..." value={formData.audioUrl || ''} onChange={handleChange} disabled={isLoading} />
       </div>
 
       {validationError && <p className="form-error" role="alert">{validationError}</p>}

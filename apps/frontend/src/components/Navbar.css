@@ -306,3 +306,30 @@
   background: #FFEAA7;
   color: #FF4757;
 }
+
+.navbar-lang-switch {
+  display: inline-flex;
+  align-items: center;
+  border: 2.5px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--card-bg);
+  box-shadow: 2px 2px 0 var(--border);
+}
+
+.lang-pill-btn {
+  padding: 5px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.lang-pill-btn.active {
+  background: var(--primary);
+  color: #33272A;
+}

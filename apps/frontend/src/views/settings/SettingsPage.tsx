@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Settings as SettingsIcon,
   Languages,
@@ -47,6 +47,10 @@ interface SettingsPageProps {
 const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const highlightAiSection = searchParams.get('section') === 'ai';
+  const fromAiExtract = searchParams.get('from') === 'ai-extract';
+  const aiSectionRef = useRef<HTMLDivElement | null>(null);
   const { data: settingsData, isLoading, isError, refetch } = useGetSettingsQuery();
   const [updateSettings] = useUpdateSettingsMutation();
   const { showAlert } = useCuteDialog();
@@ -77,6 +81,11 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
   useEffect(() => {
     updateSettingsRef.current = updateSettings;
   }, [updateSettings]);
+
+  useEffect(() => {
+    if (!highlightAiSection || isLoading) return;
+    aiSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [highlightAiSection, isLoading]);
 
   const displayedGoal = goalDraft ?? String(remoteMonthlyGoal);
 
@@ -217,7 +226,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
             <SettingsIcon size={40} />
           </div>
           <h2>{t('settings.title')}</h2>
-          <p>{t('profile.app_preferences')}</p>
+          <p>{t('settings.page_subtitle', 'Customize study preferences, personal AI key, and tools')}</p>
         </div>
 
         {isLoading ? (
@@ -326,7 +335,12 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
             <div className="settings-divider"></div>
 
             {/* BYOK Gemini AI Configuration */}
-            <div className="settings-group" data-testid="settings-ai-byok-section">
+            <div
+              ref={aiSectionRef}
+              id="settings-ai-byok"
+              className={`settings-group ${highlightAiSection ? 'settings-group-highlighted' : ''}`}
+              data-testid="settings-ai-byok-section"
+            >
               <div className="settings-header">
                 <KeyRound className="settings-icon" size={20} />
                 <h4>{t('settings.ai_settings_title', 'AI & Gemini API Key (BYOK)')}</h4>
@@ -416,6 +430,16 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                       >
                         <Trash2 size={15} />
                         {t('settings.ai_clear_key', 'Remove Key')}
+                      </Button>
+                    )}
+                    {fromAiExtract && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => navigate('/dashboard?open=ai-extract')}
+                      >
+                        <Sparkles size={15} />
+                        {t('settings.ai_return_to_extract', 'Return to AI Extract')}
                       </Button>
                     )}
                     <a
