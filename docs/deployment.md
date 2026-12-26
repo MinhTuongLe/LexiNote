@@ -15,17 +15,17 @@ Tài liệu này tổng hợp bản đồ hạ tầng production, biến môi tr
 | **Chrome Extension** | `apps/extension/` | Static `.zip` trên Vercel | `https://lexi-note.vercel.app/downloads/lexinote-extension.zip` | `main` | `npm` (`apps/extension/package-lock.json`) |
 
 > **Lưu ý quy ước lockfile:** Không tạo thêm `yarn.lock` trong `apps/backend/`, `apps/frontend/`, `apps/extension/`, và không tạo thêm `package-lock.json` trong `apps/dashboard/`.
-> **Lưu ý khi merge cấu trúc `apps/` vào `main`:** Cập nhật **Root Directory** trên Render (`backend` → `apps/backend`) và trên 2 project Vercel (`frontend` → `apps/frontend`, `dashboard` → `apps/dashboard`).
+> **Root Directory production hiện tại:** Render trỏ `apps/backend/`; Vercel Client Web trỏ `apps/frontend`; Vercel Admin Dashboard trỏ `apps/dashboard`.
 
 ---
 
 ## 2. Cấu hình Build & Start trên từng nền tảng
 
 ### Backend (Render)
-- **Root Directory:** `apps/backend`
-- **Build Command:** `npm install && npm run build:prod`
+- **Root Directory:** `apps/backend/`
+- **Build Command:** `npm install && npx prisma generate && npm run build:prod`
   - `build:prod` thực thi: `npx prisma migrate deploy && npx nest build`
-- **Start Command:** `npm run start:prod` (`node dist/main.js`)
+- **Start Command:** `node dist/main` (tương đương `npm run start:prod`)
 - **Lưu ý quan trọng về `NODE_ENV=production`:**
   - Trên Render, `NODE_ENV=production` được bật ngay từ bước `npm install`, khiến npm bỏ qua `devDependencies`.
   - Vì vậy các gói phục vụ build (`@nestjs/cli`, `typescript`, `prisma`, `@types/node`, `@types/bcryptjs`, `@types/nodemailer`, `@types/passport-jwt`, `@types/pg`) **phải nằm trong `dependencies`** của `apps/backend/package.json` — không được chuyển sang `devDependencies`.
@@ -67,20 +67,20 @@ Tài liệu này tổng hợp bản đồ hạ tầng production, biến môi tr
 ### Dashboard (`apps/dashboard/.env` & Vercel)
 - `VITE_API_URL`: URL API admin (local: `http://localhost:1337/api/v1/dashboard`, production: `https://lexinote-9dk0.onrender.com/api/v1/dashboard`).
 
-> **Ghi chú GitHub Actions (`.github/workflows/ci.yml`):** Khi merge nhánh `apps/` vào `main`, hãy cập nhật `working-directory` trong `.github/workflows/ci.yml` trực tiếp trên GitHub Web UI (do PAT mặc định không có scope `workflow`) để chạy `apps/backend` (`npm`), `apps/frontend` (`npm`), `apps/dashboard` (`yarn`) và `apps/extension` (`npm`).
+> **Ghi chú GitHub Actions (`.github/workflows/ci.yml`):** Workflow CI hiện chạy 4 job song song trên Node 22.x cho `apps/backend` (`npm`), `apps/frontend` (`npm`), `apps/dashboard` (`yarn`) và `apps/extension` (`npm` + `scripts/package-extension.mjs`). Khi cần chỉnh sửa `.github/workflows/ci.yml`, thực hiện trực tiếp trên GitHub Web UI (do PAT mặc định không có scope `workflow`).
 
 ---
 
 ## 4. Xử lý sự cố thường gặp (Troubleshooting)
 
 1. **Render build lỗi `npm error could not determine executable to run` tại `npx nest build`:**
-   - Kiểm tra xem `@nestjs/cli` hoặc `typescript` có bị chuyển nhầm sang `devDependencies` trong `backend/package.json` hay không (xem mục 2).
+   - Kiểm tra xem `@nestjs/cli` hoặc `typescript` có bị chuyển nhầm sang `devDependencies` trong `apps/backend/package.json` hay không (xem mục 2).
 2. **Request bị chặn CORS trên production:**
    - Kiểm tra `ALLOWED_ORIGINS` trên Render đã gồm đúng origin Vercel (không có dấu `/` ở cuối) và kiểm tra cờ `corsEnabled` trong bảng `SystemConfig` (có cache TTL 10 giây).
-   - Header `X-Refresh-Token` đã được whitelist trong `backend/src/main.ts` để phục vụ `GET /api/v1/client/auth/sessions`.
+   - Header `X-Refresh-Token` và `X-Gemini-Api-Key` đã được whitelist trong `apps/backend/src/main.ts` để phục vụ `GET /api/v1/client/auth/sessions` và BYOK AI Extract.
 3. **Frontend/Dashboard nhận `400 Bad Request` (`property ... should not exist`):**
-   - Do global `ValidationPipe` bật `forbidNonWhitelisted: true`. Kiểm tra DTO tương ứng ở `backend/` trước khi gửi thêm field mới từ UI.
+   - Do global `ValidationPipe` bật `forbidNonWhitelisted: true`. Kiểm tra DTO tương ứng ở `apps/backend/` trước khi gửi thêm field mới từ UI.
 4. **Prisma báo `FATAL: (ENOTFOUND) tenant/user ... not found` ở máy local:**
-   - `DATABASE_URL` trong `backend/.env` local đang trỏ tới project Supabase cũ đã bị xóa/tạm dừng; cập nhật lại `DATABASE_URL` / `DIRECT_URL` từ Supabase dashboard mới nhất (không commit `.env`).
+   - `DATABASE_URL` trong `apps/backend/.env` local đang trỏ tới project Supabase cũ đã bị xóa/tạm dừng; cập nhật lại `DATABASE_URL` / `DIRECT_URL` từ Supabase dashboard mới nhất (không commit `.env`).
 5. **Render Free Tier cold-start:**
    - Request đầu tiên sau thời gian nghỉ có thể mất 30–60 giây để khởi động lại container; kiểm tra sức khỏe bằng `GET https://lexinote-9dk0.onrender.com/api/v1/client`.

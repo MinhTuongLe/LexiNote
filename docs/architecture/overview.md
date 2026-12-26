@@ -38,18 +38,18 @@
   - Gửi mã OTP 6 chữ số qua Brevo HTTPS API (`BREVO_API_KEY`, `SENDER_EMAIL`), có fallback Nodemailer SMTP và console log (ẩn mã OTP).
   - Đổi email gồm 2 bước: `POST /auth/request-email-change` (xác minh mật khẩu hiện tại, gửi OTP tới email mới) → `POST /auth/confirm-email-change` (xác minh OTP, cập nhật email, cấp access token mới và thu hồi các phiên thiết bị khác).
   - Ở môi trường non-production (`NODE_ENV !== 'production'`), backend cho phép mã test `MASTER_VERIFY_CODE` (mặc định dev `123456`).
-- **Global Guards & Runtime Config (`backend/src/app.module.ts`, `dashboard/config/config.service.ts`):**
+- **Global Guards & Runtime Config (`apps/backend/src/app.module.ts`, `apps/backend/src/dashboard/config/config.service.ts`):**
   - `DashboardConfigService.getRuntimeFlags()` cache 10 giây, điều khiển trực tiếp `rateLimit` (`ThrottlerGuard`), `corsEnabled` (Fastify CORS), `isMaintenanceMode` (`SystemMaintenanceGuard`), `isRegistrationOpen` và `debugMode` (`Logger.overrideLogger`).
   - `SystemMaintenanceGuard`: Khi bật chế độ bảo trì trong `SystemConfig`, API client trả `503 Service Unavailable` và `frontend` bắt sự kiện `system-maintenance` để hiện modal thông báo.
 - **Validation & Serialization:**
   - `ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true })` → **mọi field thừa không khai báo trong DTO đều bị trả `400 Bad Request`**.
-  - `BigInt.prototype.toJSON` được patch ở `backend/src/main.ts` vì các mốc thời gian (`createdAt`, `updatedAt`, `nextReview`, `lastReviewed`) lưu dạng `BigInt` (epoch ms).
+  - `BigInt.prototype.toJSON` được patch ở `apps/backend/src/main.ts` vì các mốc thời gian (`createdAt`, `updatedAt`, `nextReview`, `lastReviewed`) lưu dạng `BigInt` (epoch ms).
 
 ---
 
 ## 3. Thuật toán Spaced Repetition (SRS — SM-2)
 
-Triển khai tại `backend/src/client/review/review.service.ts`:
+Triển khai tại `apps/backend/src/client/review/review.service.ts`:
 - Khi tạo hoặc import từ mới, hệ thống tự tạo bản ghi `Review` đến hạn ngay (`interval = 0`, `easeFactor = 2.5`, `repetitions = 0`).
 - Khi ôn tập (`POST /api/v1/client/reviews/update`), chất lượng ghi nhớ `quality` (`1` Hard, `3` Medium, `5` Easy):
   - `quality >= 3`: tăng cả `repetitions` (chuỗi đúng liên tiếp) và `correctCount` (tổng số lần đúng trọn đời), tính `interval` (`1` → `6` → `round(interval * easeFactor)`), cập nhật `easeFactor` (tối thiểu `1.3`).
@@ -62,7 +62,7 @@ Triển khai tại `backend/src/client/review/review.service.ts`:
 
 ---
 
-## 4. Prisma Data Models (`backend/prisma/schema.prisma`)
+## 4. Prisma Data Models (`apps/backend/prisma/schema.prisma`)
 
 | Model / Enum | Vai trò |
 | --- | --- |

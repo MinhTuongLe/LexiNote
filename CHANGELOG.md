@@ -24,6 +24,8 @@ _No unreleased changes yet._
 
 ### 🔧 Changed
 - **Monorepo Restructure (`apps/`)** — Reorganized `backend/`, `frontend/`, `dashboard/` into `apps/backend/`, `apps/frontend/`, `apps/dashboard/` alongside `apps/extension/`, updated `.github/dependabot.yml`, and synced all documentation across `README.md` and `docs/`.
+- **CI Workflow & Production Root Directories (`.github/workflows/ci.yml`, Vercel, Render)** — Updated Vercel (`apps/frontend`, `apps/dashboard`) and Render (`apps/backend/`) Root Directories and expanded GitHub Actions CI to 4 parallel Node 22.x jobs (`Backend`, `Client Web`, `Admin Dashboard`, `Chrome Extension` + `.zip` verification).
+- **Dependency Maintenance (`apps/backend/`, `apps/frontend/`, `apps/dashboard/`)** — Consolidated 8 safe minor/patch Dependabot updates (`prettier` `^3.10.3`, `vite` `^8.4.5`, `react-router-dom` `^7.18.8`, `tailwindcss` & `@tailwindcss/postcss` `^4.3.5`, `tailwind-merge` `^3.7.3`, `@vitejs/plugin-react` `^6.4.0`, `eslint-plugin-react-refresh` `^0.5.8`, `lucide-react` `^1.95.0`) and cleaned up the merged `feat/monorepo-chrome-extension` branch.
 
 ### 🐛 Fixed
 - **First-Time User UX & Accessibility (`apps/frontend/`)** — Fixed skipped `/welcome` onboarding and duplicate success modals on `/verify-email`, strengthened modal backdrop & opaque card contrast, replaced dead-end empty states on `/study`, `/match-game`, and `/dashboard` with direct Curated Decks/Library CTAs, fixed English Quiz/Listening distractor language leak to Vietnamese meanings, added pre-login `EN | VI` switcher in `Navbar`, fixed singular/plural word counts (`1 word`, `1 word due`), tightened `/register` and `WordForm` spacing with `*` required indicators, and improved future-day streak circle contrast.

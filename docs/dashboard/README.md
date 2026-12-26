@@ -56,6 +56,6 @@ apps/dashboard/src/
 
 ## 4. Lưu ý cho AI Agent
 
-- Khác với `frontend/` (dùng Plain CSS & `package-lock.json`), `dashboard/` dùng **Tailwind CSS 4 + shadcn/Base UI + RTK Query + `yarn.lock`** và toàn bộ giao diện quản trị sử dụng tiếng Anh.
-- `dashboard/tsconfig.app.json` bật `"strict": true`; `ProtectedRoute` giữ phiên khi gặp lỗi mạng/5xx tạm thời và kiểm tra nghiêm ngặt `role === 'ADMIN'`.
+- Khác với `apps/frontend/` (dùng Plain CSS & `package-lock.json`), `apps/dashboard/` dùng **Tailwind CSS 4 + shadcn/Base UI + RTK Query + `yarn.lock`** và toàn bộ giao diện quản trị sử dụng tiếng Anh.
+- `apps/dashboard/tsconfig.app.json` bật `"strict": true`; `ProtectedRoute` giữ phiên khi gặp lỗi mạng/5xx tạm thời và kiểm tra nghiêm ngặt `role === 'ADMIN'`.
 - **Danh sách lỗi & cải thiện:** Xem quy ước và trạng thái backlog tại [`docs/bugs/README.md`](../bugs/README.md) (toàn bộ backlog đợt 2 đã hoàn tất).
