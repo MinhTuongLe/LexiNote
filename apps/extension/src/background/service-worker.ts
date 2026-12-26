@@ -236,6 +236,10 @@ async function handleMessage(message: ExtensionMessage): Promise<unknown> {
             await setStoredAuth(refreshed);
           },
         );
+        const cached = await getCachedDueMeta();
+        const nextDue = cached.dueCount + 1;
+        await setCachedDueMeta(nextDue);
+        await updateBadge(nextDue);
         return { ok: true, data: created, queued: false };
       } catch (error) {
         if (error instanceof ApiHttpError && error.status === 409) {
@@ -267,6 +271,12 @@ async function handleMessage(message: ExtensionMessage): Promise<unknown> {
           await setStoredAuth(refreshed);
         },
       );
+      if (res.imported > 0) {
+        const cached = await getCachedDueMeta();
+        const nextDue = cached.dueCount + res.imported;
+        await setCachedDueMeta(nextDue);
+        await updateBadge(nextDue);
+      }
       return { ok: true, data: res };
     }
 

@@ -233,6 +233,30 @@ interface FreeDictEntry {
   }>;
 }
 
+export async function translateEnToVi(text: string): Promise<string> {
+  const clean = text.trim();
+  if (!clean || clean.length > 200) return '';
+  try {
+    const response = await fetch(
+      `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean)}&langpair=en|vi`,
+      { signal: AbortSignal.timeout(4500) },
+    );
+    if (!response.ok) return '';
+    const data = (await response.json()) as {
+      responseStatus?: number;
+      responseData?: { translatedText?: string };
+    };
+    if (data.responseStatus !== 200) return '';
+    const translated = (data.responseData?.translatedText || '').trim();
+    if (!translated || translated.toLowerCase() === clean.toLowerCase()) return '';
+    // Ignore MyMemory quota warning strings if ever returned
+    if (/MYMEMORY WARNING/i.test(translated)) return '';
+    return translated;
+  } catch {
+    return '';
+  }
+}
+
 export async function lookupFreeDictionary(word: string): Promise<LookupResult> {
   const cleanWord = word.trim();
   const fallback: LookupResult = {
@@ -244,40 +268,50 @@ export async function lookupFreeDictionary(word: string): Promise<LookupResult> 
     meaningViSuggestion: '',
   };
 
-  if (!cleanWord || cleanWord.split(/\s+/).length > 2) {
+  if (!cleanWord) {
     return fallback;
   }
 
-  try {
-    const response = await fetch(
-      `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(cleanWord.toLowerCase())}`,
-      { signal: AbortSignal.timeout(4500) },
-    );
-    if (!response.ok) return fallback;
-    const entries = (await response.json()) as FreeDictEntry[];
-    const first = entries?.[0];
-    if (!first) return fallback;
+  const dictPromise =
+    cleanWord.split(/\s+/).length <= 2
+      ? fetch(
+          `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(cleanWord.toLowerCase())}`,
+          { signal: AbortSignal.timeout(4500) },
+        )
+          .then(async (response) => {
+            if (!response.ok) return null;
+            const entries = (await response.json()) as FreeDictEntry[];
+            return entries?.[0] ?? null;
+          })
+          .catch(() => null)
+      : Promise.resolve(null);
 
-    const phonetic =
-      first.phonetic ||
-      first.phonetics?.find((p) => p.text)?.text ||
-      '';
-    const audioUrl =
-      first.phonetics?.find((p) => p.audio && p.audio.startsWith('http'))?.audio ||
-      '';
-    const firstMeaning = first.meanings?.[0];
-    const type = normalizeWordType(firstMeaning?.partOfSpeech);
-    const definitionEn = firstMeaning?.definitions?.[0]?.definition || '';
+  const [first, meaningViSuggestion] = await Promise.all([
+    dictPromise,
+    translateEnToVi(cleanWord),
+  ]);
 
-    return {
-      word: cleanWord,
-      phonetic,
-      type,
-      audioUrl,
-      definitionEn,
-      meaningViSuggestion: '',
-    };
-  } catch {
-    return fallback;
+  if (!first) {
+    return { ...fallback, meaningViSuggestion };
   }
+
+  const phonetic =
+    first.phonetic ||
+    first.phonetics?.find((p) => p.text)?.text ||
+    '';
+  const audioUrl =
+    first.phonetics?.find((p) => p.audio && p.audio.startsWith('http'))?.audio ||
+    '';
+  const firstMeaning = first.meanings?.[0];
+  const type = normalizeWordType(firstMeaning?.partOfSpeech);
+  const definitionEn = firstMeaning?.definitions?.[0]?.definition || '';
+
+  return {
+    word: cleanWord,
+    phonetic,
+    type,
+    audioUrl,
+    definitionEn,
+    meaningViSuggestion,
+  };
 }

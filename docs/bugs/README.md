@@ -6,7 +6,11 @@ Thư mục này lưu toàn bộ danh sách lỗi, thiếu sót API mapping, vấ
 
 ## Danh sách file backlog hiện có
 
-> **Hiện không có mục backlog/lỗi nào đang mở.** Toàn bộ báo cáo rà soát, backlog đợt 1 & đợt 2 (`dashboard-backlog.md`, `backend-backlog.md`, `frontend-functionality-audit.md`, `frontend-e2e-bug-report.md`, `dashboard-e2e-bug-report.md`) và tính năng BYOK Gemini API Key (`frontend-backlog.md`) đều đã hoàn thành 100%, kiểm chứng và được dọn gọn khỏi repo để tránh nhiễu ngữ cảnh.
+| File | Phạm vi | Mô tả |
+| --- | --- | --- |
+| [frontend-backlog.md](frontend-backlog.md) | `apps/frontend/` · `apps/extension/` ↔ `apps/backend/src/client/` | Hạng mục tính năng mới: mở rộng Multi-Provider BYOK (OpenAI, Groq, OpenRouter ngoài Gemini). |
+
+> Toàn bộ báo cáo rà soát, backlog đợt 1 & đợt 2 (`dashboard-backlog.md`, `backend-backlog.md`, `frontend-functionality-audit.md`, `frontend-e2e-bug-report.md`, `dashboard-e2e-bug-report.md`) và tính năng BYOK Gemini API Key trước đó đều đã hoàn thành 100%, kiểm chứng và được dọn gọn khỏi repo để tránh nhiễu ngữ cảnh.
 
 ---
 

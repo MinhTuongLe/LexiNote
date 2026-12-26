@@ -372,7 +372,8 @@ async function openSaveCard(
 
   let audioUrl = '';
 
-  // Auto-lookup phonetic, POS, and English definition from Free Dictionary API
+  // Auto-lookup phonetic, POS, English definition, and Vietnamese translation
+  meaningInput.placeholder = 'Translating...';
   try {
     const lookupRes = (await chrome.runtime.sendMessage({
       type: 'LOOKUP_WORD',
@@ -387,9 +388,14 @@ async function openSaveCard(
         dictHint.style.display = 'block';
         dictHint.textContent = `EN: ${lookupRes.data.definitionEn}`;
       }
+      if (lookupRes.data.meaningViSuggestion && !meaningInput.value.trim()) {
+        meaningInput.value = lookupRes.data.meaningViSuggestion;
+      }
     }
   } catch {
     // Non-blocking lookup
+  } finally {
+    meaningInput.placeholder = 'Enter Vietnamese meaning...';
   }
 
   saveBtn.addEventListener('click', async () => {

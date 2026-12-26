@@ -27,7 +27,7 @@
   │   │   ├── PopupApp.spec.tsx
   │   │   └── i18n.ts
   │   └── shared/
-  │       ├── apiClient.ts         # HTTP client + auto 401 refresh + Free Dictionary API + BYOK X-Gemini-Api-Key
+  │       ├── apiClient.ts         # HTTP client + auto 401 refresh + Free Dictionary API + auto dịch EN→VI (MyMemory) + BYOK X-Gemini-Api-Key
   │       ├── storage.ts           # chrome.storage.local wrappers + pending word queue (chống cold-start Render)
   │       ├── textUtils.ts         # classifySelection, extractContextSentence, normalizeWordType
   │       ├── constants.ts

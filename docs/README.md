@@ -25,7 +25,8 @@ docs/
 ├── extension/
 │   └── README.md                        # Chi tiết Chrome Extension MV3 (apps/extension/)
 ├── bugs/
-│   └── README.md                        # Quy ước log bug, độ ưu tiên (P0-P3) & quy trình dọn task (hiện không có task mở)
+│   ├── README.md                        # Quy ước log bug, độ ưu tiên (P0-P3) & quy trình dọn task
+│   └── frontend-backlog.md              # Backlog tính năng mới (Multi-Provider BYOK)
 └── postman/
     ├── README.md                        # Hướng dẫn import & test API qua Postman
     └── LexiNote.postman_collection.json # Collection đầy đủ Client + Dashboard APIs

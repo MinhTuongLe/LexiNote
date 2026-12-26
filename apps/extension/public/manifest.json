@@ -12,6 +12,7 @@
   "host_permissions": [
     "https://lexinote-9dk0.onrender.com/*",
     "https://api.dictionaryapi.dev/*",
+    "https://api.mymemory.translated.net/*",
     "http://localhost:1337/*",
     "http://127.0.0.1:1337/*"
   ],

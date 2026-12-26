@@ -92,33 +92,49 @@ describe('extension apiClient', () => {
     });
   });
 
-  it('parses Free Dictionary API results gracefully and falls back on errors', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
-      ok: true,
-      json: async () => [
-        {
-          word: 'resilience',
-          phonetic: '/rɪˈzɪl.jəns/',
-          phonetics: [{ audio: 'https://audio.example/resilience.mp3' }],
-          meanings: [
+  it('parses Free Dictionary API and EN->VI translation gracefully and falls back on errors', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('dictionaryapi.dev')) {
+        return {
+          ok: true,
+          json: async () => [
             {
-              partOfSpeech: 'noun',
-              definitions: [{ definition: 'The capacity to recover quickly from difficulties.' }],
+              word: 'resilience',
+              phonetic: '/rɪˈzɪl.jəns/',
+              phonetics: [{ audio: 'https://audio.example/resilience.mp3' }],
+              meanings: [
+                {
+                  partOfSpeech: 'noun',
+                  definitions: [
+                    { definition: 'The capacity to recover quickly from difficulties.' },
+                  ],
+                },
+              ],
             },
           ],
-        },
-      ],
-    } as Response);
+        } as Response;
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          responseStatus: 200,
+          responseData: { translatedText: 'khả năng phục hồi' },
+        }),
+      } as Response;
+    });
 
     const result = await lookupFreeDictionary('resilience');
     expect(result.phonetic).toBe('/rɪˈzɪl.jəns/');
     expect(result.type).toBe('noun');
     expect(result.audioUrl).toBe('https://audio.example/resilience.mp3');
     expect(result.definitionEn).toContain('capacity to recover');
+    expect(result.meaningViSuggestion).toBe('khả năng phục hồi');
 
-    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('network'));
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('network'));
     const fallback = await lookupFreeDictionary('unknownword');
     expect(fallback.word).toBe('unknownword');
     expect(fallback.type).toBe('other');
+    expect(fallback.meaningViSuggestion).toBe('');
   });
 });
