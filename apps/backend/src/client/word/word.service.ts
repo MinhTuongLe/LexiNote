@@ -35,10 +35,7 @@ export interface ExtractedWordItem {
 }
 
 export type AiExtractFallbackReason =
-  | 'invalid_key'
-  | 'rate_limited'
-  | 'provider_error'
-  | 'empty_response';
+  'invalid_key' | 'rate_limited' | 'provider_error' | 'empty_response';
 
 export interface ExtractVocabularyOptions {
   apiKey?: string;
