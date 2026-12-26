@@ -1,8 +1,7 @@
 version: 2
 updates:
-  # Enable version updates for npm
   - package-ecosystem: "npm"
-    directory: "/backend"
+    directory: "/apps/backend"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -12,7 +11,7 @@ updates:
       prefix: "chore(backend)"
 
   - package-ecosystem: "npm"
-    directory: "/frontend"
+    directory: "/apps/frontend"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -21,7 +20,26 @@ updates:
     commit-message:
       prefix: "chore(frontend)"
 
-  # Enable version updates for github-actions
+  - package-ecosystem: "npm"
+    directory: "/apps/dashboard"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Ho_Chi_Minh"
+    commit-message:
+      prefix: "chore(dashboard)"
+
+  - package-ecosystem: "npm"
+    directory: "/apps/extension"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Ho_Chi_Minh"
+    commit-message:
+      prefix: "chore(extension)"
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

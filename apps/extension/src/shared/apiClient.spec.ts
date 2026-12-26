@@ -1,0 +1,124 @@
+import { describe, expect, it, vi, afterEach } from 'vitest';
+import {
+  aiExtractRequest,
+  authedRequest,
+  lookupFreeDictionary,
+} from './apiClient';
+import type { ExtensionAuthState } from './types';
+
+describe('extension apiClient', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const auth: ExtensionAuthState = {
+    token: 'expired-token',
+    refreshToken: 'valid-refresh',
+    user: { id: 1, email: 'test@lexinote.app', fullName: 'Tester' },
+  };
+
+  it('refreshes tokens automatically on 401 and retries original request', async () => {
+    const onRefreshed = vi.fn().mockResolvedValue(undefined);
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+        json: async () => ({ message: 'Unauthorized' }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          token: 'fresh-token',
+          refreshToken: 'fresh-refresh',
+          user: auth.user,
+        }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => [{ id: 10 }],
+      } as Response);
+
+    const data = await authedRequest<Array<{ id: number }>>(
+      'http://localhost:1337/api/v1/client',
+      auth,
+      '/reviews/due',
+      { method: 'GET' },
+      onRefreshed,
+    );
+
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+    expect(onRefreshed).toHaveBeenCalledWith(
+      expect.objectContaining({ token: 'fresh-token', refreshToken: 'fresh-refresh' }),
+    );
+    expect(data).toEqual([{ id: 10 }]);
+  });
+
+  it('sends BYOK X-Gemini-Api-Key header and model on aiExtractRequest', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({
+        success: true,
+        source: 'gemini',
+        keySource: 'user',
+        model: 'gemini-2.5-flash-lite',
+        words: [],
+      }),
+    } as Response);
+
+    const res = await aiExtractRequest(
+      'http://localhost:1337/api/v1/client',
+      { ...auth, token: 'live-token' },
+      {
+        text: 'Resilience helps learners recover quickly from setbacks.',
+        maxWords: 5,
+        geminiApiKey: 'AIzaSyExtKey12345678901234567890',
+        geminiModel: 'gemini-2.5-flash-lite',
+      },
+    );
+
+    expect(res.source).toBe('gemini');
+    const [, init] = fetchSpy.mock.calls[0];
+    const headers = init?.headers as Headers;
+    expect(headers.get('X-Gemini-Api-Key')).toBe('AIzaSyExtKey12345678901234567890');
+    expect(headers.get('Authorization')).toBe('Bearer live-token');
+    expect(JSON.parse(String(init?.body))).toEqual({
+      text: 'Resilience helps learners recover quickly from setbacks.',
+      maxWords: 5,
+      model: 'gemini-2.5-flash-lite',
+    });
+  });
+
+  it('parses Free Dictionary API results gracefully and falls back on errors', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => [
+        {
+          word: 'resilience',
+          phonetic: '/rɪˈzɪl.jəns/',
+          phonetics: [{ audio: 'https://audio.example/resilience.mp3' }],
+          meanings: [
+            {
+              partOfSpeech: 'noun',
+              definitions: [{ definition: 'The capacity to recover quickly from difficulties.' }],
+            },
+          ],
+        },
+      ],
+    } as Response);
+
+    const result = await lookupFreeDictionary('resilience');
+    expect(result.phonetic).toBe('/rɪˈzɪl.jəns/');
+    expect(result.type).toBe('noun');
+    expect(result.audioUrl).toBe('https://audio.example/resilience.mp3');
+    expect(result.definitionEn).toContain('capacity to recover');
+
+    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('network'));
+    const fallback = await lookupFreeDictionary('unknownword');
+    expect(fallback.word).toBe('unknownword');
+    expect(fallback.type).toBe('other');
+  });
+});

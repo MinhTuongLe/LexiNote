@@ -1,4 +1,4 @@
-# Backend — NestJS + Fastify + Prisma API (`backend/`)
+# Backend — NestJS + Fastify + Prisma API (`apps/backend/`)
 
 > Máy chủ REST API phục vụ đồng thời cả **Client Web** (`/api/v1/client`) và **Admin Dashboard** (`/api/v1/dashboard`).  
 > **URL Local:** `http://localhost:1337` · **Swagger Docs:** `http://localhost:1337/api/docs`
@@ -16,9 +16,9 @@
 
 ---
 
-## 2. Cấu trúc thư mục & Modules (`backend/src/`)
+## 2. Cấu trúc thư mục & Modules (`apps/backend/src/`)
 
-Định tuyến được đăng ký qua `RouterModule.register(...)` trong `backend/src/app.module.ts` dưới global prefix `/api`:
+Định tuyến được đăng ký qua `RouterModule.register(...)` trong `apps/backend/src/app.module.ts` dưới global prefix `/api`:
 
 ### A. Client API (`/api/v1/client/*`)
 | Module | Prefix | Endpoints chính |
@@ -52,7 +52,7 @@ Yêu cầu đăng nhập admin (`role = ADMIN`):
    - `BulkImportWordsDto` & `BulkDeleteWordsDto`: `@ArrayMaxSize(100)`.
    - `WordQueryDto`: `limit` tối đa `200`, mặc định `20`.
    - `ReviewService.getDueWords`: giới hạn `take: 100` để tránh tràn RAM.
-5. **CORS & Runtime Flags:** `backend/src/main.ts` kiểm soát `ALLOWED_ORIGINS` động theo `DashboardConfigService.getRuntimeFlags()` (TTL 10s); đã bật `GET, HEAD, PUT, POST, PATCH, DELETE, OPTIONS` và các header `Content-Type`, `Authorization`, `Accept`, `Accept-Language`, `X-Refresh-Token`, `X-Gemini-Api-Key`. Cờ `debugMode` điều khiển trực tiếp `Logger.overrideLogger(...)`.
-6. **An toàn DB Live:** File `backend/.env` local có thể trỏ trực tiếp Supabase live. Không chạy các lệnh reset/wipe DB; ưu tiên đọc schema tại `backend/prisma/schema.prisma`.
-7. **Knowledge Graph:** Có sẵn tại `backend/graphify-out/`. Chạy `npm run graphify:update` (hoặc `graphify update .`) sau khi sửa mã nguồn backend nếu môi trường có cài `graphify`.
+5. **CORS & Runtime Flags:** `apps/backend/src/main.ts` (sử dụng `src/common/utils/cors.util.ts`) kiểm soát `ALLOWED_ORIGINS` động theo `DashboardConfigService.getRuntimeFlags()` (TTL 10s), hỗ trợ thêm origin `chrome-extension://<32-char a-p id>` qua `ALLOW_CHROME_EXTENSIONS` / `ALLOWED_EXTENSION_IDS`, và đã whitelist đầy đủ các header `Content-Type`, `Authorization`, `Accept`, `Accept-Language`, `X-Refresh-Token`, `X-Gemini-Api-Key`. Cờ `debugMode` điều khiển trực tiếp `Logger.overrideLogger(...)`.
+6. **An toàn DB Live:** File `apps/backend/.env` local có thể trỏ trực tiếp Supabase live. Không chạy các lệnh reset/wipe DB; ưu tiên đọc schema tại `apps/backend/prisma/schema.prisma`.
+7. **Knowledge Graph:** Có sẵn tại `apps/backend/graphify-out/`. Chạy `npm run graphify:update` (hoặc `graphify update .`) sau khi sửa mã nguồn backend nếu môi trường có cài `graphify`.
 8. **Danh sách lỗi & cải thiện:** Xem quy ước và trạng thái backlog tại [`docs/bugs/README.md`](../bugs/README.md) (toàn bộ backlog hiện tại đã hoàn tất).

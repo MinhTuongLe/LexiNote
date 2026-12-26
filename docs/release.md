@@ -32,18 +32,13 @@ Tài liệu này mô tả **quy trình release chuẩn** của monorepo **LexiNo
 4. **Cảnh báo GitHub PAT (`workflow` scope):**
    - PAT mặc định trên máy dev thường **không có scope `workflow`**. Mọi commit sửa file trong `.github/workflows/*` sẽ bị GitHub từ chối push (`refusing to allow a Personal Access Token to create or update workflow ... without workflow scope`).
    - Nếu cần cập nhật `.github/workflows/ci.yml`, thực hiện trực tiếp trên **GitHub Web UI** hoặc dùng token/SSH có quyền `workflow` — **không trộn sửa `.github/workflows/*` vào commit release thường**.
-5. **Chạy đủ Quality Gate cho cả 3 package:**
+5. **Chạy đủ Quality Gate cho cả 4 package (`apps/*`):**
    ```bash
-   # Backend
-   npm --prefix backend run lint:check && npm --prefix backend test && npm --prefix backend run test:e2e && npm --prefix backend run build
-
-   # Dashboard (dùng yarn.lock)
-   npm --prefix dashboard run lint && npm --prefix dashboard test -- --run && npm --prefix dashboard run build
-
-   # Frontend (dùng package-lock.json)
-   npm --prefix frontend run lint && npm --prefix frontend test -- --run && npm --prefix frontend run build
+   # Từ thư mục gốc monorepo:
+   npm run lint:all && npm run test:all && npm run build:all
    ```
-   - Nếu có thay đổi UI ở `frontend/` hoặc `dashboard/`, phải verify trực tiếp trên trình duyệt (0 console error, 0 network error, 0 horizontal overflow trên desktop `1280×800` & mobile `390×844`).
+   - Khi có thay đổi ở `apps/extension/`, `npm run build:extension` sẽ tự đóng gói lại `apps/frontend/public/downloads/lexinote-extension.zip` trước khi build frontend.
+   - Nếu có thay đổi UI ở `apps/frontend/` hoặc `apps/dashboard/`, phải verify trực tiếp trên trình duyệt (0 console error, 0 network error, 0 horizontal overflow trên desktop `1280×800` & mobile `390×844`).
 
 ---
 

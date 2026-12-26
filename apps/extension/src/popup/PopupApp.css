@@ -1,0 +1,346 @@
+:root {
+  --ext-primary: #FF8BA7;
+  --ext-secondary: #FFD3B6;
+  --ext-accent: #A8E6CF;
+  --ext-danger: #E11D48;
+  --ext-bg: #FFF9F0;
+  --ext-card: #FFFFFF;
+  --ext-text: #33272A;
+  --ext-muted: #594A4E;
+  --ext-border: #33272A;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  width: 360px;
+  min-height: 440px;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--ext-bg);
+  color: var(--ext-text);
+}
+
+.ext-root {
+  min-height: 440px;
+  background: var(--ext-bg);
+  color: var(--ext-text);
+  display: flex;
+  flex-direction: column;
+}
+
+.ext-root.dark {
+  --ext-bg: #1C1924;
+  --ext-card: #262231;
+  --ext-text: #F7F2FA;
+  --ext-muted: #B8AEC4;
+  --ext-border: #554C66;
+  --ext-accent: #3B8F74;
+  --ext-secondary: #7C5243;
+}
+
+.ext-loading {
+  padding: 40px 16px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.ext-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  background: var(--ext-card);
+  border-bottom: 3px solid var(--ext-border);
+}
+
+.ext-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ext-brand-icon {
+  color: var(--ext-primary);
+}
+
+.ext-brand h1 {
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.ext-brand p {
+  font-size: 0.72rem;
+  color: var(--ext-muted);
+}
+
+.ext-header-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.ext-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 2px solid var(--ext-border);
+  background: var(--ext-bg);
+  color: var(--ext-text);
+  cursor: pointer;
+}
+
+.ext-user-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  background: var(--ext-secondary);
+  border-bottom: 2px solid var(--ext-border);
+  font-size: 0.8rem;
+}
+
+.ext-user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ext-due-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ext-card);
+  border: 2px solid var(--ext-border);
+}
+
+.ext-queue-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 14px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--ext-accent);
+  border-bottom: 2px solid var(--ext-border);
+}
+
+.ext-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: none;
+  color: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ext-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 10px 14px 4px;
+}
+
+.ext-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 6px;
+  border-radius: 10px;
+  border: 2px solid var(--ext-border);
+  background: var(--ext-card);
+  color: var(--ext-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ext-tab.active {
+  background: var(--ext-primary);
+  color: #33272A;
+  box-shadow: 2px 2px 0 var(--ext-border);
+}
+
+.ext-body {
+  padding: 12px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+
+.ext-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ext-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ext-field label {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--ext-muted);
+}
+
+.ext-field input,
+.ext-field select,
+.ext-field textarea {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 2px solid var(--ext-border);
+  background: var(--ext-card);
+  color: var(--ext-text);
+  font-family: inherit;
+  font-size: 0.85rem;
+}
+
+.ext-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  align-items: end;
+}
+
+.ext-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ext-checkbox-row.compact {
+  padding-bottom: 8px;
+}
+
+.ext-btn {
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 2.5px solid var(--ext-border);
+  font-weight: 800;
+  font-size: 0.84rem;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--ext-border);
+}
+
+.ext-btn.primary {
+  background: var(--ext-primary);
+  color: #33272A;
+}
+
+.ext-btn.secondary {
+  background: var(--ext-accent);
+  color: var(--ext-text);
+}
+
+.ext-btn.danger {
+  background: rgba(225, 29, 72, 0.16);
+  color: var(--ext-danger);
+  border-color: var(--ext-danger);
+}
+
+.ext-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ext-alert {
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 2px solid var(--ext-border);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.ext-alert.ok {
+  background: var(--ext-accent);
+}
+
+.ext-alert.err {
+  background: rgba(225, 29, 72, 0.12);
+  border-color: var(--ext-danger);
+  color: var(--ext-danger);
+}
+
+.ext-sync-card {
+  padding: 12px;
+  border-radius: 12px;
+  border: 2px dashed var(--ext-border);
+  background: var(--ext-card);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: center;
+  font-size: 0.8rem;
+}
+
+.ext-review-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ext-empty-card,
+.ext-flashcard {
+  padding: 18px 14px;
+  border-radius: 14px;
+  border: 3px solid var(--ext-border);
+  background: var(--ext-card);
+  box-shadow: 4px 4px 0 var(--ext-border);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ext-card-word {
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+.ext-card-phonetic {
+  font-family: monospace;
+  font-size: 0.85rem;
+  color: var(--ext-muted);
+}
+
+.ext-card-meaning {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--ext-primary);
+}
+
+.ext-card-example {
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--ext-muted);
+}
+
+.ext-rate-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.ext-muted {
+  text-align: center;
+  color: var(--ext-muted);
+  padding: 20px 0;
+}
