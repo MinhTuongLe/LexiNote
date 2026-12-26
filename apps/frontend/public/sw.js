@@ -94,3 +94,64 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+// Web Push (VAPID) handler — always display a visible notification to satisfy iOS Safari PWA rules
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: 'LexiNote',
+    body: 'Time to review your vocabulary flashcards!',
+    url: '/study',
+    tag: 'lexinote-notification',
+    icon: '/icons/pwa-192x192.png',
+    badge: '/icons/pwa-192x192.png',
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      if (parsed && typeof parsed === 'object') {
+        payload = { ...payload, ...parsed };
+      }
+    } catch {
+      const text = event.data.text();
+      if (text) payload.body = text;
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: payload.icon,
+      badge: payload.badge,
+      tag: payload.tag,
+      renotify: true,
+      data: {
+        url: payload.url || '/study',
+        notificationId: payload.notificationId,
+      },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetPath =
+    (event.notification.data && event.notification.data.url) || '/study';
+  const targetUrl = new URL(targetPath, self.location.origin).href;
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((clientList) => {
+        for (const client of clientList) {
+          if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+            if ('navigate' in client) {
+              return client.navigate(targetUrl).then(() => client.focus());
+            }
+            return client.focus();
+          }
+        }
+        return self.clients.openWindow(targetUrl);
+      }),
+  );
+});

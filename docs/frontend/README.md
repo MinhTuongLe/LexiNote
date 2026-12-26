@@ -10,7 +10,7 @@
 - **Core:** React 19, TypeScript `~5.9.3`, Vite 8
 - **Routing:** `react-router-dom@^7.14.0`
 - **State & Data Fetching:** Redux Toolkit (`authSlice`) + RTK Query (`apiSlice`)
-- **i18n:** `i18next` + `react-i18next` + `i18next-browser-languagedetector` (2 ngôn ngữ: `en`, `vi`, 14 namespaces)
+- **i18n:** `i18next` + `react-i18next` + `i18next-browser-languagedetector` (2 ngôn ngữ: `en`, `vi`, 15 namespaces)
 - **UI & Animation:** Plain CSS với CSS custom properties (`index.css`), `lucide-react`
 - **Import/Export:** `read-excel-file` + `write-excel-file` (`.xlsx` nạp động qua `src/utils/wordSpreadsheet.ts`), CSV/TSV/TXT & Quizlet/Anki paste import
 - **PWA:** Native zero-dependency Web App Manifest (`public/manifest.webmanifest`), Service Worker (`public/sw.js`), bộ icon `180/192/512px` và `src/utils/pwa.ts`
@@ -45,6 +45,7 @@ apps/frontend/src/
 │   ├── errorUtils.ts            # getApiErrorMessage / getApiErrorPayload
 │   ├── extensionUtils.ts        # Nhận diện Chromium desktop, zero-FOB extension detection & đồng bộ 1 chạm
 │   ├── pwa.ts                   # Đăng ký Service Worker & lắng nghe beforeinstallprompt (PWA)
+│   ├── pushNotifications.ts     # W3C Web Push (VAPID) subscribe/unsubscribe & phát hiện tên thiết bị/múi giờ
 │   ├── serverWake.ts            # Theo dõi cold-start Render cho ServerWakeBanner
 │   ├── speech.ts                # Web Speech API (TTS) speakText
 │   ├── time.ts                  # formatTimeSpent
@@ -82,7 +83,7 @@ apps/frontend/src/
   - `/study` — Ôn tập SRS 4 chế độ (hỗ trợ `?mode=weak` và `?wordId=<id>`)
   - `/match-game` — Minigame ghép từ
   - `/stats` và các trang chi tiết: `/stats/activity`, `/stats/performance`, `/stats/mastery`, `/stats/focus`, `/stats/types`
-  - `/profile`, `/settings`, `/settings/language`
+  - `/profile`, `/settings`, `/settings/language`, `/notifications`
 
 ---
 

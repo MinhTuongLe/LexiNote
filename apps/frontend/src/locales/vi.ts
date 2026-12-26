@@ -12,6 +12,7 @@ import settings from './vi/settings.json';
 import welcome from './vi/welcome.json';
 import decks from './vi/decks.json';
 import ai_extract from './vi/ai_extract.json';
+import notifications from './vi/notifications.json';
 
 const vi = {
   common,
@@ -27,7 +28,8 @@ const vi = {
   words,
   settings,
   decks,
-  ai_extract
+  ai_extract,
+  notifications
 };
 
 export default vi;

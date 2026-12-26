@@ -20,6 +20,7 @@ import { ModerationModule } from './dashboard/moderation/moderation.module';
 import { AchievementModule } from './client/achievement/achievement.module';
 import { GameModule } from './client/game/game.module';
 import { DeckModule } from './client/deck/deck.module';
+import { NotificationModule } from './client/notification/notification.module';
 import { DeckAdminModule } from './dashboard/decks/deck-admin.module';
 import { SystemMaintenanceGuard } from './common/guards/system-maintenance.guard';
 
@@ -41,6 +42,7 @@ import { MailModule } from './common/mail/mail.module';
     AchievementModule,
     GameModule,
     DeckModule,
+    NotificationModule,
     // Dashboard
     AnalyticsModule,
     ManagementModule,
@@ -78,6 +80,7 @@ import { MailModule } from './common/mail/mail.module';
           { path: '/', module: AchievementModule },
           { path: '/', module: GameModule },
           { path: '/', module: DeckModule },
+          { path: '/', module: NotificationModule },
           { path: '/', module: MetaModule },
         ],
       },

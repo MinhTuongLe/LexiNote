@@ -28,6 +28,13 @@ enum GameType {
   MATCH_GAME
 }
 
+enum NotificationType {
+  STUDY_REMINDER
+  STREAK_WARNING
+  ACHIEVEMENT
+  SYSTEM
+}
+
 model User {
   id                       Int      @id @default(autoincrement())
   email                    String   @unique
@@ -53,6 +60,8 @@ model User {
   gameSessions             GameSession[]
   createdDecks             Deck[]
   reviewLogs               ReviewLog[]
+  notifications            Notification[]
+  pushSubscriptions        PushSubscription[]
 
   @@index([createdAt])
   @@index([status])
@@ -268,4 +277,42 @@ model SystemConfig {
   updatedAt           BigInt   @default(dbgenerated("extract(epoch from now()) * 1000"))
 
   @@map("system_config")
+}
+
+model Notification {
+  id        Int              @id @default(autoincrement())
+  userId    Int              @map("user_id")
+  type      NotificationType @default(STUDY_REMINDER)
+  title     String
+  body      String
+  actionUrl String?          @map("action_url")
+  metadata  Json?            @db.Json
+  isRead    Boolean          @default(false) @map("is_read")
+  readAt    BigInt?          @map("read_at")
+  createdAt BigInt           @default(dbgenerated("extract(epoch from now()) * 1000")) @map("created_at")
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@index([userId, createdAt])
+  @@index([userId, type, createdAt])
+  @@map("notification")
+}
+
+model PushSubscription {
+  id          Int     @id @default(autoincrement())
+  userId      Int     @map("user_id")
+  endpoint    String  @unique
+  p256dh      String
+  auth        String
+  deviceLabel String? @map("device_label")
+  userAgent   String? @map("user_agent")
+  lastUsedAt  BigInt? @map("last_used_at")
+  createdAt   BigInt  @default(dbgenerated("extract(epoch from now()) * 1000")) @map("created_at")
+
+  user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, createdAt])
+  @@map("push_subscription")
 }

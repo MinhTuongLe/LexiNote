@@ -17,6 +17,7 @@ import {
   Download,
   Zap,
   Smartphone,
+  Bell,
 } from 'lucide-react';
 import BackButton from '../../components/BackButton';
 import Button from '../../components/Button';
@@ -772,6 +773,36 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                     </Button>
                   )}
                 </div>
+              </div>
+            </div>
+
+            <div className="settings-divider"></div>
+
+            {/* Language & Study Link */}
+            <div
+              className="settings-group clickable-group"
+              onClick={() => navigate('/notifications?tab=settings')}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  navigate('/notifications?tab=settings');
+                }
+              }}
+              role="button"
+              tabIndex={0}
+            >
+              <div className="settings-header">
+                <Bell className="settings-icon" size={20} />
+                <h4>{t('notifications.settings_link_title', 'Notifications & Study Reminders')}</h4>
+                <ChevronRight className="group-arrow" size={20} />
+              </div>
+              <div className="settings-content">
+                <p className="group-desc">
+                  {t(
+                    'notifications.settings_link_desc',
+                    'Manage daily SRS push reminders, timezone, and registered devices',
+                  )}
+                </p>
               </div>
             </div>
 

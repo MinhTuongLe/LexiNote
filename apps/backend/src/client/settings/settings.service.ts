@@ -23,6 +23,14 @@ interface StoredSettings {
   learning?: {
     monthlyGoalDays?: number;
   };
+  notifications?: {
+    pushEnabled?: boolean;
+    studyReminderEnabled?: boolean;
+    streakWarningEnabled?: boolean;
+    achievementEnabled?: boolean;
+    reminderHour?: number;
+    timezone?: string;
+  };
   profile?: Record<string, unknown>;
   [key: string]: unknown;
 }
@@ -69,6 +77,21 @@ export class SettingsService {
       },
       learning: {
         monthlyGoalDays: currentSettings.learning?.monthlyGoalDays ?? 20,
+      },
+      notifications: {
+        pushEnabled: currentSettings.notifications?.pushEnabled ?? false,
+        studyReminderEnabled:
+          currentSettings.notifications?.studyReminderEnabled ?? true,
+        streakWarningEnabled:
+          currentSettings.notifications?.streakWarningEnabled ?? true,
+        achievementEnabled:
+          currentSettings.notifications?.achievementEnabled ?? true,
+        reminderHour: currentSettings.notifications?.reminderHour ?? 20,
+        timezone:
+          typeof currentSettings.notifications?.timezone === 'string' &&
+          currentSettings.notifications.timezone.trim()
+            ? currentSettings.notifications.timezone.trim()
+            : 'Asia/Ho_Chi_Minh',
       },
       profile:
         currentSettings.profile && typeof currentSettings.profile === 'object'
@@ -124,6 +147,14 @@ export class SettingsService {
               learning: {
                 ...(currentSettings.learning || {}),
                 ...settings.learning,
+              },
+            }
+          : {}),
+        ...(settings.notifications
+          ? {
+              notifications: {
+                ...(currentSettings.notifications || {}),
+                ...settings.notifications,
               },
             }
           : {}),

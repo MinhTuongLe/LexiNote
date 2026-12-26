@@ -1,6 +1,6 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from '@reduxjs/toolkit/query';
-import type { Word, CreateWordDTO, Review, PaginatedResponse, DashboardStats, StudyStats, SettingsData, UserSettings, UpdateSettingsPayload, ImportedWord, LeaderboardEntry, GameType, LeaderboardQuery, AiExtractResponse, AiLookupResponse, AiModel, AiProvider, TestAiKeyResponse, VocabularyDeck, VocabularyDeckSummary, UserProfile } from '../types';
+import type { Word, CreateWordDTO, Review, PaginatedResponse, DashboardStats, StudyStats, SettingsData, UserSettings, UpdateSettingsPayload, ImportedWord, LeaderboardEntry, GameType, LeaderboardQuery, AiExtractResponse, AiLookupResponse, AiModel, AiProvider, TestAiKeyResponse, VocabularyDeck, VocabularyDeckSummary, UserProfile, NotificationItem, NotificationsListResponse, PushConfigResponse, PushSubscriptionItem, SendTestNotificationResponse } from '../types';
 import { logout, updateTokens, updateUser } from './authSlice';
 import type { User } from './authSlice';
 import type { RootState } from './index';
@@ -167,7 +167,7 @@ export interface ActiveSession {
 export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery: baseQueryWithReauth,
-  tagTypes: ['Words', 'Reviews', 'User', 'Sessions', 'Leaderboard', 'Decks', 'Achievements'],
+  tagTypes: ['Words', 'Reviews', 'User', 'Sessions', 'Leaderboard', 'Decks', 'Achievements', 'Notifications'],
   endpoints: (builder) => ({
     // Auth
     login: builder.mutation<{ user: User; token: string; refreshToken: string }, { email: string; password: string }>({
@@ -536,6 +536,95 @@ export const apiSlice = createApi({
       providesTags: ['Leaderboard'],
     }),
 
+    // Notifications & Web Push (VAPID)
+    getNotifications: builder.query<
+      NotificationsListResponse,
+      { page?: number; limit?: number; unreadOnly?: boolean } | void
+    >({
+      query: (params) => ({
+        url: '/notifications',
+        params: params || undefined,
+      }),
+      providesTags: ['Notifications'],
+    }),
+    getUnreadNotificationCount: builder.query<{ unreadCount: number }, void>({
+      query: () => '/notifications/unread-count',
+      providesTags: ['Notifications'],
+    }),
+    markNotificationRead: builder.mutation<NotificationItem, number>({
+      query: (id) => ({
+        url: `/notifications/${id}/read`,
+        method: 'PATCH',
+      }),
+      invalidatesTags: ['Notifications'],
+    }),
+    markAllNotificationsRead: builder.mutation<{ updated: number }, void>({
+      query: () => ({
+        url: '/notifications/read-all',
+        method: 'PATCH',
+      }),
+      invalidatesTags: ['Notifications'],
+    }),
+    deleteNotification: builder.mutation<{ deleted: boolean }, number>({
+      query: (id) => ({
+        url: `/notifications/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Notifications'],
+    }),
+    clearReadNotifications: builder.mutation<{ deleted: number }, void>({
+      query: () => ({
+        url: '/notifications/read',
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Notifications'],
+    }),
+    getPushConfig: builder.query<PushConfigResponse, void>({
+      query: () => '/notifications/push/config',
+    }),
+    getPushSubscriptions: builder.query<PushSubscriptionItem[], void>({
+      query: () => '/notifications/push/subscriptions',
+      providesTags: ['Notifications'],
+    }),
+    subscribePush: builder.mutation<
+      PushSubscriptionItem,
+      {
+        endpoint: string;
+        keys: { p256dh: string; auth: string };
+        deviceLabel?: string;
+        userAgent?: string;
+      }
+    >({
+      query: (body) => ({
+        url: '/notifications/push/subscribe',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Notifications', 'User'],
+    }),
+    unsubscribePush: builder.mutation<{ removed: number }, { endpoint: string }>({
+      query: (body) => ({
+        url: '/notifications/push/unsubscribe',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Notifications', 'User'],
+    }),
+    deletePushSubscription: builder.mutation<{ deleted: boolean }, number>({
+      query: (id) => ({
+        url: `/notifications/push/subscriptions/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Notifications'],
+    }),
+    sendTestNotification: builder.mutation<SendTestNotificationResponse, void>({
+      query: () => ({
+        url: '/notifications/push/test',
+        method: 'POST',
+      }),
+      invalidatesTags: ['Notifications'],
+    }),
+
 
 
 
@@ -584,4 +673,16 @@ export const {
   useGetCuratedDecksQuery,
   useGetDeckQuery,
   useImportDeckMutation,
+  useGetNotificationsQuery,
+  useGetUnreadNotificationCountQuery,
+  useMarkNotificationReadMutation,
+  useMarkAllNotificationsReadMutation,
+  useDeleteNotificationMutation,
+  useClearReadNotificationsMutation,
+  useGetPushConfigQuery,
+  useGetPushSubscriptionsQuery,
+  useSubscribePushMutation,
+  useUnsubscribePushMutation,
+  useDeletePushSubscriptionMutation,
+  useSendTestNotificationMutation,
 } = apiSlice;

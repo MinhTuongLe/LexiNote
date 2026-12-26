@@ -12,6 +12,7 @@ import settings from './en/settings.json';
 import welcome from './en/welcome.json';
 import decks from './en/decks.json';
 import ai_extract from './en/ai_extract.json';
+import notifications from './en/notifications.json';
 
 const en = {
   common,
@@ -27,7 +28,8 @@ const en = {
   words,
   settings,
   decks,
-  ai_extract
+  ai_extract,
+  notifications
 };
 
 export default en;

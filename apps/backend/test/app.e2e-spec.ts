@@ -8,6 +8,11 @@ import {
 import { MetaController } from '../src/meta/meta.controller';
 import { WordController } from '../src/client/word/word.controller';
 import { WordService } from '../src/client/word/word.service';
+import {
+  NotificationController,
+  NotificationDispatchController,
+} from '../src/client/notification/notification.controller';
+import { NotificationService } from '../src/client/notification/notification.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { SettingsService } from '../src/client/settings/settings.service';
 import { ReviewService } from '../src/client/review/review.service';
@@ -19,10 +24,22 @@ describe('LexiNote API Health & BYOK AI Extract (e2e)', () => {
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
-      controllers: [MetaController, WordController],
+      controllers: [
+        MetaController,
+        WordController,
+        NotificationController,
+        NotificationDispatchController,
+      ],
       providers: [
         WordService,
-        { provide: PrismaService, useValue: {} },
+        NotificationService,
+        {
+          provide: PrismaService,
+          useValue: {
+            user: { findMany: jest.fn().mockResolvedValue([]) },
+            pushSubscription: { upsert: jest.fn() },
+          },
+        },
         { provide: SettingsService, useValue: { getValidTypes: jest.fn() } },
         { provide: ReviewService, useValue: { getStudyStats: jest.fn() } },
         {
@@ -32,7 +49,15 @@ describe('LexiNote API Health & BYOK AI Extract (e2e)', () => {
       ],
     })
       .overrideGuard(JwtAuthGuard)
-      .useValue({ canActivate: () => true })
+      .useValue({
+        canActivate: (ctx: {
+          switchToHttp: () => { getRequest: () => Record<string, unknown> };
+        }) => {
+          const req = ctx.switchToHttp().getRequest();
+          req.user = { userId: 1, email: 'e2e@lexinote.local' };
+          return true;
+        },
+      })
       .compile();
 
     app = moduleFixture.createNestApplication<NestFastifyApplication>(
@@ -411,5 +436,64 @@ describe('LexiNote API Health & BYOK AI Extract (e2e)', () => {
       },
     });
     expect(badReq.statusCode).toBe(400);
+  });
+
+  it('GET /notifications/push/config, POST /notifications/push/subscribe validation, and POST /notifications/dispatch secret check', async () => {
+    const prevSecret = process.env.CRON_SECRET;
+    process.env.CRON_SECRET = 'e2e-cron-secret-value';
+
+    try {
+      const cfgRes = await app.inject({
+        method: 'GET',
+        url: '/api/v1/client/notifications/push/config',
+      });
+      expect(cfgRes.statusCode).toBe(200);
+      expect(cfgRes.json()).toEqual(
+        expect.objectContaining({ configured: expect.any(Boolean) }),
+      );
+
+      // Reject non-HTTPS push endpoint (SSRF protection)
+      const badSub = await app.inject({
+        method: 'POST',
+        url: '/api/v1/client/notifications/push/subscribe',
+        headers: { 'content-type': 'application/json' },
+        payload: {
+          endpoint: 'http://127.0.0.1:1337/evil',
+          keys: { p256dh: 'abc', auth: 'def' },
+        },
+      });
+      expect(badSub.statusCode).toBe(400);
+
+      // Dispatch rejects wrong secret
+      const unauthDispatch = await app.inject({
+        method: 'POST',
+        url: '/api/v1/client/notifications/dispatch',
+        headers: {
+          'content-type': 'application/json',
+          'x-cron-secret': 'wrong-secret',
+        },
+        payload: { dryRun: true },
+      });
+      expect(unauthDispatch.statusCode).toBe(401);
+
+      // Dispatch succeeds with valid secret
+      const okDispatch = await app.inject({
+        method: 'POST',
+        url: '/api/v1/client/notifications/dispatch',
+        headers: {
+          'content-type': 'application/json',
+          'x-cron-secret': 'e2e-cron-secret-value',
+        },
+        payload: { dryRun: true, forceHour: 20 },
+      });
+      expect(okDispatch.statusCode).toBe(201);
+      expect(okDispatch.json()).toMatchObject({
+        processedUsers: 0,
+        dryRun: true,
+      });
+    } finally {
+      if (prevSecret === undefined) delete process.env.CRON_SECRET;
+      else process.env.CRON_SECRET = prevSecret;
+    }
   });
 });

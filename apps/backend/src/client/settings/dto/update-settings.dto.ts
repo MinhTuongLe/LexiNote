@@ -93,6 +93,40 @@ export class LearningSettingsDto {
   monthlyGoalDays?: number;
 }
 
+export class NotificationSettingsDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  pushEnabled?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  studyReminderEnabled?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  streakWarningEnabled?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  achievementEnabled?: boolean;
+
+  @ApiPropertyOptional({ minimum: 0, maximum: 23 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(23)
+  reminderHour?: number;
+
+  @ApiPropertyOptional({ example: 'Asia/Ho_Chi_Minh' })
+  @IsOptional()
+  @IsString()
+  timezone?: string;
+}
+
 export class UpdateSettingsDto {
   @ApiPropertyOptional()
   @IsOptional()
@@ -135,4 +169,10 @@ export class UpdateSettingsDto {
   @ValidateNested()
   @Type(() => LearningSettingsDto)
   learning?: LearningSettingsDto;
+
+  @ApiPropertyOptional({ type: NotificationSettingsDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => NotificationSettingsDto)
+  notifications?: NotificationSettingsDto;
 }

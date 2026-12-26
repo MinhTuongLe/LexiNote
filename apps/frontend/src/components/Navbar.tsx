@@ -6,6 +6,7 @@ import { logout } from '../store/authSlice';
 import { apiSlice, useLogoutServerMutation } from '../store/apiSlice';
 import { useTranslation } from 'react-i18next';
 import { useCuteDialog } from '../context/useCuteDialog';
+import NotificationBell from './NotificationBell';
 import type { RootState } from '../store';
 import './Navbar.css';
 
@@ -146,6 +147,7 @@ const Navbar: React.FC = () => {
                 </button>
               </div>
             )}
+            {isAuthenticated && <NotificationBell />}
             {isAuthenticated && (
                <div className="user-profile" ref={dropdownRef}>
                 <button

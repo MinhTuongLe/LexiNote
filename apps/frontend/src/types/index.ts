@@ -45,8 +45,71 @@ export interface UserSettings {
   learning?: {
     monthlyGoalDays?: number;
   };
+  notifications?: NotificationSettings;
   profile?: UserProfile;
   language?: string;
+}
+
+export interface NotificationSettings {
+  pushEnabled?: boolean;
+  studyReminderEnabled?: boolean;
+  streakWarningEnabled?: boolean;
+  achievementEnabled?: boolean;
+  reminderHour?: number;
+  timezone?: string;
+}
+
+export type NotificationType =
+  | 'STUDY_REMINDER'
+  | 'STREAK_WARNING'
+  | 'ACHIEVEMENT'
+  | 'SYSTEM';
+
+export interface NotificationItem {
+  id: number;
+  type: NotificationType;
+  title: string;
+  body: string;
+  actionUrl?: string | null;
+  metadata?: Record<string, unknown> | null;
+  isRead: boolean;
+  readAt?: number | null;
+  createdAt: number;
+}
+
+export interface NotificationsListResponse {
+  data: NotificationItem[];
+  unreadCount: number;
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+}
+
+export interface PushConfigResponse {
+  configured: boolean;
+  publicKey: string | null;
+}
+
+export interface PushSubscriptionItem {
+  id: number;
+  endpoint: string;
+  endpointHost: string;
+  deviceLabel: string;
+  lastUsedAt?: number | null;
+  createdAt: number;
+}
+
+export interface SendTestNotificationResponse {
+  notification: NotificationItem;
+  push: {
+    configured: boolean;
+    attempted: number;
+    delivered: number;
+    removedStale: number;
+  };
 }
 
 export type UpdateSettingsPayload = Partial<Omit<UserSettings, 'wordTypes' | 'preferences' | 'profile'>> & {
@@ -75,6 +138,7 @@ export interface SettingsData {
   learning?: {
     monthlyGoalDays: number;
   };
+  notifications?: Required<NotificationSettings>;
   audio?: NonNullable<UserSettings['audio']>;
   profile?: UserProfile;
   language?: string;

@@ -30,6 +30,7 @@ const SettingsPage = lazy(() => import('./views/settings/SettingsPage'));
 const LanguageSettingsPage = lazy(() => import('./views/settings/LanguageSettingsPage'));
 const MatchGame = lazy(() => import('./views/games/MatchGame'));
 const StatsPage = lazy(() => import('./views/stats/StatsPage'));
+const NotificationsPage = lazy(() => import('./views/notifications/NotificationsPage'));
 
 const PageLoader = ({ label }: { label: string }) => (
   <div className="app-container loading-container">
@@ -249,6 +250,7 @@ function App() {
               <Route path="/profile" element={<ProfilePage onBack={() => navigate('/dashboard')} />} />
               <Route path="/settings" element={<SettingsPage onBack={() => navigate('/dashboard')} />} />
               <Route path="/settings/language" element={<LanguageSettingsPage onBack={() => navigate('/settings')} />} />
+              <Route path="/notifications" element={<NotificationsPage onBack={() => navigate('/dashboard')} />} />
               <Route path="/match-game" element={<MatchGame onBack={() => navigate('/dashboard')} />} />
               <Route path="/study" element={<StudyMode onComplete={() => navigate('/dashboard')} />} />
               <Route path="/dashboard" element={<DashboardPage />} />
