@@ -7,6 +7,7 @@ import Button from './components/Button';
 import Modal from './components/Modal';
 import ScrollToTop from './components/ScrollToTop';
 import ErrorBoundary from './components/ErrorBoundary';
+import ServerWakeBanner from './components/ServerWakeBanner';
 import { apiSlice, useGetMeQuery, useGetSettingsQuery } from './store/apiSlice';
 import { useCuteDialog } from './context/useCuteDialog';
 import { setInitialized, logout } from './store/authSlice';
@@ -154,7 +155,12 @@ function App() {
 
   // Show generic loading if checking session on hard reload
   if (isAuthenticated && !isInitialized && meLoading) {
-    return <PageLoader label={t('common.loading')} />;
+    return (
+      <>
+        <ServerWakeBanner />
+        <PageLoader label={t('common.loading')} />
+      </>
+    );
   }
 
   const maintenanceModal = (
@@ -183,6 +189,7 @@ function App() {
     return (
       <ErrorBoundary>
         <div className="app-container">
+          <ServerWakeBanner />
           <Navbar />
           <main className="main-content auth-layout">
             <Suspense fallback={<PageLoader label={t('common.loading')} />}>
@@ -204,6 +211,7 @@ function App() {
   return (
     <ErrorBoundary>
       <div className="app-container">
+        <ServerWakeBanner />
         <div className="decoration floating-1">🐰</div>
         <div className="decoration floating-2">🥕</div>
         <div className="decoration floating-3">✨</div>

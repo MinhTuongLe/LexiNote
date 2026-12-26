@@ -38,6 +38,8 @@
   "autofill_btn": "Auto-fill",
   "autofill_success": "Auto-filled details from dictionary!",
   "autofill_success_with_def": "Auto-filled! ({{def}})",
+  "autofill_success_ai": "Auto-filled with {{provider}}!",
+  "autofill_success_ai_with_def": "Auto-filled with {{provider}}! ({{def}})",
   "autofill_not_found": "No dictionary entry found — feel free to fill in the details manually.",
   "play_audio_preview": "Play pronunciation audio"
 }

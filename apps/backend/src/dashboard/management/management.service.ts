@@ -520,7 +520,7 @@ export class ManagementService {
       action: 'USER_UPDATE',
       targetType: 'USER',
       targetId: String(id),
-      details: normalizedData as Record<string, unknown>,
+      details: normalizedData,
     });
     return updated;
   }
@@ -830,7 +830,7 @@ export class ManagementService {
             banReason: user.banReason,
             createdAt: user.createdAt.toString(),
             updatedAt: user.updatedAt.toString(),
-          } as Prisma.InputJsonValue,
+          },
           originalRecordId: { id },
           createdAt: BigInt(Date.now()),
         },

@@ -21,7 +21,7 @@ import {
 } from '@nestjs/swagger';
 import { CreateWordDto } from './dto/create-word.dto';
 import { UpdateWordDto } from './dto/update-word.dto';
-import { AiExtractDto, TestAiKeyDto } from './dto/ai-extract.dto';
+import { AiExtractDto, AiLookupDto, TestAiKeyDto } from './dto/ai-extract.dto';
 import { WordQueryDto } from './dto/word-query.dto';
 import {
   BulkDeleteWordsDto,
@@ -97,6 +97,42 @@ export class WordController {
           ? legacyGeminiApiKey
           : undefined;
     return this.wordService.testAiConnection({
+      provider: body.provider,
+      apiKey: resolvedApiKey,
+      model: body.model,
+    });
+  }
+
+  @Post('ai-lookup')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @ApiOperation({
+    summary:
+      'Look up a single English word or phrase using BYOK AI for natural Vietnamese meaning and example',
+  })
+  @ApiHeader({
+    name: 'X-AI-Api-Key',
+    required: false,
+    description:
+      'Optional user-provided AI API key (BYOK). Never logged or persisted.',
+  })
+  @ApiHeader({
+    name: 'X-Gemini-Api-Key',
+    required: false,
+    description: 'Legacy alias for X-AI-Api-Key.',
+  })
+  async aiLookup(
+    @Body() body: AiLookupDto,
+    @Headers('x-ai-api-key') userAiApiKey?: string,
+    @Headers('x-gemini-api-key') legacyGeminiApiKey?: string,
+  ) {
+    const resolvedApiKey =
+      typeof userAiApiKey === 'string' && userAiApiKey.trim()
+        ? userAiApiKey
+        : typeof legacyGeminiApiKey === 'string'
+          ? legacyGeminiApiKey
+          : undefined;
+    return this.wordService.lookupWordWithAi(body.word, {
+      contextSentence: body.contextSentence,
       provider: body.provider,
       apiKey: resolvedApiKey,
       model: body.model,

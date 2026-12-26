@@ -591,7 +591,7 @@ export class AuthService {
         updateData.settings = {
           ...currentSettings,
           profile: { ...currentProfile, ...profile },
-        } as Prisma.InputJsonValue;
+        };
       }
 
       return tx.user.update({

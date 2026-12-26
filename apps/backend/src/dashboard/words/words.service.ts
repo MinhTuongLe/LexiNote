@@ -446,7 +446,7 @@ export class DashboardWordsService {
             ...word,
             createdAt: word.createdAt.toString(),
             updatedAt: word.updatedAt.toString(),
-          } as unknown as Prisma.InputJsonValue,
+          },
           originalRecordId: { id },
           createdAt: BigInt(Date.now()),
         },
@@ -510,7 +510,7 @@ export class DashboardWordsService {
       action: 'WORD_UPDATE',
       targetType: 'WORD',
       targetId: String(id),
-      details: data as Record<string, unknown>,
+      details: data,
     });
 
     return updated;

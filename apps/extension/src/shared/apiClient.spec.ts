@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import {
   aiExtractRequest,
+  aiLookupRequest,
   authedRequest,
   lookupFreeDictionary,
 } from './apiClient';
@@ -139,5 +140,52 @@ describe('extension apiClient', () => {
     expect(fallback.word).toBe('unknownword');
     expect(fallback.type).toBe('other');
     expect(fallback.meaningViSuggestion).toBe('');
+  });
+
+  it('sends BYOK X-AI-Api-Key and contextSentence on aiLookupRequest', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({
+        ok: true,
+        source: 'groq',
+        keySource: 'user',
+        entry: {
+          word: 'serendipity',
+          meaningVi: 'sự tình cờ may mắn',
+          type: 'noun',
+          phonetic: '/ˌser.ənˈdɪp.ə.ti/',
+          example: 'It was pure serendipity.',
+          definitionEn: 'Happy chance.',
+          synonyms: ['luck'],
+          antonyms: [],
+        },
+      }),
+    } as Response);
+
+    const res = await aiLookupRequest(
+      'http://localhost:1337/api/v1/client',
+      { ...auth, token: 'live-token' },
+      {
+        word: 'serendipity',
+        contextSentence: 'It was pure serendipity.',
+        aiProvider: 'groq',
+        aiApiKey: 'gsk_ExtLookupKey12345678901234',
+        aiModel: 'llama-3.3-70b-versatile',
+      },
+    );
+
+    expect(res.ok).toBe(true);
+    expect(res.entry?.meaningVi).toBe('sự tình cờ may mắn');
+    const [url, init] = fetchSpy.mock.calls[0];
+    expect(url).toBe('http://localhost:1337/api/v1/client/words/ai-lookup');
+    const headers = init?.headers as Headers;
+    expect(headers.get('X-AI-Api-Key')).toBe('gsk_ExtLookupKey12345678901234');
+    expect(JSON.parse(String(init?.body))).toEqual({
+      word: 'serendipity',
+      contextSentence: 'It was pure serendipity.',
+      provider: 'groq',
+      model: 'llama-3.3-70b-versatile',
+    });
   });
 });

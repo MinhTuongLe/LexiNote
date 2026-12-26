@@ -2,7 +2,13 @@ import React, { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Volume2, Wand2 } from 'lucide-react';
 import { WORD_TYPES } from '../constants/wordTypes';
-import { useGetSettingsQuery } from '../store/apiSlice';
+import { useAiLookupWordMutation, useGetSettingsQuery } from '../store/apiSlice';
+import {
+  getAiProviderBadgeLabel,
+  getStoredAiApiKey,
+  getStoredAiModel,
+  getStoredAiProvider,
+} from '../utils/aiSettings';
 import { lookupWordMetadata } from '../utils/wordLookup';
 import Button from './Button';
 import CuteSelect from './CuteSelect';
@@ -34,6 +40,7 @@ const WordForm: React.FC<WordFormProps> = ({
   customWordTypes,
 }) => {
   const { data: settingsData } = useGetSettingsQuery(undefined, { skip: Boolean(customWordTypes) });
+  const [aiLookupWord] = useAiLookupWordMutation();
   const { t } = useTranslation();
   const idPrefix = useId();
   const wordInputId = `${idPrefix}-word`;
@@ -85,8 +92,45 @@ const WordForm: React.FC<WordFormProps> = ({
     setValidationError('');
 
     try {
-      const lookup = await lookupWordMetadata(targetWord);
-      if (!lookup.found) {
+      const activeProvider = getStoredAiProvider();
+      const activeApiKey = getStoredAiApiKey(activeProvider);
+      const activeModel = getStoredAiModel(activeProvider);
+
+      const [lookup, aiRes] = await Promise.all([
+        lookupWordMetadata(targetWord),
+        activeApiKey
+          ? aiLookupWord({
+              word: targetWord,
+              provider: activeProvider,
+              apiKey: activeApiKey,
+              model: activeModel,
+            })
+              .unwrap()
+              .catch(() => null)
+          : Promise.resolve(null),
+      ]);
+
+      const aiEntry = aiRes?.ok && aiRes.entry ? aiRes.entry : null;
+      const mergedMeaningVi = aiEntry?.meaningVi || lookup.meaningVi;
+      const mergedPhonetic = lookup.phonetic || aiEntry?.phonetic || '';
+      const mergedAudioUrl = lookup.audioUrl || '';
+      const mergedExample = aiEntry?.example || lookup.example || '';
+      const mergedType = aiEntry?.type || lookup.type || '';
+      const mergedSynonyms =
+        aiEntry && aiEntry.synonyms.length > 0 ? aiEntry.synonyms : lookup.synonyms;
+      const mergedAntonyms =
+        aiEntry && aiEntry.antonyms.length > 0 ? aiEntry.antonyms : lookup.antonyms;
+      const mergedDefEn = aiEntry?.definitionEn || lookup.definitionEn || '';
+      const anyFound = Boolean(
+        aiEntry ||
+          lookup.found ||
+          mergedMeaningVi ||
+          mergedPhonetic ||
+          mergedAudioUrl ||
+          mergedExample,
+      );
+
+      if (!anyFound) {
         setAutoFillNotice({
           kind: 'info',
           text: t(
@@ -104,29 +148,29 @@ const WordForm: React.FC<WordFormProps> = ({
       };
 
       const nextMeaning =
-        lookup.meaningVi && canReplace(formData.meaningVi, prevSnap?.meaningVi)
-          ? lookup.meaningVi
+        mergedMeaningVi && canReplace(formData.meaningVi, prevSnap?.meaningVi)
+          ? mergedMeaningVi
           : formData.meaningVi;
       const nextPhonetic =
-        lookup.phonetic && canReplace(formData.phonetic, prevSnap?.phonetic)
-          ? lookup.phonetic
+        mergedPhonetic && canReplace(formData.phonetic, prevSnap?.phonetic)
+          ? mergedPhonetic
           : formData.phonetic || '';
       const nextAudioUrl =
-        lookup.audioUrl && canReplace(formData.audioUrl, prevSnap?.audioUrl)
-          ? lookup.audioUrl
+        mergedAudioUrl && canReplace(formData.audioUrl, prevSnap?.audioUrl)
+          ? mergedAudioUrl
           : formData.audioUrl || '';
       const nextExample =
-        lookup.example && canReplace(formData.example, prevSnap?.example)
-          ? lookup.example
+        mergedExample && canReplace(formData.example, prevSnap?.example)
+          ? mergedExample
           : formData.example || '';
       const validOptionValues = new Set(wordTypeOptions.map((o) => o.value));
       const nextType =
-        lookup.type && validOptionValues.has(lookup.type)
-          ? lookup.type
+        mergedType && validOptionValues.has(mergedType)
+          ? mergedType
           : formData.type;
 
-      const joinedSynonyms = lookup.synonyms.join(', ');
-      const joinedAntonyms = lookup.antonyms.join(', ');
+      const joinedSynonyms = mergedSynonyms.join(', ');
+      const joinedAntonyms = mergedAntonyms.join(', ');
       const nextSynonyms =
         joinedSynonyms && canReplace(synonymsText, prevSnap?.synonymsText)
           ? joinedSynonyms
@@ -148,23 +192,40 @@ const WordForm: React.FC<WordFormProps> = ({
       setAntonymsText(nextAntonyms);
 
       lastAutoFillRef.current = {
-        meaningVi: lookup.meaningVi,
-        phonetic: lookup.phonetic,
-        audioUrl: lookup.audioUrl,
-        example: lookup.example,
+        meaningVi: mergedMeaningVi,
+        phonetic: mergedPhonetic,
+        audioUrl: mergedAudioUrl,
+        example: mergedExample,
         synonymsText: joinedSynonyms,
         antonymsText: joinedAntonyms,
       };
 
-      setAutoFillNotice({
-        kind: 'ok',
-        text: lookup.definitionEn
-          ? t('words.autofill_success_with_def', {
-              def: lookup.definitionEn,
-              defaultValue: `Auto-filled! (${lookup.definitionEn})`,
-            })
-          : t('words.autofill_success', 'Auto-filled details from dictionary!'),
-      });
+      if (aiEntry && aiRes?.source) {
+        const providerName = getAiProviderBadgeLabel(aiRes.source);
+        setAutoFillNotice({
+          kind: 'ok',
+          text: mergedDefEn
+            ? t('words.autofill_success_ai_with_def', {
+                provider: providerName,
+                def: mergedDefEn,
+                defaultValue: `Auto-filled with ${providerName}! (${mergedDefEn})`,
+              })
+            : t('words.autofill_success_ai', {
+                provider: providerName,
+                defaultValue: `Auto-filled with ${providerName}!`,
+              }),
+        });
+      } else {
+        setAutoFillNotice({
+          kind: 'ok',
+          text: mergedDefEn
+            ? t('words.autofill_success_with_def', {
+                def: mergedDefEn,
+                defaultValue: `Auto-filled! (${mergedDefEn})`,
+              })
+            : t('words.autofill_success', 'Auto-filled details from dictionary!'),
+        });
+      }
     } finally {
       setIsAutoFilling(false);
     }

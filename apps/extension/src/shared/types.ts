@@ -68,6 +68,24 @@ export interface LookupResult {
   audioUrl: string;
   definitionEn: string;
   meaningViSuggestion: string;
+  sourceLabel?: string;
+}
+
+export interface AiLookupResult {
+  ok: boolean;
+  source?: AiProvider;
+  keySource?: 'user' | 'server' | 'none';
+  model?: string;
+  entry?: {
+    word: string;
+    meaningVi: string;
+    type: string;
+    phonetic: string;
+    example: string;
+    definitionEn: string;
+    synonyms: string[];
+    antonyms: string[];
+  };
 }
 
 export interface AiExtractedWord {

@@ -68,6 +68,30 @@ export interface TestAiConnectionResult {
   reason?: AiConnectionFailureReason;
 }
 
+export interface LookupWordWithAiOptions extends ExtractVocabularyOptions {
+  contextSentence?: string;
+}
+
+export interface AiLookupEntry {
+  word: string;
+  meaningVi: string;
+  type: string;
+  phonetic: string;
+  example: string;
+  definitionEn: string;
+  synonyms: string[];
+  antonyms: string[];
+}
+
+export interface AiLookupResult {
+  ok: boolean;
+  source?: AiProvider;
+  keySource: 'user' | 'server' | 'none';
+  model?: string;
+  reason?: AiConnectionFailureReason | 'empty_response';
+  entry?: AiLookupEntry;
+}
+
 class AiProviderApiError extends Error {
   constructor(
     message: string,
@@ -303,6 +327,296 @@ export class WordService {
     }
   }
 
+  async lookupWordWithAi(
+    rawWord: string,
+    options?: LookupWordWithAiOptions,
+  ): Promise<AiLookupResult> {
+    const cleanWord = (rawWord || '').trim();
+    if (!cleanWord) {
+      return { ok: false, keySource: 'none', reason: 'empty_response' };
+    }
+
+    const requestedProvider: AiProvider = options?.provider || 'gemini';
+    const userApiKey = (options?.apiKey || '').trim();
+    const serverApiKey = (
+      this.configService?.get<string>('GEMINI_API_KEY') ||
+      process.env.GEMINI_API_KEY ||
+      ''
+    ).trim();
+    const serverDefaultGeminiModel = (
+      this.configService?.get<string>('GEMINI_MODEL') ||
+      process.env.GEMINI_MODEL ||
+      DEFAULT_MODEL_BY_PROVIDER.gemini
+    ).trim();
+    const defaultModelForProvider =
+      requestedProvider === 'gemini'
+        ? serverDefaultGeminiModel
+        : DEFAULT_MODEL_BY_PROVIDER[requestedProvider];
+    const requestedModel =
+      (options?.model || '').trim() || defaultModelForProvider;
+
+    const attempts: Array<{
+      provider: AiProvider;
+      apiKey: string;
+      keySource: 'user' | 'server';
+      model: string;
+    }> = [];
+
+    if (userApiKey) {
+      attempts.push({
+        provider: requestedProvider,
+        apiKey: userApiKey,
+        keySource: 'user',
+        model: requestedModel,
+      });
+    }
+    if (
+      serverApiKey &&
+      (requestedProvider !== 'gemini' || serverApiKey !== userApiKey)
+    ) {
+      attempts.push({
+        provider: 'gemini',
+        apiKey: serverApiKey,
+        keySource: 'server',
+        model:
+          requestedProvider === 'gemini'
+            ? requestedModel
+            : serverDefaultGeminiModel,
+      });
+    }
+
+    if (attempts.length === 0) {
+      return { ok: false, keySource: 'none', reason: 'missing_key' };
+    }
+
+    const contextLine = (options?.contextSentence || '').trim();
+    const prompt = [
+      `Provide an accurate, natural Vietnamese learner dictionary entry for the English word or phrase: "${cleanWord}".`,
+      ...(contextLine
+        ? [
+            `Context sentence (tailor the Vietnamese meaning to this exact context): "${contextLine}"`,
+          ]
+        : []),
+      'Return ONLY a single JSON object with exact fields:',
+      '- word (string)',
+      '- meaningVi (concise, natural Vietnamese meaning, no quotes around the whole string)',
+      '- type (one of: noun, verb, adj, adv, phrasal_verb, noun_phrase, verb_phrase, idiom, other)',
+      '- phonetic (IPA string such as /rɪˈzɪl.jəns/)',
+      '- example (one clear, natural English example sentence)',
+      '- definitionEn (one concise English definition)',
+      '- synonyms (array of up to 4 English synonym strings)',
+      '- antonyms (array of up to 4 English antonym strings)',
+    ].join('\n');
+
+    let lastReason: AiConnectionFailureReason | 'empty_response' =
+      'provider_error';
+
+    for (const attempt of attempts) {
+      try {
+        const rawText =
+          attempt.provider === 'gemini'
+            ? await this.callGeminiJson(prompt, attempt.apiKey, attempt.model)
+            : await this.callOpenAiCompatibleJson(
+                attempt.provider,
+                prompt,
+                attempt.apiKey,
+                attempt.model,
+              );
+        const entry = this.parseAiLookupEntry(rawText, cleanWord, contextLine);
+        if (entry) {
+          return {
+            ok: true,
+            source: attempt.provider,
+            keySource: attempt.keySource,
+            model: attempt.model,
+            entry,
+          };
+        }
+        lastReason = 'empty_response';
+      } catch (error) {
+        lastReason =
+          error instanceof AiProviderApiError ? error.reason : 'provider_error';
+        const safeMessage = this.sanitizeSensitiveErrorMessage(
+          error instanceof Error ? error.message : String(error),
+          attempt.apiKey,
+        );
+        this.logger.warn(
+          `AI word lookup (provider=${attempt.provider}, ${attempt.keySource} key, model=${attempt.model}) failed (${lastReason}): ${safeMessage}`,
+        );
+      }
+    }
+
+    return {
+      ok: false,
+      keySource: 'none',
+      reason: lastReason,
+    };
+  }
+
+  private async callGeminiJson(
+    prompt: string,
+    apiKey: string,
+    model: string,
+  ): Promise<string> {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: 'application/json',
+        },
+      }),
+      signal: AbortSignal.timeout(12_000),
+    });
+
+    if (!response.ok) {
+      throw new AiProviderApiError(
+        `Gemini API responded with HTTP ${response.status}`,
+        this.mapProviderHttpStatus(response.status),
+      );
+    }
+
+    const payload = (await response.json()) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string }> };
+      }>;
+    };
+    return payload.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+  }
+
+  private async callOpenAiCompatibleJson(
+    provider: Exclude<AiProvider, 'gemini'>,
+    prompt: string,
+    apiKey: string,
+    model: string,
+  ): Promise<string> {
+    const endpoint = OPENAI_COMPATIBLE_ENDPOINTS[provider];
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    };
+    if (provider === 'openrouter') {
+      headers['HTTP-Referer'] = 'https://lexi-note.vercel.app';
+      headers['X-Title'] = 'LexiNote';
+    }
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model,
+        temperature: 0.2,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are a concise bilingual English-Vietnamese dictionary for learners. Reply with valid JSON only.',
+          },
+          { role: 'user', content: prompt },
+        ],
+      }),
+      signal: AbortSignal.timeout(12_000),
+    });
+
+    if (!response.ok) {
+      throw new AiProviderApiError(
+        `${provider} API responded with HTTP ${response.status}`,
+        this.mapProviderHttpStatus(response.status),
+      );
+    }
+
+    const payload = (await response.json()) as {
+      choices?: Array<{
+        message?: {
+          content?: string | Array<{ type?: string; text?: string }>;
+        };
+      }>;
+    };
+    const rawContent = payload.choices?.[0]?.message?.content;
+    return typeof rawContent === 'string'
+      ? rawContent.trim()
+      : Array.isArray(rawContent)
+        ? rawContent
+            .map((part) => (typeof part?.text === 'string' ? part.text : ''))
+            .join('\n')
+            .trim()
+        : '';
+  }
+
+  private parseAiLookupEntry(
+    rawText: string,
+    fallbackWord: string,
+    fallbackExample: string,
+  ): AiLookupEntry | null {
+    if (!rawText) return null;
+    const cleanedJson = rawText
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+    const parsed: unknown = JSON.parse(cleanedJson);
+    const record: Record<string, unknown> | null = Array.isArray(parsed)
+      ? ((parsed[0] as Record<string, unknown>) ?? null)
+      : parsed && typeof parsed === 'object'
+        ? (parsed as Record<string, unknown>)
+        : null;
+    if (!record) return null;
+
+    const meaningVi =
+      typeof record.meaningVi === 'string' ? record.meaningVi.trim() : '';
+    if (!meaningVi) return null;
+
+    const word =
+      typeof record.word === 'string' && record.word.trim()
+        ? record.word.trim()
+        : fallbackWord;
+    const rawType =
+      typeof record.type === 'string' && record.type.trim()
+        ? record.type.trim()
+        : this.inferWordType(word.toLowerCase());
+    const phonetic =
+      typeof record.phonetic === 'string' ? record.phonetic.trim() : '';
+    const example =
+      typeof record.example === 'string' && record.example.trim()
+        ? record.example.trim()
+        : fallbackExample;
+    const definitionEn =
+      typeof record.definitionEn === 'string' ? record.definitionEn.trim() : '';
+
+    const cleanList = (val: unknown): string[] => {
+      if (!Array.isArray(val)) return [];
+      const seen = new Set<string>();
+      const out: string[] = [];
+      for (const item of val) {
+        if (typeof item !== 'string') continue;
+        const trimmed = item.trim();
+        if (!trimmed) continue;
+        const lower = trimmed.toLowerCase();
+        if (seen.has(lower)) continue;
+        seen.add(lower);
+        out.push(trimmed);
+        if (out.length >= 5) break;
+      }
+      return out;
+    };
+
+    return {
+      word,
+      meaningVi,
+      type: this.normalizeWordTypeAlias(rawType),
+      phonetic,
+      example,
+      definitionEn,
+      synonyms: cleanList(record.synonyms),
+      antonyms: cleanList(record.antonyms),
+    };
+  }
+
   private sanitizeSensitiveErrorMessage(
     message: string,
     secret?: string,
@@ -463,7 +777,7 @@ export class WordService {
       : parsed &&
           typeof parsed === 'object' &&
           'words' in parsed &&
-          Array.isArray((parsed as { words: unknown }).words)
+          Array.isArray(parsed.words)
         ? (parsed as { words: unknown[] }).words
         : [];
 
