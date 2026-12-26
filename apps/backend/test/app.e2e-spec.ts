@@ -298,4 +298,61 @@ describe('LexiNote API Health & BYOK AI Extract (e2e)', () => {
     expect(body.keySource).toBe('none');
     expect(body.words.length).toBeGreaterThan(0);
   });
+
+  it('POST /api/v1/client/words/ai-test validates BYOK key connectivity and rejects mismatched provider/model', async () => {
+    const fetchSpy = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce({ ok: true, status: 200 } as unknown as Response);
+
+    const okRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/client/words/ai-test',
+      headers: {
+        'content-type': 'application/json',
+        'x-ai-api-key': 'gsk_TestE2EConnectionKey123456',
+      },
+      payload: {
+        provider: 'groq',
+        model: 'llama-3.3-70b-versatile',
+      },
+    });
+
+    expect(okRes.statusCode).toBe(201);
+    const okBody = okRes.json();
+    expect(okBody.ok).toBe(true);
+    expect(okBody.provider).toBe('groq');
+    expect(okBody.model).toBe('llama-3.3-70b-versatile');
+    expect(okBody.latencyMs).toBeGreaterThanOrEqual(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    const missingKeyRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/client/words/ai-test',
+      headers: {
+        'content-type': 'application/json',
+      },
+      payload: {
+        provider: 'openai',
+        model: 'gpt-4o-mini',
+      },
+    });
+    expect(missingKeyRes.statusCode).toBe(201);
+    expect(missingKeyRes.json()).toEqual(
+      expect.objectContaining({ ok: false, reason: 'missing_key' }),
+    );
+
+    const mismatchRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/client/words/ai-test',
+      headers: {
+        'content-type': 'application/json',
+        'x-ai-api-key': 'sk-test-mismatch-key-1234567890',
+      },
+      payload: {
+        provider: 'openai',
+        model: 'gemini-2.5-flash',
+      },
+    });
+    expect(mismatchRes.statusCode).toBe(400);
+  });
 });

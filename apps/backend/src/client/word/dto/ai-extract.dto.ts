@@ -121,3 +121,16 @@ export class AiExtractDto {
   @Validate(IsModelMatchingProviderConstraint)
   model?: AllowedAiModel;
 }
+
+export class TestAiKeyDto {
+  @IsOptional()
+  @IsString()
+  @IsIn(ALLOWED_AI_PROVIDERS)
+  provider?: AiProvider;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(ALL_ALLOWED_AI_MODELS)
+  @Validate(IsModelMatchingProviderConstraint)
+  model?: AllowedAiModel;
+}

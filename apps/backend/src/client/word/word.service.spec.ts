@@ -559,4 +559,92 @@ describe('WordService', () => {
     expect(result.keySource).toBe('server');
     expect(result.model).toBe('gemini-2.5-flash');
   });
+
+  it('tests BYOK AI connectivity across providers without logging secrets', async () => {
+    const missingRes = await service.testAiConnection({ provider: 'groq' });
+    expect(missingRes.ok).toBe(false);
+    expect(missingRes.reason).toBe('missing_key');
+
+    const fetchSpy = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce({ ok: true, status: 200 } as unknown as Response)
+      .mockResolvedValueOnce({ ok: true, status: 200 } as unknown as Response)
+      .mockResolvedValueOnce({ ok: false, status: 401 } as unknown as Response)
+      .mockResolvedValueOnce({ ok: false, status: 429 } as unknown as Response);
+
+    const geminiOk = await service.testAiConnection({
+      provider: 'gemini',
+      apiKey: 'AIzaSyValidTestKey1234567890',
+      model: 'gemini-2.5-flash-lite',
+    });
+    expect(geminiOk.ok).toBe(true);
+    expect(geminiOk.provider).toBe('gemini');
+    expect(geminiOk.model).toBe('gemini-2.5-flash-lite');
+    expect(geminiOk.latencyMs).toBeGreaterThanOrEqual(1);
+    expect(fetchSpy).toHaveBeenNthCalledWith(
+      1,
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent',
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          'x-goog-api-key': 'AIzaSyValidTestKey1234567890',
+        }),
+      }),
+    );
+
+    const openRouterOk = await service.testAiConnection({
+      provider: 'openrouter',
+      apiKey: 'sk-or-v1-testkey12345678901234',
+      model: 'openrouter/free',
+    });
+    expect(openRouterOk.ok).toBe(true);
+    expect(fetchSpy).toHaveBeenNthCalledWith(
+      2,
+      'https://openrouter.ai/api/v1/chat/completions',
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Authorization: 'Bearer sk-or-v1-testkey12345678901234',
+          'HTTP-Referer': 'https://lexi-note.vercel.app',
+          'X-Title': 'LexiNote',
+        }),
+      }),
+    );
+
+    const invalidRes = await service.testAiConnection({
+      provider: 'openai',
+      apiKey: 'sk-bad-key-12345678901234',
+      model: 'gpt-4o-mini',
+    });
+    expect(invalidRes.ok).toBe(false);
+    expect(invalidRes.reason).toBe('invalid_key');
+
+    const rateRes = await service.testAiConnection({
+      provider: 'groq',
+      apiKey: 'gsk_rate_limited_1234567890',
+      model: 'llama-3.3-70b-versatile',
+    });
+    expect(rateRes.ok).toBe(false);
+    expect(rateRes.reason).toBe('rate_limited');
+
+    const secretKey = 'gsk_SuperSecretDoNotLog99999999';
+    const warnSpy = jest
+      .spyOn(
+        (service as unknown as { logger: { warn: (msg: string) => void } })
+          .logger,
+        'warn',
+      )
+      .mockImplementation(() => undefined);
+    jest
+      .spyOn(global, 'fetch')
+      .mockRejectedValueOnce(new Error(`Network error with ${secretKey}`));
+    const netErr = await service.testAiConnection({
+      provider: 'groq',
+      apiKey: secretKey,
+      model: 'llama-3.3-70b-versatile',
+    });
+    expect(netErr.ok).toBe(false);
+    expect(netErr.reason).toBe('provider_error');
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy.mock.calls[0][0]).not.toContain(secretKey);
+    expect(warnSpy.mock.calls[0][0]).toContain('[REDACTED]');
+  });
 });

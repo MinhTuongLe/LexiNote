@@ -1,6 +1,6 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from '@reduxjs/toolkit/query';
-import type { Word, CreateWordDTO, Review, PaginatedResponse, DashboardStats, StudyStats, SettingsData, UserSettings, UpdateSettingsPayload, ImportedWord, LeaderboardEntry, GameType, LeaderboardQuery, AiExtractResponse, AiModel, AiProvider, VocabularyDeck, VocabularyDeckSummary, UserProfile } from '../types';
+import type { Word, CreateWordDTO, Review, PaginatedResponse, DashboardStats, StudyStats, SettingsData, UserSettings, UpdateSettingsPayload, ImportedWord, LeaderboardEntry, GameType, LeaderboardQuery, AiExtractResponse, AiModel, AiProvider, TestAiKeyResponse, VocabularyDeck, VocabularyDeckSummary, UserProfile } from '../types';
 import { logout, updateTokens, updateUser } from './authSlice';
 import type { User } from './authSlice';
 import type { RootState } from './index';
@@ -359,6 +359,23 @@ export const apiSlice = createApi({
         };
       },
     }),
+    testAiKey: builder.mutation<
+      TestAiKeyResponse,
+      { provider?: AiProvider; apiKey: string; model?: AiModel }
+    >({
+      query: ({ provider, apiKey, model }) => {
+        const trimmedApiKey = apiKey.trim();
+        return {
+          url: '/words/ai-test',
+          method: 'POST',
+          headers: trimmedApiKey ? { 'X-AI-Api-Key': trimmedApiKey } : undefined,
+          body: {
+            ...(provider ? { provider } : {}),
+            ...(model ? { model } : {}),
+          },
+        };
+      },
+    }),
     getCuratedDecks: builder.query<{ success: boolean; data: VocabularyDeckSummary[] }, { category?: string; search?: string } | void>({
       query: (params) => ({ url: '/decks/curated', params: params || undefined }),
       providesTags: ['Decks'],
@@ -510,6 +527,7 @@ export const {
   useRecordGameSessionFullMutation,
   useGetGameLeaderboardQuery,
   useAiExtractWordsMutation,
+  useTestAiKeyMutation,
   useGetCuratedDecksQuery,
   useGetDeckQuery,
   useImportDeckMutation,

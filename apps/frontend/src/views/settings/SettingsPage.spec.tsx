@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { MemoryRouter } from 'react-router-dom';
@@ -16,6 +16,7 @@ import {
 
 const mockShowAlert = vi.fn();
 const mockUpdateSettings = vi.fn();
+const mockTestAiKey = vi.fn();
 
 vi.mock('../../context/useCuteDialog', () => ({
   useCuteDialog: () => ({
@@ -27,7 +28,9 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (
       key: string,
-      defaultOrOpts?: string | { defaultValue?: string; masked?: string; provider?: string; prefix?: string },
+      defaultOrOpts?:
+        | string
+        | { defaultValue?: string; masked?: string; provider?: string; prefix?: string; model?: string; ms?: number },
     ) => {
       if (typeof defaultOrOpts === 'string') return defaultOrOpts;
       if (defaultOrOpts?.defaultValue) {
@@ -35,6 +38,8 @@ vi.mock('react-i18next', () => ({
         if (defaultOrOpts.masked) out = out.replace('{{masked}}', defaultOrOpts.masked);
         if (defaultOrOpts.provider) out = out.replace('{{provider}}', defaultOrOpts.provider);
         if (defaultOrOpts.prefix) out = out.replace('{{prefix}}', defaultOrOpts.prefix);
+        if (defaultOrOpts.model) out = out.replace('{{model}}', defaultOrOpts.model);
+        if (defaultOrOpts.ms !== undefined) out = out.replace('{{ms}}', String(defaultOrOpts.ms));
         return out;
       }
       return key;
@@ -54,6 +59,7 @@ vi.mock('../../store/apiSlice', () => ({
     refetch: vi.fn(),
   }),
   useUpdateSettingsMutation: () => [mockUpdateSettings, { isLoading: false }],
+  useTestAiKeyMutation: () => [mockTestAiKey, { isLoading: false }],
 }));
 
 function renderSettingsPage() {
@@ -181,6 +187,52 @@ describe('SettingsPage Multi-Provider BYOK AI configuration', () => {
     fireEvent.click(modelTrigger);
     fireEvent.click(screen.getByText('Llama 3.1 8B Instant (Ultra Fast)'));
     expect(window.localStorage.getItem(AI_MODEL_STORAGE_KEYS.groq)).toBe('llama-3.1-8b-instant');
+  });
+
+  it('tests API key connectivity and displays latency on success or rejection error', async () => {
+    mockTestAiKey
+      .mockReturnValueOnce({
+        unwrap: vi.fn().mockResolvedValue({
+          ok: true,
+          provider: 'gemini',
+          model: 'gemini-2.5-flash',
+          latencyMs: 245,
+        }),
+      })
+      .mockReturnValueOnce({
+        unwrap: vi.fn().mockResolvedValue({
+          ok: false,
+          provider: 'gemini',
+          model: 'gemini-2.5-flash',
+          latencyMs: 110,
+          reason: 'invalid_key',
+        }),
+      });
+
+    renderSettingsPage();
+
+    const keyInput = screen.getByLabelText(/Personal Gemini AI API Key/i);
+    fireEvent.change(keyInput, { target: { value: 'AIzaSyTestConnectionKey1234567890' } });
+
+    const testBtn = screen.getByRole('button', { name: /Test Connection/i });
+    fireEvent.click(testBtn);
+
+    await waitFor(() => {
+      expect(mockTestAiKey).toHaveBeenCalledWith({
+        provider: 'gemini',
+        model: 'gemini-2.5-flash',
+        apiKey: 'AIzaSyTestConnectionKey1234567890',
+      });
+    });
+    expect(await screen.findByTestId('ai-key-test-result')).toHaveTextContent(
+      /Connected to Gemini AI \(gemini-2\.5-flash\) in 245ms/i,
+    );
+
+    // Invalid key response
+    fireEvent.click(testBtn);
+    expect(await screen.findByTestId('ai-key-test-result')).toHaveTextContent(
+      /Gemini AI rejected this API key/i,
+    );
   });
 
   it('renders Chrome Extension section and opens the setup guide modal', () => {

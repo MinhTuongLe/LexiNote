@@ -44,3 +44,66 @@
   min-height: 80px;
   resize: vertical;
 }
+
+.word-input-row,
+.word-audio-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.word-input-row input,
+.word-audio-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.word-autofill-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.word-autofill-status {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.word-autofill-status.ok {
+  color: var(--success, #1e8e5a);
+}
+
+.word-autofill-status.info {
+  color: var(--text-muted);
+}
+
+.word-audio-preview-btn {
+  flex-shrink: 0;
+  width: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--secondary);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.word-audio-preview-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 3px 3px 0px 0px var(--border);
+}
+
+@media (max-width: 480px) {
+  .word-input-row {
+    flex-direction: column;
+  }
+
+  .word-autofill-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
