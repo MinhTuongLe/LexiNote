@@ -28,7 +28,7 @@ Tài liệu này tổng hợp bản đồ hạ tầng production, biến môi tr
 - **Start Command:** `node dist/main` (tương đương `npm run start:prod`)
 - **Lưu ý quan trọng về `NODE_ENV=production`:**
   - Trên Render, `NODE_ENV=production` được bật ngay từ bước `npm install`, khiến npm bỏ qua `devDependencies`.
-  - Vì vậy các gói phục vụ build (`@nestjs/cli`, `typescript`, `prisma`, `@types/node`, `@types/bcryptjs`, `@types/nodemailer`, `@types/passport-jwt`, `@types/pg`) **phải nằm trong `dependencies`** của `apps/backend/package.json` — không được chuyển sang `devDependencies`.
+  - Vì vậy các gói phục vụ build (`@nestjs/cli`, `typescript`, `prisma`, `@types/node`, `@types/nodemailer`, `@types/passport-jwt`, `@types/pg`) **phải nằm trong `dependencies`** của `apps/backend/package.json` — không được chuyển sang `devDependencies`.
 
 ### Frontend & Dashboard (Vercel)
 - **Client Web:** Root `apps/frontend`, Build `npm run build` (`tsc -b && vite build`), Output `dist`, SPA rewrite tại `apps/frontend/vercel.json`. File `apps/frontend/public/downloads/lexinote-extension.zip` được copy tự động vào `dist/downloads/`.
