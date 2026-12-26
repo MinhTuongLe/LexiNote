@@ -44,7 +44,7 @@ apps/frontend/src/
 │   ├── authUtils.ts             # checkHasSeenGuide / markGuideAsSeenLocal
 │   ├── errorUtils.ts            # getApiErrorMessage / getApiErrorPayload
 │   ├── extensionUtils.ts        # Nhận diện Chromium desktop, zero-FOB extension detection & đồng bộ 1 chạm
-│   ├── pwa.ts                   # Đăng ký Service Worker & lắng nghe beforeinstallprompt (PWA)
+│   ├── pwa.ts                   # Đăng ký Service Worker, lắng nghe beforeinstallprompt & phát hiện nền tảng (iOS/Android/Desktop)
 │   ├── pushNotifications.ts     # W3C Web Push (VAPID) subscribe/unsubscribe & phát hiện tên thiết bị/múi giờ
 │   ├── serverWake.ts            # Theo dõi cold-start Render cho ServerWakeBanner
 │   ├── speech.ts                # Web Speech API (TTS) speakText
@@ -54,9 +54,9 @@ apps/frontend/src/
 │   ├── wordTypeUtils.ts         # CANONICAL_WORD_TYPES & normalizeWordType
 │   └── wordUtils.ts             # getTypeLabel (hệ thống + custom word types)
 ├── locales/
-│   ├── en/ & en.ts              # 14 file JSON tiếng Anh (ai_extract, auth, common, dashboard, decks, games, library, nav, profile, settings, stats, study, welcome, words)
-│   └── vi/ & vi.ts              # 14 file JSON tiếng Việt
-├── components/                  # UI tái sử dụng: Button, Card, Modal, Dialog, CuteSelect, Navbar, WordForm, WordImport, AiExtractModal, ExtensionGuideModal, BackButton, Confetti, CountUp, ScrollToTop, SkeletonWordCard
+│   ├── en/ & en.ts              # 15 file JSON tiếng Anh (ai_extract, auth, common, dashboard, decks, games, library, nav, notifications, profile, settings, stats, study, welcome, words)
+│   └── vi/ & vi.ts              # 15 file JSON tiếng Việt
+├── components/                  # UI tái sử dụng: Button, Card, Modal, Dialog, CuteSelect, Navbar, NotificationBell, WordForm, WordImport, AiExtractModal, ExtensionGuideModal, PwaInstallGuideModal, BackButton, Confetti, CountUp, ScrollToTop, SkeletonWordCard
 └── views/
     ├── auth/                    # Login, Register, VerifyEmail, ForgotPassword
     ├── guide/                   # WelcomePage (onboarding 4 slides)
@@ -65,8 +65,9 @@ apps/frontend/src/
     ├── dashboard/               # DashboardPage (tổng quan học tập, streak, hành động nhanh, gợi ý Chrome Extension có thể tắt, từ gần đây)
     ├── decks/                   # DecksPage & DeckDetailModal (bộ từ vựng chuẩn)
     ├── games/                   # MatchGame (minigame ghép cặp Anh-Việt)
+    ├── notifications/           # NotificationsPage (Hộp thư thông báo, lịch nhắc học hàng ngày, bật/tắt Web Push & quản lý thiết bị)
     ├── profile/                 # ProfilePage (hồ sơ, avatar emoji, đổi email OTP 2 bước, quản lý phiên đăng nhập/thiết bị, đổi mật khẩu, xóa tài khoản)
-    ├── settings/                # SettingsPage & LanguageSettingsPage (ngôn ngữ, âm thanh, mục tiêu tháng, Multi-Provider BYOK AI Key + Test Connection, Chrome Extension Guide & Sync, cài đặt PWA, custom word types)
+    ├── settings/                # SettingsPage & LanguageSettingsPage (ngôn ngữ, âm thanh, mục tiêu tháng, Multi-Provider BYOK AI Key + Test Connection, Chrome Extension Guide & Sync, cài đặt PWA & PwaInstallGuideModal, custom word types)
     └── stats/                   # StatsPage + styles/ (9 file CSS mô-đun) + components/dashboard/* + components/details/*
 ```
 
