@@ -1,4 +1,4 @@
-# Frontend — Client Web Application (`frontend/`)
+# Frontend — Client Web Application (`apps/frontend/`)
 
 > Ứng dụng web học từ vựng dành cho người dùng cuối.  
 > **URL Local:** `http://localhost:5173` · **API Base:** `VITE_API_URL` (mặc định `http://localhost:1337/api/v1/client`)
@@ -17,10 +17,10 @@
 
 ---
 
-## 2. Cấu trúc thư mục `frontend/src/`
+## 2. Cấu trúc thư mục `apps/frontend/src/`
 
 ```text
-frontend/src/
+apps/frontend/src/
 ├── main.tsx                     # Root render (StrictMode, Redux Provider, BrowserRouter, DialogProvider)
 ├── App.tsx & App.css            # Định tuyến chính, màn hình Dashboard, global modals & maintenance notice
 ├── index.css                    # Design tokens (:root), global reset, scrollbar, input/select styles
@@ -39,8 +39,10 @@ frontend/src/
 ├── types/
 │   └── index.ts                 # TypeScript interfaces cho Word, Review, Settings, Stats, Deck, Leaderboard...
 ├── utils/
+│   ├── aiSettings.ts            # Lưu trữ BYOK Gemini API Key & model trên localStorage
 │   ├── authUtils.ts             # checkHasSeenGuide / markGuideAsSeenLocal
 │   ├── errorUtils.ts            # getApiErrorMessage / getApiErrorPayload
+│   ├── extensionUtils.ts        # Nhận diện Chromium desktop, zero-FOB extension detection & đồng bộ 1 chạm
 │   ├── speech.ts                # Web Speech API (TTS) speakText
 │   ├── time.ts                  # formatTimeSpent
 │   ├── wordTypeUtils.ts         # CANONICAL_WORD_TYPES & normalizeWordType
@@ -48,17 +50,17 @@ frontend/src/
 ├── locales/
 │   ├── en/ & en.ts              # 14 file JSON tiếng Anh (ai_extract, auth, common, dashboard, decks, games, library, nav, profile, settings, stats, study, welcome, words)
 │   └── vi/ & vi.ts              # 14 file JSON tiếng Việt
-├── components/                  # UI tái sử dụng: Button, Card, Modal, Dialog, CuteSelect, Navbar, WordForm, WordImport, AiExtractModal, BackButton, Confetti, CountUp, ScrollToTop, SkeletonWordCard
+├── components/                  # UI tái sử dụng: Button, Card, Modal, Dialog, CuteSelect, Navbar, WordForm, WordImport, AiExtractModal, ExtensionGuideModal, BackButton, Confetti, CountUp, ScrollToTop, SkeletonWordCard
 └── views/
     ├── auth/                    # Login, Register, VerifyEmail, ForgotPassword
     ├── guide/                   # WelcomePage (onboarding 4 slides)
     ├── Library.tsx              # Kho từ vựng cá nhân (search, filter, load more, bulk actions, export Excel)
     ├── StudyMode.tsx            # Ôn tập 4 chế độ: Flashcard 3D, Quiz, Writing, Listening
-    ├── dashboard/               # DashboardPage (tổng quan học tập, streak, hành động nhanh, từ gần đây)
+    ├── dashboard/               # DashboardPage (tổng quan học tập, streak, hành động nhanh, gợi ý Chrome Extension có thể tắt, từ gần đây)
     ├── decks/                   # DecksPage & DeckDetailModal (bộ từ vựng chuẩn)
     ├── games/                   # MatchGame (minigame ghép cặp Anh-Việt)
     ├── profile/                 # ProfilePage (hồ sơ, avatar emoji, đổi email OTP 2 bước, quản lý phiên đăng nhập/thiết bị, đổi mật khẩu, xóa tài khoản)
-    ├── settings/                # SettingsPage & LanguageSettingsPage (ngôn ngữ, âm thanh, mục tiêu tháng, custom word types)
+    ├── settings/                # SettingsPage & LanguageSettingsPage (ngôn ngữ, âm thanh, mục tiêu tháng, BYOK Gemini API Key & model, Chrome Extension Guide & Sync, custom word types)
     └── stats/                   # StatsPage + styles/ (9 file CSS mô-đun) + components/dashboard/* + components/details/*
 ```
 

@@ -1,0 +1,118 @@
+export type GeminiModel =
+  | 'gemini-2.5-flash'
+  | 'gemini-2.5-flash-lite'
+  | 'gemini-2.0-flash';
+
+export type ExtensionLocale = 'en' | 'vi';
+
+export interface ExtensionUser {
+  id: number;
+  email: string;
+  fullName: string;
+  avatar?: string;
+}
+
+export interface ExtensionAuthState {
+  token: string;
+  refreshToken?: string;
+  user: ExtensionUser;
+}
+
+export interface ExtensionSettings {
+  apiBaseUrl: string;
+  webAppUrl: string;
+  geminiApiKey: string;
+  geminiModel: GeminiModel;
+  locale: ExtensionLocale;
+  darkTheme: boolean;
+  quickWidgetEnabled: boolean;
+}
+
+export interface CreateWordPayload {
+  word: string;
+  meaningVi: string;
+  example?: string;
+  type: string;
+  phonetic?: string;
+  audioUrl?: string;
+}
+
+export interface PendingWordItem extends CreateWordPayload {
+  queuedAt: number;
+}
+
+export interface LookupResult {
+  word: string;
+  phonetic: string;
+  type: string;
+  audioUrl: string;
+  definitionEn: string;
+  meaningViSuggestion: string;
+}
+
+export interface AiExtractedWord {
+  word: string;
+  meaningVi: string;
+  type: string;
+  phonetic: string;
+  example: string;
+  context: string;
+}
+
+export interface AiExtractResult {
+  success: boolean;
+  source?: 'gemini' | 'heuristic';
+  keySource?: 'user' | 'server' | 'none';
+  model?: string;
+  fallbackReason?: string;
+  words: AiExtractedWord[];
+}
+
+export interface DueReviewItem {
+  id: number;
+  interval: number;
+  easeFactor: number;
+  word: {
+    id: number;
+    word: string;
+    meaningVi: string;
+    phonetic?: string;
+    type?: string;
+    example?: string;
+  };
+}
+
+export interface ExtensionStateSnapshot {
+  auth: ExtensionAuthState | null;
+  settings: ExtensionSettings;
+  dueCount: number;
+  lastDueSyncAt: number | null;
+  pendingQueueCount: number;
+}
+
+export type ExtensionMessage =
+  | { type: 'GET_STATE' }
+  | { type: 'LOGIN'; email: string; password: string }
+  | { type: 'LOGOUT' }
+  | { type: 'UPDATE_SETTINGS'; settings: Partial<ExtensionSettings> }
+  | {
+      type: 'SYNC_FROM_WEB';
+      payload: {
+        token: string;
+        refreshToken?: string;
+        user: ExtensionUser;
+        geminiApiKey?: string;
+        geminiModel?: GeminiModel;
+        apiBaseUrl?: string;
+        webAppUrl?: string;
+        locale?: ExtensionLocale;
+        darkTheme?: boolean;
+      };
+    }
+  | { type: 'LOOKUP_WORD'; word: string; contextSentence?: string }
+  | { type: 'SAVE_WORD'; payload: CreateWordPayload }
+  | { type: 'IMPORT_WORDS'; words: CreateWordPayload[] }
+  | { type: 'AI_EXTRACT'; text: string; maxWords?: number }
+  | { type: 'GET_DUE_REVIEWS'; forceRefresh?: boolean }
+  | { type: 'SUBMIT_REVIEW'; reviewId: number; quality: number }
+  | { type: 'FLUSH_QUEUE' };

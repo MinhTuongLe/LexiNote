@@ -13,7 +13,24 @@ _No unreleased changes yet._
 
 ---
 
-## 🚀 [Released / Latest] — 2026-11-30 to 2026-12-26
+## 🚀 [Released / Latest] — 2026-12-26 (Monorepo `apps/`, BYOK Gemini & Chrome Extension MV3)
+
+### ✨ Added
+- **BYOK Gemini API Key (`apps/frontend/`, `apps/backend/`)** — Added personal Gemini API key & model (`gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-2.0-flash`) configuration in Client Settings (`localStorage` only, never logged or stored on server), `X-Gemini-Api-Key` CORS header + user-key priority with server/heuristic fallback in `POST /api/v1/client/words/ai-extract`, source badges (`Gemini AI` vs `Heuristic`), and seamless round-trip navigation between AI Extract and Settings.
+- **Free Chrome Extension MV3 (`apps/extension/`)** — Built Manifest V3 companion extension with Shadow DOM floating Quick-Save widget (auto context sentence, Free Dictionary IPA/POS/definition, automatic EN→VI translation via MyMemory), passage AI Smart Extract with BYOK key, Popup with Quick Add + Mini Flashcard SRS review + instant Due badge sync + offline Render cold-start queue, and automated `.zip` packaging (`scripts/package-extension.mjs`) served at `/downloads/lexinote-extension.zip`.
+- **Non-Intrusive Extension Onboarding & 1-Click Sync (`apps/frontend/`)** — Added Chromium-desktop-only dismissible Dashboard nudge banner (shown after user adds their first word), contextual tip in `AiExtractModal`, permanent Settings Extension section, `ExtensionGuideModal` with 4-step `chrome://extensions` guide + 1-click Copy & Download, zero-FOB `web-bridge.js` detection, and 1-click Account + BYOK Gemini Key sync.
+- **Chrome Extension CORS Policy (`apps/backend/`)** — Added `apps/backend/src/common/utils/cors.util.ts` supporting `chrome-extension://<32-char a-p id>` origins controlled via `ALLOW_CHROME_EXTENSIONS` and `ALLOWED_EXTENSION_IDS`, covered by unit and Fastify E2E tests.
+- **Root Monorepo Orchestrator (`package.json`)** — Added root scripts (`lint:all`, `test:all`, `build:all`, `build:extension`, `check:prod`) and documented Multi-Provider BYOK backlog in `docs/bugs/frontend-backlog.md`.
+
+### 🔧 Changed
+- **Monorepo Restructure (`apps/`)** — Reorganized `backend/`, `frontend/`, `dashboard/` into `apps/backend/`, `apps/frontend/`, `apps/dashboard/` alongside `apps/extension/`, updated `.github/dependabot.yml`, and synced all documentation across `README.md` and `docs/`.
+
+### 🐛 Fixed
+- **First-Time User UX & Accessibility (`apps/frontend/`)** — Fixed skipped `/welcome` onboarding and duplicate success modals on `/verify-email`, strengthened modal backdrop & opaque card contrast, replaced dead-end empty states on `/study`, `/match-game`, and `/dashboard` with direct Curated Decks/Library CTAs, fixed English Quiz/Listening distractor language leak to Vietnamese meanings, added pre-login `EN | VI` switcher in `Navbar`, fixed singular/plural word counts (`1 word`, `1 word due`), tightened `/register` and `WordForm` spacing with `*` required indicators, and improved future-day streak circle contrast.
+
+---
+
+## 🔐 [Profile Security, Gemini AI Extract & Dashboard Overhaul] — 2026-11-30 to 2026-12-26
 
 ### ✨ Added
 - **Client Profile Security (`frontend/`, `backend/`)** — Added active device/session management (`GET /auth/sessions`, `DELETE /auth/sessions/:sessionId`, `POST /auth/sessions/revoke-others`, `DELETE /auth/sessions`) and two-step email change with 6-digit OTP verification (`POST /auth/request-email-change`, `POST /auth/confirm-email-change`), including full EN/VI translations and unit tests (`ProfilePage.spec.tsx`, `auth.service.spec.ts`).

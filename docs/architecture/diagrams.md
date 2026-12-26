@@ -1,6 +1,6 @@
 # 📐 Hệ thống Lược đồ Kiến trúc & Luồng nghiệp vụ (`docs/architecture/diagrams.md`)
 
-Tài liệu này tổng hợp các lược đồ **Mermaid** cốt lõi của monorepo **LexiNote**, phản ánh trực tiếp schema Prisma (`backend/prisma/schema.prisma`) và luồng xử lý thực tế trong mã nguồn.
+Tài liệu này tổng hợp các lược đồ **Mermaid** cốt lõi của monorepo **LexiNote**, phản ánh trực tiếp schema Prisma (`apps/backend/prisma/schema.prisma`) và luồng xử lý thực tế trong mã nguồn.
 
 ---
 
@@ -8,12 +8,13 @@ Tài liệu này tổng hợp các lược đồ **Mermaid** cốt lõi của mo
 
 ```mermaid
 flowchart LR
-    subgraph Clients["Frontend Apps (Vercel)"]
-        FE["frontend/ (Client Web)\nhttps://lexi-note.vercel.app"]
-        DB_UI["dashboard/ (Admin Portal)\nhttps://lexi-note-dashboard.vercel.app"]
+    subgraph Clients["Client & Admin Apps"]
+        FE["apps/frontend/ (Client Web — Vercel)\nhttps://lexi-note.vercel.app"]
+        EXT["apps/extension/ (Chrome MV3)\n/downloads/lexinote-extension.zip"]
+        DB_UI["apps/dashboard/ (Admin Portal — Vercel)\nhttps://lexi-note-dashboard.vercel.app"]
     end
 
-    subgraph Backend["backend/ (Render — NestJS 11 + Fastify 5)"]
+    subgraph Backend["apps/backend/ (Render — NestJS 11 + Fastify 5)"]
         GW["Global Pipeline\nHelmet · Compress · Dynamic CORS\nThrottlerGuard · SystemMaintenanceGuard\nValidationPipe (forbidNonWhitelisted)"]
         CLIENT_API["/api/v1/client/*\nAuth · Word · Review · Deck\nGame · Achievement · Settings · Meta"]
         ADMIN_API["/api/v1/dashboard/*\nAuth · Analytics · Management · Words\nDecks · Moderation · Audit · Config"]
@@ -22,10 +23,14 @@ flowchart LR
     subgraph External["External Services"]
         PG[("Supabase PostgreSQL\nPrisma 7 + PgBouncer")]
         MAIL["Brevo HTTPS API\n(fallback: SMTP / Console)"]
-        AI["Gemini REST API\n(fallback: Local Heuristic)"]
+        AI["Gemini REST API (BYOK)\n(fallback: Local Heuristic)"]
+        DICT["Free Dictionary + MyMemory\n(No API Key Required)"]
     end
 
-    FE -->|"Bearer JWT + X-Refresh-Token"| GW
+    FE -->|"Bearer JWT + X-Gemini-Api-Key"| GW
+    EXT -->|"Bearer JWT + X-Gemini-Api-Key"| GW
+    EXT -.->|"Auto Phonetic & EN->VI"| DICT
+    FE -.->|"1-Click Web Bridge Sync"| EXT
     DB_UI -->|"Bearer Admin JWT"| GW
     GW --> CLIENT_API
     GW --> ADMIN_API

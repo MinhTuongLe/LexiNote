@@ -1,16 +1,15 @@
-# LexiNote Frontend — Feature & Improvement Backlog
+# LexiNote Frontend & Extension — Feature Backlog
 
-> **Phạm vi:** `frontend/` (Client Web) phối hợp với `backend/src/client/` khi cần mở rộng API.  
+> **Phạm vi:** `apps/frontend/` & `apps/extension/` phối hợp với `apps/backend/src/client/word/`.  
 > **Cập nhật gần nhất:** 2026-12-26
 
 ---
 
 ## Tính năng mới (Backlog)
 
-- [ ] **`P2` `[Missing-Feature]` BYOK — Cho phép người dùng tự nhập Gemini API Key trong Client Settings (`frontend/src/views/settings/SettingsPage.tsx`, `frontend/src/components/AiExtractModal.tsx`, `backend/src/client/word/`):**
-  - **Mục tiêu:** Để người dùng tự nhập Gemini API Key cá nhân dùng cho tính năng `AI Smart Word Extraction` thay vì dùng API key phía server của admin.
+- [ ] **`P2` `[Missing-Feature]` Multi-Provider BYOK — Mở rộng AI Extract hỗ trợ thêm OpenAI, Groq, OpenRouter ngoài Google Gemini (`apps/backend/src/client/word/`, `apps/frontend/src/views/settings/SettingsPage.tsx`, `apps/extension/`):**
+  - **Mục tiêu:** Hiện tại hệ thống chỉ nhận API key của Google Gemini (`X-Gemini-Api-Key`). Mở rộng để người dùng có thể chọn provider cá nhân khác (ví dụ OpenAI, Groq free tier, OpenRouter OpenAI-compatible) và nhập API key tương ứng cho tính năng `AI Smart Word Extraction` (và dịch ngữ cảnh trên Extension).
   - **Phạm vi triển khai dự kiến:**
-    - **Frontend Settings:** Thêm mục cấu hình AI (nhập/ẩn-hiện/xóa Gemini API Key + chọn model như `gemini-2.5-flash` / `gemini-2.5-flash-lite`, kèm link lấy key miễn phí từ Google AI Studio và hướng dẫn lưu trên trình duyệt `localStorage` hoặc mã hóa lưu DB tùy chốt khi làm).
-    - **Frontend `AiExtractModal`:** Hiển thị badge nguồn trích xuất (`Gemini AI` vs `Heuristic`), có nút dẫn nhanh sang Settings khi chưa nhập key, gửi key người dùng qua header `X-Gemini-Api-Key` (hoặc payload) khi gọi `POST /api/v1/client/words/ai-extract`.
-    - **Backend (`word.controller.ts`, `word.service.ts`, `main.ts`):** Whitelist header `X-Gemini-Api-Key` trong CORS, ưu tiên dùng key người dùng gửi lên (tuyệt đối không log key), fallback về `GEMINI_API_KEY` server (nếu có) hoặc bộ trích xuất heuristic cục bộ khi trống/lỗi.
-    - **i18n & Test:** Đầy đủ bản dịch EN/VI (`settings.json`, `ai_extract.json`), unit test backend & Vitest frontend, và kiểm tra trực tiếp trên browser.
+    - **Backend (`ai-extract.dto.ts`, `word.controller.ts`, `word.service.ts`, `main.ts`):** Thêm field `provider` (`gemini` | `openai` | `groq` | `openrouter`, mặc định `gemini`), allowlist model theo từng provider, chấp nhận header tổng quát `X-AI-Api-Key` (giữ tương thích ngược với `X-Gemini-Api-Key`), tuyệt đối không log key và giữ fallback về server key / heuristic cục bộ.
+    - **Frontend & Extension Settings:** Cho phép chọn Provider + Model tương ứng + nhập/ẩn-hiện/xóa key lưu cục bộ (`localStorage` / `chrome.storage.local`), đồng bộ qua `web-bridge` 1 chạm.
+    - **UI, i18n & Test:** Cập nhật badge nguồn trích xuất hiển thị đúng provider/model, đầy đủ bản dịch EN/VI, unit test backend/frontend/extension và E2E kiểm chứng.

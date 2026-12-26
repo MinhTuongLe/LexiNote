@@ -5,24 +5,25 @@
 ## 1. Luồng tổng thể
 
 ```text
-┌──────────────────────────┐        ┌──────────────────────────┐
-│  frontend/ (Port 5173)   │        │  dashboard/ (Port 5174)  │
-│  Client Web (Learners)   │        │  Admin Portal (ADMIN)    │
-└────────────┬─────────────┘        └────────────┬─────────────┘
-             │ /api/v1/client                    │ /api/v1/dashboard
-             ▼                                   ▼
-┌──────────────────────────────────────────────────────────────┐
-│                backend/ (Port 1337, prefix /api)             │
-│   NestJS 11 + Fastify 5 + Global ValidationPipe + Guards     │
-│   ├── src/client/* + src/meta/*    (JWT User)                │
-│   ├── src/dashboard/*              (JWT Admin)               │
-│   └── src/common/*                 (i18n, Mail/Brevo, Guards)│
-└──────────────────────────────┬───────────────────────────────┘
-                               │ Prisma 7 (@prisma/adapter-pg)
-                               ▼
-┌──────────────────────────────────────────────────────────────┐
-│              PostgreSQL (Supabase PgBouncer / Local)         │
-└──────────────────────────────────────────────────────────────┘
+┌──────────────────────────┐  ┌──────────────────────────┐  ┌──────────────────────────┐
+│ apps/frontend (5173)     │  │ apps/extension (MV3)     │  │ apps/dashboard (5174)    │
+│ Client Web (Learners)    │  │ Chrome Companion (Free)  │  │ Admin Portal (ADMIN)     │
+└────────────┬─────────────┘  └────────────┬─────────────┘  └────────────┬─────────────┘
+             │ /api/v1/client              │ /api/v1/client              │ /api/v1/dashboard
+             └──────────────┬──────────────┘                             ▼
+                            ▼
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                          apps/backend (Port 1337, prefix /api)                         │
+│             NestJS 11 + Fastify 5 + Global ValidationPipe + Guards + CORS              │
+│             ├── src/client/* + src/meta/*    (JWT User + BYOK Gemini)                  │
+│             ├── src/dashboard/*              (JWT Admin)                               │
+│             └── src/common/*                 (i18n, Mail/Brevo, Guards, CORS Util)     │
+└──────────────────────────────────────────┬─────────────────────────────────────────────┘
+                                           │ Prisma 7 (@prisma/adapter-pg)
+                                           ▼
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                       PostgreSQL (Supabase PgBouncer / Local)                          │
+└────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -83,19 +84,22 @@ Triển khai tại `backend/src/client/review/review.service.ts`:
 ## 5. Thiết lập chạy Local nhanh
 
 ### Biến môi trường cần thiết
-- **`backend/.env`** (xem `backend/.env.example`): `PORT=1337`, `NODE_ENV=development`, `ALLOWED_ORIGINS`, `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `BREVO_API_KEY`, `SENDER_EMAIL`; tùy chọn `GEMINI_API_KEY`, `GEMINI_MODEL`, `MASTER_VERIFY_CODE`.
-- **`frontend/.env`** (xem `frontend/.env.example`): `VITE_API_URL=http://localhost:1337/api/v1/client`, tùy chọn `VITE_MASTER_VERIFY_CODE=123456`.
-- **`dashboard/.env`** (xem `dashboard/.env.example`): `VITE_API_URL=http://localhost:1337/api/v1/dashboard`.
+- **`apps/backend/.env`** (xem `apps/backend/.env.example`): `PORT=1337`, `NODE_ENV=development`, `ALLOWED_ORIGINS`, `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `BREVO_API_KEY`, `SENDER_EMAIL`; tùy chọn `ALLOW_CHROME_EXTENSIONS`, `ALLOWED_EXTENSION_IDS`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `MASTER_VERIFY_CODE`.
+- **`apps/frontend/.env`** (xem `apps/frontend/.env.example`): `VITE_API_URL=http://localhost:1337/api/v1/client`, tùy chọn `VITE_MASTER_VERIFY_CODE=123456`.
+- **`apps/dashboard/.env`** (xem `apps/dashboard/.env.example`): `VITE_API_URL=http://localhost:1337/api/v1/dashboard`.
 > Xem ma trận biến môi trường đầy đủ và cấu hình Vercel/Render/Supabase tại [`docs/deployment.md`](../deployment.md).
 
 ### Lệnh khởi chạy
 ```bash
 # 1. Backend (http://localhost:1337, Swagger: /api/docs)
-cd backend && npm install && npx prisma generate && npm run start:dev
+cd apps/backend && npm install && npx prisma generate && npm run start:dev
 
 # 2. Frontend Client (http://localhost:5173)
-cd frontend && npm install && npm run dev
+cd apps/frontend && npm install && npm run dev
 
 # 3. Admin Dashboard (http://localhost:5174 — dùng yarn.lock)
-cd dashboard && yarn install && yarn dev
+cd apps/dashboard && yarn install && yarn dev
+
+# 4. Chrome Extension MV3 (build apps/extension/dist + đóng gói lexinote-extension.zip)
+npm run build:extension
 ```

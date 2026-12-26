@@ -1,0 +1,149 @@
+.auth-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 20px;
+}
+
+@media (max-width: 600px) {
+  .auth-container {
+    padding: 0;
+  }
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 450px;
+  padding: 28px 34px !important;
+}
+
+@media (max-width: 600px) {
+  .auth-card {
+    padding: 20px 16px !important;
+  }
+  
+  .auth-icon-circle {
+    width: 60px;
+    height: 60px;
+  }
+  
+  .auth-header h2 {
+    font-size: 1.5rem;
+  }
+}
+
+.auth-header {
+  text-align: center;
+  margin-bottom: 18px;
+}
+
+.auth-logo {
+  width: 64px;
+  margin-bottom: 10px;
+}
+
+.auth-icon-circle {
+  width: 72px;
+  height: 72px;
+  border: 3px solid var(--border);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 16px;
+  background: var(--secondary);
+  box-shadow: 3px 3px 0px var(--border);
+  color: var(--text);
+}
+
+.auth-icon-circle.success {
+  background: var(--accent);
+}
+
+.auth-header h2 {
+  font-size: 1.8rem;
+  margin-bottom: 8px;
+  color: var(--text);
+}
+
+.auth-header p {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-submit {
+  width: 100%;
+  margin-top: 6px;
+  height: 48px;
+}
+
+.auth-footer {
+  text-align: center;
+  margin-top: 16px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.auth-footer span {
+  color: #C23356;
+  cursor: pointer;
+  text-decoration: underline;
+  transition: color 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.auth-footer span:hover {
+  color: #9F2141;
+}
+
+/* Code input */
+.code-input {
+  text-align: center;
+  font-size: 1.5rem !important;
+  letter-spacing: 0.5rem;
+  font-weight: 700 !important;
+}
+
+/* Forgot password link */
+.auth-options {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  /* margin-bottom: 20px; */
+}
+
+.forgot-password-link {
+  font-size: 0.9rem;
+  color: #C23356;
+  cursor: pointer;
+  font-weight: 700;
+  transition: all 0.2s;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-family: inherit;
+}
+
+.auth-inline-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #C23356;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.forgot-password-link:hover,
+.auth-inline-link:hover {
+  color: #9F2141;
+  text-decoration: underline;
+}

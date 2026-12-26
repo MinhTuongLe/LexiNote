@@ -8,9 +8,9 @@ Thư mục này lưu toàn bộ danh sách lỗi, thiếu sót API mapping, vấ
 
 | File | Phạm vi | Mô tả |
 | --- | --- | --- |
-| [frontend-backlog.md](frontend-backlog.md) | `frontend/` ↔ `backend/src/client/` | Hạng mục tính năng mới cho Client Web (BYOK Gemini API Key trong Settings & AI Extract). |
+| [frontend-backlog.md](frontend-backlog.md) | `apps/frontend/` · `apps/extension/` ↔ `apps/backend/src/client/` | Hạng mục tính năng mới: mở rộng Multi-Provider BYOK (OpenAI, Groq, OpenRouter ngoài Gemini). |
 
-> Toàn bộ báo cáo rà soát & backlog đợt 1 và đợt 2 trước đó (`dashboard-backlog.md`, `backend-backlog.md`, `frontend-functionality-audit.md`, `frontend-e2e-bug-report.md`, `dashboard-e2e-bug-report.md`) đã hoàn thành 100%, kiểm chứng và được dọn gọn khỏi repo để tránh nhiễu ngữ cảnh.
+> Toàn bộ báo cáo rà soát, backlog đợt 1 & đợt 2 (`dashboard-backlog.md`, `backend-backlog.md`, `frontend-functionality-audit.md`, `frontend-e2e-bug-report.md`, `dashboard-e2e-bug-report.md`) và tính năng BYOK Gemini API Key trước đó đều đã hoàn thành 100%, kiểm chứng và được dọn gọn khỏi repo để tránh nhiễu ngữ cảnh.
 
 ---
 
