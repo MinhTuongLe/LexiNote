@@ -41,5 +41,21 @@
   "autofill_success_ai": "Đã tự điền bằng {{provider}}!",
   "autofill_success_ai_with_def": "Đã tự điền bằng {{provider}}! ({{def}})",
   "autofill_not_found": "Không tìm thấy từ trong từ điển — bạn có thể tự nhập chi tiết bên dưới.",
-  "play_audio_preview": "Nghe thử phát âm"
+  "play_audio_preview": "Nghe thử phát âm",
+  "legacy_xls_unsupported": "Định dạng .xls cũ không được hỗ trợ. Vui lòng lưu lại thành .xlsx hoặc .csv rồi thử lại.",
+  "tab_quizlet_anki": "Quizlet / Anki",
+  "quizlet_anki_hint": "Sao chép văn bản xuất từ Quizlet (Export → Copy text) hoặc Anki (.txt/.tsv) rồi dán vào bên dưới.",
+  "insert_sample": "Chèn mẫu thử",
+  "term_separator_label": "Ngăn cách Từ & Nghĩa",
+  "card_separator_label": "Ngăn cách giữa các thẻ",
+  "sep_tab": "Tab (mặc định Quizlet / Anki)",
+  "sep_auto": "Tự động nhận diện",
+  "sep_dash": "Dấu gạch ngang ( - )",
+  "sep_comma": "Dấu phẩy (,)",
+  "sep_semicolon": "Dấu chấm phẩy (;)",
+  "card_sep_newline": "Xuống dòng",
+  "card_sep_blank_line": "Dòng trống",
+  "card_sep_semicolon": "Dấu chấm phẩy (;)",
+  "swap_order_label": "Đảo ngược (Nghĩa → Từ)",
+  "quizlet_placeholder": "Dán dữ liệu Quizlet hoặc Anki vào đây...\n\nVí dụ:\nresilience\tsự kiên cường\nmitigate\tgiảm nhẹ"
 }

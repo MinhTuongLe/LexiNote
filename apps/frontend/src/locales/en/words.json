@@ -41,5 +41,21 @@
   "autofill_success_ai": "Auto-filled with {{provider}}!",
   "autofill_success_ai_with_def": "Auto-filled with {{provider}}! ({{def}})",
   "autofill_not_found": "No dictionary entry found — feel free to fill in the details manually.",
-  "play_audio_preview": "Play pronunciation audio"
+  "play_audio_preview": "Play pronunciation audio",
+  "legacy_xls_unsupported": "Legacy .xls files are not supported. Please save as .xlsx or .csv and try again.",
+  "tab_quizlet_anki": "Quizlet / Anki",
+  "quizlet_anki_hint": "Copy exported text from Quizlet (Export → Copy text) or Anki (.txt/.tsv) and paste below.",
+  "insert_sample": "Insert sample",
+  "term_separator_label": "Between term & meaning",
+  "card_separator_label": "Between cards",
+  "sep_tab": "Tab (Quizlet / Anki default)",
+  "sep_auto": "Auto detect",
+  "sep_dash": "Dash ( - )",
+  "sep_comma": "Comma (,)",
+  "sep_semicolon": "Semicolon (;)",
+  "card_sep_newline": "New line",
+  "card_sep_blank_line": "Blank line",
+  "card_sep_semicolon": "Semicolon (;)",
+  "swap_order_label": "Swap order (Meaning → Word)",
+  "quizlet_placeholder": "Paste Quizlet or Anki TSV text here...\n\nExample:\nresilience\tsự kiên cường\nmitigate\tgiảm nhẹ"
 }

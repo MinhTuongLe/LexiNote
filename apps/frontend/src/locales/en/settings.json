@@ -126,5 +126,14 @@
   "ext_use2_title": "Passage AI Extract",
   "ext_use2_desc": "Highlight a paragraph or right-click to extract key words using your BYOK AI key.",
   "ext_use3_title": "Mini Flashcard Popup",
-  "ext_use3_desc": "See due review count on the toolbar icon and flip flashcards right from the popup."
+  "ext_use3_desc": "See due review count on the toolbar icon and flip flashcards right from the popup.",
+  "pwa_section_title": "Install App (Mobile & Desktop)",
+  "pwa_installed_badge": "Installed",
+  "pwa_ready_badge": "PWA Ready",
+  "pwa_section_subtitle": "Study flashcards full-screen like a native app",
+  "pwa_installed_desc": "You are using LexiNote as an installed app.",
+  "pwa_install_desc": "Install LexiNote to your home screen or desktop for faster launch and full-screen study mode.",
+  "pwa_ios_hint": "On iPhone/iPad Safari, tap Share → Add to Home Screen to install LexiNote.",
+  "pwa_browser_hint": "Use your browser menu (Install app / Add to Home Screen) to pin LexiNote for full-screen study.",
+  "pwa_install_btn": "Install App"
 }

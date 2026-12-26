@@ -16,6 +16,7 @@ import {
   Puzzle,
   Download,
   Zap,
+  Smartphone,
 } from 'lucide-react';
 import BackButton from '../../components/BackButton';
 import Button from '../../components/Button';
@@ -45,6 +46,13 @@ import {
   setStoredAiProvider,
 } from '../../utils/aiSettings';
 import { getInstalledExtensionVersion } from '../../utils/extensionUtils';
+import {
+  isIosSafariBrowser,
+  isStandalonePwa,
+  subscribePwaInstallPrompt,
+  triggerPwaInstall,
+  type BeforeInstallPromptEvent,
+} from '../../utils/pwa';
 import type {
   AiConnectionFailureReason,
   AiModel,
@@ -103,6 +111,24 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
   >(null);
   const [isExtensionGuideOpen, setIsExtensionGuideOpen] = useState(false);
   const installedExtensionVersion = getInstalledExtensionVersion();
+  const [pwaInstallPrompt, setPwaInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [isPwaInstalled, setIsPwaInstalled] = useState<boolean>(() => isStandalonePwa());
+  const isIosSafari = isIosSafariBrowser();
+
+  useEffect(() => {
+    const unsubscribe = subscribePwaInstallPrompt((event) => {
+      setPwaInstallPrompt(event);
+      if (isStandalonePwa()) setIsPwaInstalled(true);
+    });
+    return unsubscribe;
+  }, []);
+
+  const handleInstallPwa = async () => {
+    const outcome = await triggerPwaInstall();
+    if (outcome === 'accepted') {
+      setIsPwaInstalled(true);
+    }
+  };
 
   useEffect(() => {
     updateSettingsRef.current = updateSettings;
@@ -676,6 +702,57 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                       ? t('settings.ext_manage_btn', 'Guide & Sync')
                       : t('settings.ext_install_btn', 'Install Guide')}
                   </Button>
+                </div>
+              </div>
+            </div>
+
+            <div className="settings-divider"></div>
+
+            {/* Installable App (PWA) */}
+            <div className="settings-group" data-testid="settings-pwa-section">
+              <div className="settings-header">
+                <Smartphone className="settings-icon" size={20} />
+                <h4>{t('settings.pwa_section_title', 'Install App (Mobile & Desktop)')}</h4>
+                <span className={`ai-status-pill ${isPwaInstalled ? 'configured' : 'unconfigured'}`}>
+                  {isPwaInstalled
+                    ? t('settings.pwa_installed_badge', 'Installed')
+                    : t('settings.pwa_ready_badge', 'PWA Ready')}
+                </span>
+              </div>
+              <div className="settings-content">
+                <div className="setting-item ext-settings-item">
+                  <div className="setting-label">
+                    <span>
+                      {t('settings.pwa_section_subtitle', 'Study flashcards full-screen like a native app')}
+                    </span>
+                    <p>
+                      {isPwaInstalled
+                        ? t(
+                            'settings.pwa_installed_desc',
+                            'You are using LexiNote as an installed app.',
+                          )
+                        : isIosSafari
+                          ? t(
+                              'settings.pwa_ios_hint',
+                              'On iPhone/iPad Safari, tap Share → Add to Home Screen to install LexiNote.',
+                            )
+                          : pwaInstallPrompt
+                            ? t(
+                                'settings.pwa_install_desc',
+                                'Install LexiNote to your home screen or desktop for faster launch and full-screen study mode.',
+                              )
+                            : t(
+                                'settings.pwa_browser_hint',
+                                'Use your browser menu (Install app / Add to Home Screen) to pin LexiNote for full-screen study.',
+                              )}
+                    </p>
+                  </div>
+                  {!isPwaInstalled && pwaInstallPrompt && (
+                    <Button variant="primary" size="sm" onClick={handleInstallPwa}>
+                      <Download size={15} />
+                      {t('settings.pwa_install_btn', 'Install App')}
+                    </Button>
+                  )}
                 </div>
               </div>
             </div>

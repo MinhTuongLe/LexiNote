@@ -9,7 +9,13 @@ and this project adheres to Semantic Versioning as it matures.
 
 ## [Unreleased]
 
-_No unreleased changes yet._
+### ✨ Added
+- **Quizlet & Anki Paste Import (`apps/frontend/`)** — Added a dedicated **Quizlet / Anki** tab in `WordImport` with auto/manual term & card separators (`Tab`, ` - `, `,`, `;`, blank line), order swapping (`Meaning → Word`), automatic Anki export header (`#separator`, `#html`, `#notetype`, ...) & HTML tag stripping, 1-click sample insert, `.tsv`/`.txt` file upload support, EN/VI translations, and unit/component tests (`wordSpreadsheet.spec.ts`, `WordImport.spec.tsx`).
+- **Installable Web App / PWA (`apps/frontend/`)** — Added native zero-dependency PWA support (`public/manifest.webmanifest`, `180x180`/`192x192`/`512x512` icons, `public/sw.js` with network-first navigation + safe static asset caching excluding `/api/*` and `/downloads/*`, `vercel.json` cache headers, `src/utils/pwa.ts`, and an Install App card in `SettingsPage`).
+
+### 🔒 Security & Maintenance
+- **Replaced vulnerable `xlsx` (`apps/frontend/`)** — Migrated `.xlsx` import/export in `WordImport.tsx` and `Library.tsx` to lazy-loaded `read-excel-file` (`universal-single-thread`) and `write-excel-file` (`browser`) via `src/utils/wordSpreadsheet.ts` with real round-trip `.xlsx` tests, bringing `apps/frontend` to **0 `npm audit` vulnerabilities**.
+- **Patched Backend Prisma 7 transitive advisories (`apps/backend/`)** — Added targeted `overrides` (`effect@^3.22.6`, `mysql2@^3.27.0`) regenerated with npm 10 while staying on stable `prisma@7.10.1` (`@prisma/client` / `@prisma/adapter-pg` latest), bringing `apps/backend` (`--omit=dev`) to **0 vulnerabilities** without breaking `prisma migrate deploy`.
 
 ---
 

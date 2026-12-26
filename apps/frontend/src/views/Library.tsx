@@ -206,26 +206,11 @@ const Library: React.FC = () => {
         return;
       }
 
-      const dataToExport = allWords.map((w) => {
-        const synonyms = w.relations?.filter((r) => r.type === 'synonym').map((r) => r.value).join(', ') || '';
-        const antonyms = w.relations?.filter((r) => r.type === 'antonym').map((r) => r.value).join(', ') || '';
-        return {
-          Word: w.word,
-          Meaning: w.meaningVi,
-          Type: w.type,
-          Phonetic: w.phonetic || '',
-          AudioUrl: w.audioUrl || '',
-          Synonyms: synonyms,
-          Antonyms: antonyms,
-          Example: w.example || '',
-        };
-      });
-
-      const XLSX = await import('xlsx');
-      const worksheet = XLSX.utils.json_to_sheet(dataToExport);
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, 'MyWords');
-      XLSX.writeFile(workbook, `LexiNote_Library_${new Date().toISOString().split('T')[0]}.xlsx`);
+      const { exportWordsToXlsx } = await import('../utils/wordSpreadsheet');
+      await exportWordsToXlsx(
+        allWords,
+        `LexiNote_Library_${new Date().toISOString().split('T')[0]}.xlsx`,
+      );
     } catch (err) {
       console.error('Export failed:', err);
       showAlert(t('common.error'), getApiErrorMessage(err, t('common.error')), 'error');

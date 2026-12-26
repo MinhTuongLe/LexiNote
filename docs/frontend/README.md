@@ -12,7 +12,8 @@
 - **State & Data Fetching:** Redux Toolkit (`authSlice`) + RTK Query (`apiSlice`)
 - **i18n:** `i18next` + `react-i18next` + `i18next-browser-languagedetector` (2 ngôn ngữ: `en`, `vi`, 14 namespaces)
 - **UI & Animation:** Plain CSS với CSS custom properties (`index.css`), `lucide-react`
-- **Import/Export:** `xlsx` (CSV/Excel, nạp động bằng `import('xlsx')`)
+- **Import/Export:** `read-excel-file` + `write-excel-file` (`.xlsx` nạp động qua `src/utils/wordSpreadsheet.ts`), CSV/TSV/TXT & Quizlet/Anki paste import
+- **PWA:** Native zero-dependency Web App Manifest (`public/manifest.webmanifest`), Service Worker (`public/sw.js`), bộ icon `180/192/512px` và `src/utils/pwa.ts`
 - **Testing:** Vitest 4 + `@testing-library/react` + `jsdom` (`npm test -- --run`)
 
 ---
@@ -39,12 +40,16 @@ apps/frontend/src/
 ├── types/
 │   └── index.ts                 # TypeScript interfaces cho Word, Review, Settings, Stats, Deck, Leaderboard...
 ├── utils/
-│   ├── aiSettings.ts            # Lưu trữ BYOK Gemini API Key & model trên localStorage
+│   ├── aiSettings.ts            # Lưu trữ Multi-Provider BYOK AI Key & model (Gemini/OpenAI/Groq/OpenRouter) trên localStorage
 │   ├── authUtils.ts             # checkHasSeenGuide / markGuideAsSeenLocal
 │   ├── errorUtils.ts            # getApiErrorMessage / getApiErrorPayload
 │   ├── extensionUtils.ts        # Nhận diện Chromium desktop, zero-FOB extension detection & đồng bộ 1 chạm
+│   ├── pwa.ts                   # Đăng ký Service Worker & lắng nghe beforeinstallprompt (PWA)
+│   ├── serverWake.ts            # Theo dõi cold-start Render cho ServerWakeBanner
 │   ├── speech.ts                # Web Speech API (TTS) speakText
 │   ├── time.ts                  # formatTimeSpent
+│   ├── wordLookup.ts            # Tra từ lai (Hybrid BYOK AI + Free Dictionary + MyMemory EN→VI)
+│   ├── wordSpreadsheet.ts       # Đọc/xuất `.xlsx` an toàn (`read-excel-file`/`write-excel-file`) & parser Quizlet/Anki/CSV
 │   ├── wordTypeUtils.ts         # CANONICAL_WORD_TYPES & normalizeWordType
 │   └── wordUtils.ts             # getTypeLabel (hệ thống + custom word types)
 ├── locales/
@@ -60,7 +65,7 @@ apps/frontend/src/
     ├── decks/                   # DecksPage & DeckDetailModal (bộ từ vựng chuẩn)
     ├── games/                   # MatchGame (minigame ghép cặp Anh-Việt)
     ├── profile/                 # ProfilePage (hồ sơ, avatar emoji, đổi email OTP 2 bước, quản lý phiên đăng nhập/thiết bị, đổi mật khẩu, xóa tài khoản)
-    ├── settings/                # SettingsPage & LanguageSettingsPage (ngôn ngữ, âm thanh, mục tiêu tháng, BYOK Gemini API Key & model, Chrome Extension Guide & Sync, custom word types)
+    ├── settings/                # SettingsPage & LanguageSettingsPage (ngôn ngữ, âm thanh, mục tiêu tháng, Multi-Provider BYOK AI Key + Test Connection, Chrome Extension Guide & Sync, cài đặt PWA, custom word types)
     └── stats/                   # StatsPage + styles/ (9 file CSS mô-đun) + components/dashboard/* + components/details/*
 ```
 

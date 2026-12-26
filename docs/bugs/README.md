@@ -6,7 +6,9 @@ Thư mục này lưu toàn bộ danh sách lỗi, thiếu sót API mapping, vấ
 
 ## Danh sách file backlog hiện có
 
-_Hiện tại không còn hạng mục bug hay backlog tồn đọng nào (`0` task mở)._
+| File | Nội dung | Trạng thái |
+| --- | --- | --- |
+| [`feature-backlog.md`](./feature-backlog.md) | Nghiên cứu & thiết kế tính năng mới (hiện có 1 hạng mục: Push Notification nhắc học tập qua Web Push VAPID / FCM) | `1` task mở (`P2`) |
 
 > Toàn bộ báo cáo rà soát, backlog đợt 1 & đợt 2 (`dashboard-backlog.md`, `backend-backlog.md`, `frontend-functionality-audit.md`, `frontend-e2e-bug-report.md`, `dashboard-e2e-bug-report.md`, `frontend-backlog.md`) cùng các tính năng BYOK Gemini và Multi-Provider BYOK (OpenAI, Groq, OpenRouter) đều đã hoàn thành 100%, kiểm chứng và được dọn gọn khỏi repo để tránh nhiễu ngữ cảnh.
 

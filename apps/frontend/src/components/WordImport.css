@@ -7,7 +7,8 @@
 /* Tabs */
 .import-tabs {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
   border-bottom: 2px solid var(--border);
   padding-bottom: 12px;
 }
@@ -84,6 +85,83 @@
 .paste-zone {
   display: flex;
   flex-direction: column;
+  gap: 12px;
+}
+
+.quizlet-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  background: var(--background);
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+
+.quizlet-sample-btn {
+  background: var(--card-bg);
+  color: var(--primary);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.quizlet-sample-btn:hover {
+  background: var(--secondary);
+}
+
+.quizlet-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.quizlet-control {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.quizlet-control select {
+  padding: 8px 10px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--card-bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.quizlet-swap-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--card-bg);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
+.quizlet-swap-toggle input {
+  accent-color: var(--primary);
 }
 
 .paste-textarea {

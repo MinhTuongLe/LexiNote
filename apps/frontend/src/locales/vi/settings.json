@@ -126,5 +126,14 @@
   "ext_use2_title": "Trích xuất AI cả đoạn văn",
   "ext_use2_desc": "Bôi đen đoạn bài báo hoặc chuột phải để AI trích xuất từ đắt giá bằng AI Key cá nhân của bạn.",
   "ext_use3_title": "Ôn Flashcard trong Popup",
-  "ext_use3_desc": "Xem số từ đến hạn ôn ngay trên icon trình duyệt và lật thẻ ôn nhanh trong popup."
+  "ext_use3_desc": "Xem số từ đến hạn ôn ngay trên icon trình duyệt và lật thẻ ôn nhanh trong popup.",
+  "pwa_section_title": "Cài đặt Ứng dụng (Điện thoại & Máy tính)",
+  "pwa_installed_badge": "Đã cài đặt",
+  "pwa_ready_badge": "Sẵn sàng PWA",
+  "pwa_section_subtitle": "Học flashcard toàn màn hình mượt như app gốc",
+  "pwa_installed_desc": "Bạn đang mở LexiNote ở chế độ ứng dụng đã cài đặt.",
+  "pwa_install_desc": "Thêm LexiNote vào màn hình chính hoặc máy tính để mở nhanh và học tập toàn màn hình.",
+  "pwa_ios_hint": "Trên Safari iPhone/iPad, bấm nút Chia sẻ (Share) → Thêm vào MH chính (Add to Home Screen) để cài LexiNote.",
+  "pwa_browser_hint": "Mở menu trình duyệt (Cài đặt ứng dụng / Thêm vào màn hình chính) để ghim LexiNote học toàn màn hình.",
+  "pwa_install_btn": "Cài ứng dụng"
 }
