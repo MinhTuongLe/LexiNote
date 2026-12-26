@@ -196,7 +196,7 @@ erDiagram
 
 ## 3. Sequence Diagram — Auth, Single-Flight 401 Refresh & Phát hiện Đánh cắp Token
 
-Luồng bảo vệ đồng thời cả `frontend/` (`apiSlice.ts`) và `dashboard/` (`dashboardApi.ts`) trước race-condition khi nhiều request cùng trả về `401 Unauthorized`:
+Luồng bảo vệ đồng thời cả `apps/frontend/` (`apiSlice.ts`) và `apps/dashboard/` (`dashboardApi.ts`) trước race-condition khi nhiều request cùng trả về `401 Unauthorized`:
 
 ```mermaid
 sequenceDiagram
