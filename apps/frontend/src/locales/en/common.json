@@ -29,6 +29,8 @@
   "maintenance_title": "🚧 System Maintenance",
   "maintenance_notice": "The system is under scheduled maintenance. Please try again later.",
   "server_error": "Server returned an error. Please try again later.",
+  "server_waking_notice": "Waking up LexiNote server (free tier may take ~30s on first load)...",
+  "server_cold_start_error": "The server may still be waking up (free tier takes ~30–60s). Please wait a moment and try again.",
   "error_boundary_title": "Something went wrong 😿",
   "error_boundary_desc": "An unexpected error occurred while rendering this page. Please reload and try again.",
   "reload_page": "Reload Page"

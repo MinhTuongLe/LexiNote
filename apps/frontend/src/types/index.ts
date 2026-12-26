@@ -250,6 +250,26 @@ export interface TestAiKeyResponse {
   reason?: AiConnectionFailureReason;
 }
 
+export interface AiLookupEntry {
+  word: string;
+  meaningVi: string;
+  type: string;
+  phonetic: string;
+  example: string;
+  definitionEn: string;
+  synonyms: string[];
+  antonyms: string[];
+}
+
+export interface AiLookupResponse {
+  ok: boolean;
+  source?: AiProvider;
+  keySource: AiExtractKeySource;
+  model?: string;
+  reason?: AiConnectionFailureReason | 'empty_response';
+  entry?: AiLookupEntry;
+}
+
 export interface VocabularyDeckSummary {
   id: number;
   title: string;

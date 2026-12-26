@@ -446,7 +446,7 @@ export class AuditService {
       targetId: String(archiveId),
       details: {
         fromModel: model,
-        originalRecord: rawData as Record<string, unknown>,
+        originalRecord: rawData,
       },
     });
 

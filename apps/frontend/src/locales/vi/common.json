@@ -29,6 +29,8 @@
   "maintenance_title": "🚧 Đang Bảo Trì Hệ Thống",
   "maintenance_notice": "Hệ thống đang trong thời gian bảo trì định kỳ. Vui lòng thử lại sau.",
   "server_error": "Máy chủ phản hồi lỗi. Vui lòng thử lại sau.",
+  "server_waking_notice": "Đang khởi động máy chủ LexiNote (lần tải đầu có thể mất ~30 giây)...",
+  "server_cold_start_error": "Máy chủ có thể đang khởi động lại sau thời gian nghỉ (~30–60 giây). Vui lòng đợi một lát rồi thử lại nhé.",
   "error_boundary_title": "Đã xảy ra sự cố ngoài ý muốn 😿",
   "error_boundary_desc": "Có lỗi xảy ra khi hiển thị trang này. Vui lòng tải lại trang và thử lại.",
   "reload_page": "Tải lại trang"

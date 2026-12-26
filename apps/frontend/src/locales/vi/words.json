@@ -38,6 +38,8 @@
   "autofill_btn": "Tự điền nhanh",
   "autofill_success": "Đã tự điền thông tin từ từ điển!",
   "autofill_success_with_def": "Đã tự điền! ({{def}})",
+  "autofill_success_ai": "Đã tự điền bằng {{provider}}!",
+  "autofill_success_ai_with_def": "Đã tự điền bằng {{provider}}! ({{def}})",
   "autofill_not_found": "Không tìm thấy từ trong từ điển — bạn có thể tự nhập chi tiết bên dưới.",
   "play_audio_preview": "Nghe thử phát âm"
 }

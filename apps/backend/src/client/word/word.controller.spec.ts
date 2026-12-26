@@ -14,6 +14,7 @@ describe('WordController', () => {
     importBulk: jest.fn(),
     extractVocabulary: jest.fn(),
     testAiConnection: jest.fn(),
+    lookupWordWithAi: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -121,6 +122,47 @@ describe('WordController', () => {
       apiKey: 'gsk_TestKey123456789012345',
       model: 'llama-3.3-70b-versatile',
     });
+    expect(result.ok).toBe(true);
+  });
+
+  it('forwards X-AI-Api-Key header and contextSentence to wordService.lookupWordWithAi', async () => {
+    wordServiceMock.lookupWordWithAi.mockResolvedValue({
+      ok: true,
+      source: 'groq',
+      keySource: 'user',
+      model: 'llama-3.3-70b-versatile',
+      entry: {
+        word: 'serendipity',
+        meaningVi: 'sự tình cờ may mắn',
+        type: 'noun',
+        phonetic: '/ˌser.ənˈdɪp.ə.ti/',
+        example: 'It was pure serendipity.',
+        definitionEn: 'Happy chance.',
+        synonyms: ['luck'],
+        antonyms: [],
+      },
+    });
+
+    const result = await controller.aiLookup(
+      {
+        word: 'serendipity',
+        contextSentence: 'It was pure serendipity.',
+        provider: 'groq',
+        model: 'llama-3.3-70b-versatile',
+      },
+      'gsk_LookupCtrlKey1234567890',
+      undefined,
+    );
+
+    expect(wordServiceMock.lookupWordWithAi).toHaveBeenCalledWith(
+      'serendipity',
+      {
+        contextSentence: 'It was pure serendipity.',
+        provider: 'groq',
+        apiKey: 'gsk_LookupCtrlKey1234567890',
+        model: 'llama-3.3-70b-versatile',
+      },
+    );
     expect(result.ok).toBe(true);
   });
 });

@@ -134,3 +134,26 @@ export class TestAiKeyDto {
   @Validate(IsModelMatchingProviderConstraint)
   model?: AllowedAiModel;
 }
+
+export class AiLookupDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(120)
+  word!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  contextSentence?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(ALLOWED_AI_PROVIDERS)
+  provider?: AiProvider;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(ALL_ALLOWED_AI_MODELS)
+  @Validate(IsModelMatchingProviderConstraint)
+  model?: AllowedAiModel;
+}

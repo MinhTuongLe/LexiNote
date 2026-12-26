@@ -1,5 +1,6 @@
 import {
   aiExtractRequest,
+  aiLookupRequest,
   ApiHttpError,
   createWordRequest,
   getDueReviewsRequest,
@@ -8,7 +9,11 @@ import {
   lookupFreeDictionary,
   submitReviewRequest,
 } from '../shared/apiClient';
-import { DUE_ALARM_NAME, DUE_ALARM_PERIOD_MINUTES } from '../shared/constants';
+import {
+  AI_PROVIDER_BADGE_LABELS,
+  DUE_ALARM_NAME,
+  DUE_ALARM_PERIOD_MINUTES,
+} from '../shared/constants';
 import {
   enqueuePendingWord,
   getCachedDueMeta,
@@ -224,7 +229,45 @@ async function handleMessage(message: ExtensionMessage): Promise<unknown> {
     }
 
     case 'LOOKUP_WORD': {
-      const dict = await lookupFreeDictionary(message.word);
+      const [auth, settings, dict] = await Promise.all([
+        getStoredAuth(),
+        getStoredSettings(),
+        lookupFreeDictionary(message.word),
+      ]);
+      const userAiKey = (settings.aiApiKey || settings.geminiApiKey || '').trim();
+      if (auth && userAiKey) {
+        try {
+          const aiRes = await aiLookupRequest(
+            settings.apiBaseUrl,
+            auth,
+            {
+              word: message.word,
+              contextSentence: message.contextSentence,
+              aiProvider: settings.aiProvider,
+              aiApiKey: userAiKey,
+              aiModel: settings.aiModel || settings.geminiModel,
+            },
+            async (refreshed) => {
+              await setStoredAuth(refreshed);
+            },
+          );
+          if (aiRes?.ok && aiRes.entry) {
+            return {
+              ok: true,
+              data: {
+                ...dict,
+                meaningViSuggestion: aiRes.entry.meaningVi || dict.meaningViSuggestion,
+                phonetic: dict.phonetic || aiRes.entry.phonetic,
+                type: aiRes.entry.type || dict.type,
+                definitionEn: aiRes.entry.definitionEn || dict.definitionEn,
+                sourceLabel: aiRes.source ? AI_PROVIDER_BADGE_LABELS[aiRes.source] : undefined,
+              },
+            };
+          }
+        } catch {
+          // Fall back gracefully to Free Dictionary + MyMemory
+        }
+      }
       return { ok: true, data: dict };
     }
 

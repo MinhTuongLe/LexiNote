@@ -386,7 +386,9 @@ async function openSaveCard(
       if (lookupRes.data.audioUrl) audioUrl = lookupRes.data.audioUrl;
       if (lookupRes.data.definitionEn) {
         dictHint.style.display = 'block';
-        dictHint.textContent = `EN: ${lookupRes.data.definitionEn}`;
+        dictHint.textContent = lookupRes.data.sourceLabel
+          ? `EN: ${lookupRes.data.definitionEn} · ${lookupRes.data.sourceLabel}`
+          : `EN: ${lookupRes.data.definitionEn}`;
       }
       if (lookupRes.data.meaningViSuggestion && !meaningInput.value.trim()) {
         meaningInput.value = lookupRes.data.meaningViSuggestion;

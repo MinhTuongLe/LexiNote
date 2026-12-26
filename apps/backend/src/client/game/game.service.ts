@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { GameType, Prisma } from '@prisma/client';
+import { GameType } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { GameSessionDto } from './dto/game-session.dto';
 
@@ -45,7 +45,7 @@ export class GameService {
           gameType: dto.gameType,
           score: dto.score,
           timeSpentSeconds: dto.timeSpentSeconds,
-          wordIds: wordIds as Prisma.InputJsonValue,
+          wordIds: wordIds,
         },
       });
       await tx.review.updateMany({

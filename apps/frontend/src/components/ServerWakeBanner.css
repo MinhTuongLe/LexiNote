@@ -1,0 +1,53 @@
+.server-wake-banner {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1200;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 2.5px solid var(--border);
+  background: var(--card-bg);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 700;
+  box-shadow: 4px 4px 0px 0px var(--border);
+}
+
+.server-wake-spinner {
+  flex-shrink: 0;
+  color: var(--primary);
+  animation: server-wake-spin 1s linear infinite;
+}
+
+.server-wake-dismiss {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.server-wake-dismiss:hover {
+  background: var(--secondary);
+  color: var(--text);
+}
+
+@keyframes server-wake-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}

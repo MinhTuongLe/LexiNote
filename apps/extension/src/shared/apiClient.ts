@@ -1,6 +1,7 @@
 import { normalizeWordType } from './textUtils';
 import type {
   AiExtractResult,
+  AiLookupResult,
   AiModel,
   AiProvider,
   CreateWordPayload,
@@ -193,6 +194,45 @@ export async function aiExtractRequest(
         maxWords: params.maxWords ?? 8,
         provider: resolvedProvider,
         ...(resolvedModel ? { model: resolvedModel } : {}),
+      }),
+    },
+    onTokensRefreshed,
+  );
+}
+
+export async function aiLookupRequest(
+  apiBaseUrl: string,
+  auth: ExtensionAuthState,
+  params: {
+    word: string;
+    contextSentence?: string;
+    aiProvider?: AiProvider;
+    aiApiKey?: string;
+    aiModel?: AiModel;
+  },
+  onTokensRefreshed?: (nextAuth: ExtensionAuthState) => Promise<void>,
+): Promise<AiLookupResult> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  const resolvedProvider: AiProvider = params.aiProvider || 'gemini';
+  const trimmedKey = params.aiApiKey?.trim();
+  if (trimmedKey) {
+    headers['X-AI-Api-Key'] = trimmedKey;
+  }
+
+  return authedRequest(
+    apiBaseUrl,
+    auth,
+    '/words/ai-lookup',
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        word: params.word,
+        ...(params.contextSentence ? { contextSentence: params.contextSentence } : {}),
+        provider: resolvedProvider,
+        ...(params.aiModel ? { model: params.aiModel } : {}),
       }),
     },
     onTokensRefreshed,

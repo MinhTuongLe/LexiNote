@@ -355,4 +355,61 @@ describe('LexiNote API Health & BYOK AI Extract (e2e)', () => {
     });
     expect(mismatchRes.statusCode).toBe(400);
   });
+
+  it('POST /api/v1/client/words/ai-lookup returns BYOK AI dictionary entry and validates DTO', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                word: 'serendipity',
+                meaningVi: 'sự tình cờ may mắn',
+                type: 'noun',
+                phonetic: '/ˌser.ənˈdɪp.ə.ti/',
+                example: 'Meeting her in Paris was pure serendipity.',
+                definitionEn: 'Finding good things unexpectedly.',
+                synonyms: ['luck', 'chance'],
+                antonyms: ['misfortune'],
+              }),
+            },
+          },
+        ],
+      }),
+    } as unknown as Response);
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/client/words/ai-lookup',
+      headers: {
+        'content-type': 'application/json',
+        'x-ai-api-key': 'gsk_TestE2ELookupKey1234567890',
+      },
+      payload: {
+        word: 'serendipity',
+        contextSentence: 'Meeting her in Paris was pure serendipity.',
+        provider: 'groq',
+        model: 'llama-3.3-70b-versatile',
+      },
+    });
+
+    expect(res.statusCode).toBe(201);
+    const body = res.json();
+    expect(body.ok).toBe(true);
+    expect(body.source).toBe('groq');
+    expect(body.entry.meaningVi).toBe('sự tình cờ may mắn');
+    expect(body.entry.synonyms).toEqual(['luck', 'chance']);
+
+    const badReq = await app.inject({
+      method: 'POST',
+      url: '/api/v1/client/words/ai-lookup',
+      headers: { 'content-type': 'application/json' },
+      payload: {
+        word: '',
+        provider: 'groq',
+      },
+    });
+    expect(badReq.statusCode).toBe(400);
+  });
 });

@@ -1,10 +1,16 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from '@reduxjs/toolkit/query';
-import type { Word, CreateWordDTO, Review, PaginatedResponse, DashboardStats, StudyStats, SettingsData, UserSettings, UpdateSettingsPayload, ImportedWord, LeaderboardEntry, GameType, LeaderboardQuery, AiExtractResponse, AiModel, AiProvider, TestAiKeyResponse, VocabularyDeck, VocabularyDeckSummary, UserProfile } from '../types';
+import type { Word, CreateWordDTO, Review, PaginatedResponse, DashboardStats, StudyStats, SettingsData, UserSettings, UpdateSettingsPayload, ImportedWord, LeaderboardEntry, GameType, LeaderboardQuery, AiExtractResponse, AiLookupResponse, AiModel, AiProvider, TestAiKeyResponse, VocabularyDeck, VocabularyDeckSummary, UserProfile } from '../types';
 import { logout, updateTokens, updateUser } from './authSlice';
 import type { User } from './authSlice';
 import type { RootState } from './index';
 import i18n from '../i18n';
+import {
+  beginSlowRequestWatch,
+  forceServerWakeBanner,
+  isColdStartTransientError,
+  isIdempotentGetRequest,
+} from '../utils/serverWake';
 
 // Base query with auth header
 const rawBaseQuery = fetchBaseQuery({
@@ -39,13 +45,34 @@ const isPublicAuthUrl = (args: string | FetchArgs): boolean => {
   return PUBLIC_AUTH_ROUTES.includes(pathname);
 };
 
-// Wrapper: intercept 401 → try refresh (mutex-locked) → retry original request or handle system errors
+// Wrapper: track slow Render cold-start, safe single GET retry, 401 refresh mutex, and system error handling
 const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (
   args,
   api,
   extraOptions
 ) => {
-  let result = await rawBaseQuery(args, api, extraOptions);
+  const stopSlowWatch = beginSlowRequestWatch();
+  let result: Awaited<ReturnType<typeof rawBaseQuery>>;
+  try {
+    result = await rawBaseQuery(args, api, extraOptions);
+
+    // Safe single auto-retry for idempotent GET requests when Render Free Tier is waking up
+    if (
+      result.error &&
+      isIdempotentGetRequest(args) &&
+      isColdStartTransientError(result.error)
+    ) {
+      const releaseBanner = forceServerWakeBanner();
+      try {
+        await new Promise((resolve) => window.setTimeout(resolve, 2000));
+        result = await rawBaseQuery(args, api, extraOptions);
+      } finally {
+        releaseBanner();
+      }
+    }
+  } finally {
+    stopSlowWatch();
+  }
 
   if (result.error) {
     // Handle 401 Unauthorized -> Refresh Token Flow (skip public auth routes like /auth/login)
@@ -113,8 +140,14 @@ const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQue
       result.error.status === 'TIMEOUT_ERROR' || 
       (typeof result.error.status === 'number' && result.error.status >= 500)
     ) {
+      const isColdStartLike = isColdStartTransientError(result.error);
       window.dispatchEvent(new CustomEvent('system-error', { 
-        detail: i18n.t('common.server_error', 'Server returned an error or network is unavailable. Please try again later.')
+        detail: isColdStartLike
+          ? i18n.t(
+              'common.server_cold_start_error',
+              'The server may still be waking up (free tier takes ~30–60s). Please wait a moment and try again.',
+            )
+          : i18n.t('common.server_error', 'Server returned an error or network is unavailable. Please try again later.')
       }));
     }
   }
@@ -376,6 +409,25 @@ export const apiSlice = createApi({
         };
       },
     }),
+    aiLookupWord: builder.mutation<
+      AiLookupResponse,
+      { word: string; contextSentence?: string; provider?: AiProvider; apiKey?: string; model?: AiModel }
+    >({
+      query: ({ word, contextSentence, provider, apiKey, model }) => {
+        const trimmedApiKey = apiKey?.trim();
+        return {
+          url: '/words/ai-lookup',
+          method: 'POST',
+          headers: trimmedApiKey ? { 'X-AI-Api-Key': trimmedApiKey } : undefined,
+          body: {
+            word,
+            ...(contextSentence ? { contextSentence } : {}),
+            ...(provider ? { provider } : {}),
+            ...(model ? { model } : {}),
+          },
+        };
+      },
+    }),
     getCuratedDecks: builder.query<{ success: boolean; data: VocabularyDeckSummary[] }, { category?: string; search?: string } | void>({
       query: (params) => ({ url: '/decks/curated', params: params || undefined }),
       providesTags: ['Decks'],
@@ -528,6 +580,7 @@ export const {
   useGetGameLeaderboardQuery,
   useAiExtractWordsMutation,
   useTestAiKeyMutation,
+  useAiLookupWordMutation,
   useGetCuratedDecksQuery,
   useGetDeckQuery,
   useImportDeckMutation,

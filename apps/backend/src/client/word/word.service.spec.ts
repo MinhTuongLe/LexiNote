@@ -647,4 +647,55 @@ describe('WordService', () => {
     expect(warnSpy.mock.calls[0][0]).not.toContain(secretKey);
     expect(warnSpy.mock.calls[0][0]).toContain('[REDACTED]');
   });
+
+  it('looks up single words with BYOK AI context tailoring and handles keyless/errors safely', async () => {
+    const missing = await service.lookupWordWithAi('serendipity');
+    expect(missing.ok).toBe(false);
+    expect(missing.reason).toBe('missing_key');
+
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                word: 'serendipity',
+                meaningVi: 'sự tình cờ may mắn',
+                type: 'noun',
+                phonetic: '/ˌser.ənˈdɪp.ə.ti/',
+                example: 'Finding that rare book was pure serendipity.',
+                definitionEn:
+                  'The occurrence of events by chance in a happy way.',
+                synonyms: ['chance', 'luck', 'Luck'],
+                antonyms: ['misfortune'],
+              }),
+            },
+          },
+        ],
+      }),
+    } as unknown as Response);
+
+    const aiRes = await service.lookupWordWithAi('serendipity', {
+      contextSentence: 'Finding that rare book was pure serendipity.',
+      provider: 'groq',
+      apiKey: 'gsk_LookupTestKey12345678901234',
+      model: 'llama-3.3-70b-versatile',
+    });
+
+    expect(aiRes.ok).toBe(true);
+    expect(aiRes.source).toBe('groq');
+    expect(aiRes.keySource).toBe('user');
+    expect(aiRes.entry?.meaningVi).toBe('sự tình cờ may mắn');
+    expect(aiRes.entry?.synonyms).toEqual(['chance', 'luck']);
+    expect(aiRes.entry?.antonyms).toEqual(['misfortune']);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'https://api.groq.com/openai/v1/chat/completions',
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Authorization: 'Bearer gsk_LookupTestKey12345678901234',
+        }),
+      }),
+    );
+  });
 });
