@@ -42,6 +42,64 @@
   font-weight: 500;
 }
 
+.ai-extract-byok-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 2.5px solid var(--border);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.ai-extract-byok-banner.configured {
+  background: var(--accent);
+  color: var(--text);
+}
+
+.ai-extract-byok-banner.missing {
+  background: var(--secondary-soft);
+  color: var(--text);
+}
+
+.ai-extract-byok-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 180px;
+}
+
+.ai-extract-byok-icon {
+  flex-shrink: 0;
+}
+
+.ai-extract-settings-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 2px solid var(--border);
+  background: var(--card-bg);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 2px 2px 0px var(--border);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.ai-extract-settings-link-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0px var(--border);
+}
+
 .ai-extract-input-group {
   display: flex;
   flex-direction: column;
@@ -127,7 +185,67 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 10px;
+}
+
+.ai-extract-results-title-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ai-extract-source-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.ai-extract-source-badge.gemini {
+  background: var(--accent);
+  color: var(--text);
+}
+
+.ai-extract-source-badge.heuristic {
+  background: var(--secondary);
+  color: var(--text);
+}
+
+.ai-extract-fallback-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.ai-extract-fallback-notice.warning {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.ai-extract-fallback-notice.tip {
+  background: var(--background);
+  color: var(--text-muted);
+}
+
+.ai-extract-fallback-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
 .ai-extract-results-title {

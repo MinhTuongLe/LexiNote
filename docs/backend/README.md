@@ -11,7 +11,7 @@
 - **Database & ORM:** PostgreSQL + Prisma 7 (`@prisma/adapter-pg`, `pg`)
 - **Auth & Security:** Passport JWT, `bcryptjs`, `@nestjs/throttler`, global `ValidationPipe` (`whitelist: true, forbidNonWhitelisted: true, transform: true`)
 - **Email:** Brevo HTTPS API + fallback Nodemailer SMTP (`src/common/mail/`)
-- **AI Extraction:** Gemini REST API (`GEMINI_API_KEY`, `GEMINI_MODEL`, mặc định `gemini-2.5-flash`) kèm fallback heuristic cục bộ
+- **AI Extraction:** Gemini REST API hỗ trợ **BYOK** qua header `X-Gemini-Api-Key` + `model` allowlist (`gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-2.0-flash`), ưu tiên key người dùng (không log), fallback về `GEMINI_API_KEY` server và bộ trích xuất heuristic cục bộ
 - **Code Quality & Testing:** ESLint (`@typescript-eslint/no-explicit-any: "error"`, `npm run lint:check`), Jest unit & Fastify E2E (`npm test`, `npm run test:e2e`)
 
 ---
@@ -52,7 +52,7 @@ Yêu cầu đăng nhập admin (`role = ADMIN`):
    - `BulkImportWordsDto` & `BulkDeleteWordsDto`: `@ArrayMaxSize(100)`.
    - `WordQueryDto`: `limit` tối đa `200`, mặc định `20`.
    - `ReviewService.getDueWords`: giới hạn `take: 100` để tránh tràn RAM.
-5. **CORS & Runtime Flags:** `backend/src/main.ts` kiểm soát `ALLOWED_ORIGINS` động theo `DashboardConfigService.getRuntimeFlags()` (TTL 10s); đã bật `GET, HEAD, PUT, POST, PATCH, DELETE, OPTIONS` và các header `Content-Type`, `Authorization`, `Accept`, `Accept-Language`, `X-Refresh-Token`. Cờ `debugMode` điều khiển trực tiếp `Logger.overrideLogger(...)`.
+5. **CORS & Runtime Flags:** `backend/src/main.ts` kiểm soát `ALLOWED_ORIGINS` động theo `DashboardConfigService.getRuntimeFlags()` (TTL 10s); đã bật `GET, HEAD, PUT, POST, PATCH, DELETE, OPTIONS` và các header `Content-Type`, `Authorization`, `Accept`, `Accept-Language`, `X-Refresh-Token`, `X-Gemini-Api-Key`. Cờ `debugMode` điều khiển trực tiếp `Logger.overrideLogger(...)`.
 6. **An toàn DB Live:** File `backend/.env` local có thể trỏ trực tiếp Supabase live. Không chạy các lệnh reset/wipe DB; ưu tiên đọc schema tại `backend/prisma/schema.prisma`.
 7. **Knowledge Graph:** Có sẵn tại `backend/graphify-out/`. Chạy `npm run graphify:update` (hoặc `graphify update .`) sau khi sửa mã nguồn backend nếu môi trường có cài `graphify`.
 8. **Danh sách lỗi & cải thiện:** Xem quy ước và trạng thái backlog tại [`docs/bugs/README.md`](../bugs/README.md) (toàn bộ backlog hiện tại đã hoàn tất).

@@ -39,6 +39,7 @@ frontend/src/
 ├── types/
 │   └── index.ts                 # TypeScript interfaces cho Word, Review, Settings, Stats, Deck, Leaderboard...
 ├── utils/
+│   ├── aiSettings.ts            # Lưu trữ BYOK Gemini API Key & model trên localStorage
 │   ├── authUtils.ts             # checkHasSeenGuide / markGuideAsSeenLocal
 │   ├── errorUtils.ts            # getApiErrorMessage / getApiErrorPayload
 │   ├── speech.ts                # Web Speech API (TTS) speakText
@@ -58,7 +59,7 @@ frontend/src/
     ├── decks/                   # DecksPage & DeckDetailModal (bộ từ vựng chuẩn)
     ├── games/                   # MatchGame (minigame ghép cặp Anh-Việt)
     ├── profile/                 # ProfilePage (hồ sơ, avatar emoji, đổi email OTP 2 bước, quản lý phiên đăng nhập/thiết bị, đổi mật khẩu, xóa tài khoản)
-    ├── settings/                # SettingsPage & LanguageSettingsPage (ngôn ngữ, âm thanh, mục tiêu tháng, custom word types)
+    ├── settings/                # SettingsPage & LanguageSettingsPage (ngôn ngữ, âm thanh, mục tiêu tháng, BYOK Gemini API Key & model, custom word types)
     └── stats/                   # StatsPage + styles/ (9 file CSS mô-đun) + components/dashboard/* + components/details/*
 ```
 

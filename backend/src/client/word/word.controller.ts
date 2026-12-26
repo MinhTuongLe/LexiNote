@@ -5,6 +5,7 @@ import {
   Patch,
   Delete,
   Body,
+  Headers,
   Param,
   Query,
   UseGuards,
@@ -12,7 +13,12 @@ import {
 } from '@nestjs/common';
 import { WordService } from './word.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiBearerAuth,
+  ApiHeader,
+  ApiOperation,
+} from '@nestjs/swagger';
 import { CreateWordDto } from './dto/create-word.dto';
 import { UpdateWordDto } from './dto/update-word.dto';
 import { AiExtractDto } from './dto/ai-extract.dto';
@@ -35,8 +41,21 @@ export class WordController {
   @Post('ai-extract')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'Extract vocabulary from English text' })
-  async aiExtract(@Body() body: AiExtractDto) {
-    return this.wordService.extractVocabulary(body.text, body.maxWords);
+  @ApiHeader({
+    name: 'X-Gemini-Api-Key',
+    required: false,
+    description:
+      'Optional user-provided Gemini API key (BYOK). Never logged or persisted.',
+  })
+  async aiExtract(
+    @Body() body: AiExtractDto,
+    @Headers('x-gemini-api-key') userGeminiApiKey?: string,
+  ) {
+    return this.wordService.extractVocabulary(body.text, body.maxWords, {
+      apiKey:
+        typeof userGeminiApiKey === 'string' ? userGeminiApiKey : undefined,
+      model: body.model,
+    });
   }
 
   @Post()

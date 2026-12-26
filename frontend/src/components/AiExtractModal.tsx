@@ -1,15 +1,25 @@
 import React, { useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Modal from './Modal';
 import Button from './Button';
 import CuteSelect from './CuteSelect';
-import { Sparkles, Check, BookOpen } from 'lucide-react';
+import { Sparkles, Check, BookOpen, KeyRound, Settings, Cpu, AlertTriangle } from 'lucide-react';
 import { useAiExtractWordsMutation, useImportWordsMutation } from '../store/apiSlice';
 import { useCuteDialog } from '../context/useCuteDialog';
 import { useTranslation } from 'react-i18next';
 import { normalizeWordType } from '../utils/wordTypeUtils';
 import { getApiErrorMessage } from '../utils/errorUtils';
 import { getTypeLabel } from '../utils/wordUtils';
-import type { AiExtractedWord, ImportedWord } from '../types';
+import {
+  getStoredGeminiApiKey,
+  getStoredGeminiModel,
+} from '../utils/aiSettings';
+import type {
+  AiExtractFallbackReason,
+  AiExtractSource,
+  AiExtractedWord,
+  ImportedWord,
+} from '../types';
 import './AiExtractModal.css';
 
 interface AiExtractModalProps {
@@ -21,9 +31,13 @@ const MAX_WORD_COUNTS = [5, 10, 15, 20] as const;
 const MIN_TEXT_LENGTH = 20;
 
 const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
+  const navigate = useNavigate();
   const [textInput, setTextInput] = useState('');
   const [maxWords, setMaxWords] = useState(10);
   const [extractedWords, setExtractedWords] = useState<AiExtractedWord[]>([]);
+  const [extractSource, setExtractSource] = useState<AiExtractSource | null>(null);
+  const [extractModel, setExtractModel] = useState<string | null>(null);
+  const [fallbackReason, setFallbackReason] = useState<AiExtractFallbackReason | null>(null);
   const [selectedIndices, setSelectedIndices] = useState<Set<number>>(new Set());
 
   const [extractWords, { isLoading: isExtracting }] = useAiExtractWordsMutation();
@@ -32,15 +46,26 @@ const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
   const { showAlert } = useCuteDialog();
   const { t } = useTranslation();
 
+  const storedApiKey = isOpen ? getStoredGeminiApiKey() : '';
+  const storedModel = getStoredGeminiModel();
+
   const resetState = useCallback(() => {
     setTextInput('');
     setExtractedWords([]);
+    setExtractSource(null);
+    setExtractModel(null);
+    setFallbackReason(null);
     setSelectedIndices(new Set());
   }, []);
 
   const handleClose = () => {
     resetState();
     onClose();
+  };
+
+  const handleOpenSettings = () => {
+    handleClose();
+    navigate('/settings');
   };
 
   const handleExtract = async () => {
@@ -67,7 +92,15 @@ const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
     }
 
     try {
-      const res = await extractWords({ text: trimmed, maxWords }).unwrap();
+      const currentApiKey = getStoredGeminiApiKey();
+      const currentModel = getStoredGeminiModel();
+
+      const res = await extractWords({
+        text: trimmed,
+        maxWords,
+        ...(currentApiKey ? { apiKey: currentApiKey } : {}),
+        model: currentModel,
+      }).unwrap();
       if (res.success && res.words) {
         if (res.words.length === 0) {
           showAlert(
@@ -78,6 +111,9 @@ const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
           return;
         }
         setExtractedWords(res.words);
+        setExtractSource(res.source ?? 'heuristic');
+        setExtractModel(res.model ?? null);
+        setFallbackReason(res.fallbackReason ?? null);
         setSelectedIndices(new Set(res.words.map((_, index) => index)));
       }
     } catch (error: unknown) {
@@ -171,6 +207,25 @@ const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
     label: t('ai_extract.words_option', { count, defaultValue: `${count} words` }),
   }));
 
+  const hasPersonalKey = storedApiKey.length > 0;
+  const fallbackNoticeText =
+    fallbackReason === 'invalid_key'
+      ? t(
+          'ai_extract.fallback_invalid_key',
+          'Your Gemini API key was rejected by Google AI, so LexiNote fell back to Heuristic extraction. Check your key in Settings.',
+        )
+      : fallbackReason === 'rate_limited'
+        ? t(
+            'ai_extract.fallback_rate_limited',
+            'Your Gemini API key hit a rate limit, so LexiNote fell back to Heuristic extraction.',
+          )
+        : fallbackReason === 'provider_error' || fallbackReason === 'empty_response'
+          ? t(
+              'ai_extract.fallback_provider_error',
+              'Gemini AI was temporarily unavailable, so LexiNote fell back to Heuristic extraction.',
+            )
+          : '';
+
   return (
     <Modal isOpen={isOpen} onClose={handleClose} title={t('ai_extract.modal_title', '✨ AI Smart Word Extraction')}>
       <div className="ai-extract-modal-content">
@@ -187,6 +242,33 @@ const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
               )}
             </p>
           </div>
+        </div>
+
+        <div className={`ai-extract-byok-banner ${hasPersonalKey ? 'configured' : 'missing'}`}>
+          <div className="ai-extract-byok-info">
+            <KeyRound size={16} className="ai-extract-byok-icon" />
+            <span>
+              {hasPersonalKey
+                ? t('ai_extract.byok_ready_label', {
+                    model: storedModel,
+                    defaultValue: `Using your Gemini API key (${storedModel})`,
+                  })
+                : t(
+                    'ai_extract.byok_missing_notice',
+                    'No personal Gemini API key configured yet. Extraction will use the local Heuristic fallback unless a server key is active.',
+                  )}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="ai-extract-settings-link-btn"
+            onClick={handleOpenSettings}
+          >
+            <Settings size={14} />
+            {hasPersonalKey
+              ? t('ai_extract.byok_manage_btn', 'Change key')
+              : t('ai_extract.byok_configure_btn', 'Configure in Settings')}
+          </button>
         </div>
 
         {extractedWords.length === 0 ? (
@@ -246,19 +328,61 @@ const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
         ) : (
           <div className="ai-extract-results-container">
             <div className="ai-extract-results-header">
-              <span className="ai-extract-results-title">
-                <BookOpen size={18} style={{ color: 'var(--primary)' }} />
-                {t('ai_extract.extracted_count', {
-                  count: extractedWords.length,
-                  defaultValue: `Extracted ${extractedWords.length} key words:`,
-                })}
-              </span>
+              <div className="ai-extract-results-title-group">
+                <span className="ai-extract-results-title">
+                  <BookOpen size={18} style={{ color: 'var(--primary)' }} />
+                  {t('ai_extract.extracted_count', {
+                    count: extractedWords.length,
+                    defaultValue: `Extracted ${extractedWords.length} key words:`,
+                  })}
+                </span>
+                {extractSource && (
+                  <span
+                    data-testid="ai-extract-source-badge"
+                    className={`ai-extract-source-badge ${extractSource}`}
+                    title={
+                      extractSource === 'gemini'
+                        ? t('ai_extract.source_gemini_tooltip', {
+                            model: extractModel || storedModel,
+                            defaultValue: `Extracted using Gemini AI (${extractModel || storedModel})`,
+                          })
+                        : t(
+                            'ai_extract.source_heuristic_tooltip',
+                            'Extracted using the built-in local heuristic extractor',
+                          )
+                    }
+                  >
+                    {extractSource === 'gemini' ? <Sparkles size={13} /> : <Cpu size={13} />}
+                    {extractSource === 'gemini'
+                      ? t('ai_extract.source_gemini', 'Gemini AI')
+                      : t('ai_extract.source_heuristic', 'Heuristic')}
+                  </span>
+                )}
+              </div>
               <button type="button" className="ai-extract-select-all-btn" onClick={toggleSelectAll}>
                 {allSelected
                   ? t('ai_extract.deselect_all', 'Deselect all')
                   : t('ai_extract.select_all', 'Select all')}
               </button>
             </div>
+
+            {extractSource === 'heuristic' && fallbackNoticeText && (
+              <div role="alert" className="ai-extract-fallback-notice warning">
+                <AlertTriangle size={15} className="ai-extract-fallback-icon" />
+                <span>{fallbackNoticeText}</span>
+              </div>
+            )}
+
+            {extractSource === 'heuristic' && !fallbackNoticeText && !hasPersonalKey && (
+              <div className="ai-extract-fallback-notice tip">
+                <span>
+                  {t(
+                    'ai_extract.heuristic_tip',
+                    'Tip: Add your own free Gemini API key in Settings for richer Vietnamese definitions and context.',
+                  )}
+                </span>
+              </div>
+            )}
 
             <div className="ai-extract-words-list">
               {extractedWords.map((item, idx) => {
@@ -299,6 +423,9 @@ const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
                 variant="secondary"
                 onClick={() => {
                   setExtractedWords([]);
+                  setExtractSource(null);
+                  setExtractModel(null);
+                  setFallbackReason(null);
                   setSelectedIndices(new Set());
                 }}
               >

@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -8,6 +9,14 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+
+export const ALLOWED_GEMINI_MODELS = [
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash',
+] as const;
+
+export type AllowedGeminiModel = (typeof ALLOWED_GEMINI_MODELS)[number];
 
 export class AiExtractDto {
   @IsString()
@@ -21,4 +30,9 @@ export class AiExtractDto {
   @Min(1)
   @Max(50)
   maxWords = 10;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(ALLOWED_GEMINI_MODELS)
+  model?: AllowedGeminiModel;
 }

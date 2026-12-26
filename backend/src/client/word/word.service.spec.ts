@@ -218,6 +218,156 @@ describe('WordService', () => {
 
     expect(result.success).toBe(true);
     expect(result.source).toBe('heuristic');
+    expect(result.keySource).toBe('none');
+    expect(result.fallbackReason).toBe('provider_error');
     expect(result.words.length).toBeGreaterThan(0);
+  });
+
+  it('prioritizes user BYOK API key and selected model over server GEMINI_API_KEY', async () => {
+    configService.get.mockImplementation((key: string) =>
+      key === 'GEMINI_API_KEY' ? 'server-gemini-key' : undefined,
+    );
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: '```json\n[{"word":"tenacity","meaningVi":"sự kiên trì","type":"noun","phonetic":"/təˈnæs.ə.ti/","example":"Tenacity pays off.","context":"động lực"}]\n```',
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    } as unknown as Response);
+
+    const result = await service.extractVocabulary(
+      'Tenacity pays off when building long-term vocabulary habits.',
+      5,
+      {
+        apiKey: '  user-byok-secret-key-12345  ',
+        model: 'gemini-2.5-flash-lite',
+      },
+    );
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent',
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          'x-goog-api-key': 'user-byok-secret-key-12345',
+        }),
+      }),
+    );
+    expect(result.source).toBe('gemini');
+    expect(result.keySource).toBe('user');
+    expect(result.model).toBe('gemini-2.5-flash-lite');
+    expect(result.words).toHaveLength(1);
+    expect(result.words[0].word).toBe('tenacity');
+  });
+
+  it('falls back to server GEMINI_API_KEY when user BYOK key fails', async () => {
+    configService.get.mockImplementation((key: string) =>
+      key === 'GEMINI_API_KEY' ? 'server-gemini-key' : undefined,
+    );
+    const fetchSpy = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+      } as unknown as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify([
+                      {
+                        word: 'resilience',
+                        meaningVi: 'khả năng phục hồi',
+                        type: 'noun',
+                        phonetic: '/rɪˈzɪl.jəns/',
+                        example: 'Resilience matters.',
+                        context: 'tâm lý',
+                      },
+                    ]),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      } as unknown as Response);
+
+    const result = await service.extractVocabulary(
+      'Resilience matters for consistent language study.',
+      4,
+      {
+        apiKey: 'bad-user-key-99999',
+        model: 'gemini-2.5-flash',
+      },
+    );
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(result.source).toBe('gemini');
+    expect(result.keySource).toBe('server');
+    expect(result.words).toHaveLength(1);
+  });
+
+  it('never logs user BYOK API key and reports invalid_key fallback reason on 403', async () => {
+    const secretKey = 'AIzaSySuperSecretUserKeyDoNotLog12345';
+    const warnSpy = jest
+      .spyOn(
+        (service as unknown as { logger: { warn: (msg: string) => void } })
+          .logger,
+        'warn',
+      )
+      .mockImplementation(() => undefined);
+    jest
+      .spyOn(global, 'fetch')
+      .mockRejectedValue(new Error(`Request failed with key ${secretKey}`));
+
+    const result = await service.extractVocabulary(
+      'Resilience helps learners withstand setbacks and mitigate stress.',
+      3,
+      { apiKey: secretKey },
+    );
+
+    expect(result.source).toBe('heuristic');
+    expect(result.keySource).toBe('none');
+    expect(result.fallbackReason).toBe('provider_error');
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    const loggedMessage = warnSpy.mock.calls[0][0];
+    expect(loggedMessage).not.toContain(secretKey);
+    expect(loggedMessage).toContain('[REDACTED]');
+
+    // Also verify 403 -> invalid_key and 429 -> rate_limited
+    jest.spyOn(global, 'fetch').mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+    } as unknown as Response);
+    const forbiddenResult = await service.extractVocabulary(
+      'Resilience helps learners withstand setbacks and mitigate stress.',
+      3,
+      { apiKey: secretKey },
+    );
+    expect(forbiddenResult.fallbackReason).toBe('invalid_key');
+
+    jest.spyOn(global, 'fetch').mockResolvedValueOnce({
+      ok: false,
+      status: 429,
+    } as unknown as Response);
+    const rateLimitedResult = await service.extractVocabulary(
+      'Resilience helps learners withstand setbacks and mitigate stress.',
+      3,
+      { apiKey: secretKey },
+    );
+    expect(rateLimitedResult.fallbackReason).toBe('rate_limited');
   });
 });

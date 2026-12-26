@@ -6,11 +6,7 @@ Thư mục này lưu toàn bộ danh sách lỗi, thiếu sót API mapping, vấ
 
 ## Danh sách file backlog hiện có
 
-| File | Phạm vi | Mô tả |
-| --- | --- | --- |
-| [frontend-backlog.md](frontend-backlog.md) | `frontend/` ↔ `backend/src/client/` | Hạng mục tính năng mới cho Client Web (BYOK Gemini API Key trong Settings & AI Extract). |
-
-> Toàn bộ báo cáo rà soát & backlog đợt 1 và đợt 2 trước đó (`dashboard-backlog.md`, `backend-backlog.md`, `frontend-functionality-audit.md`, `frontend-e2e-bug-report.md`, `dashboard-e2e-bug-report.md`) đã hoàn thành 100%, kiểm chứng và được dọn gọn khỏi repo để tránh nhiễu ngữ cảnh.
+> **Hiện không có mục backlog/lỗi nào đang mở.** Toàn bộ báo cáo rà soát, backlog đợt 1 & đợt 2 (`dashboard-backlog.md`, `backend-backlog.md`, `frontend-functionality-audit.md`, `frontend-e2e-bug-report.md`, `dashboard-e2e-bug-report.md`) và tính năng BYOK Gemini API Key (`frontend-backlog.md`) đều đã hoàn thành 100%, kiểm chứng và được dọn gọn khỏi repo để tránh nhiễu ngữ cảnh.
 
 ---
 

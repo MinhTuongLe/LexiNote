@@ -34,6 +34,36 @@ export interface ExtractedWordItem {
   context: string;
 }
 
+export type AiExtractFallbackReason =
+  | 'invalid_key'
+  | 'rate_limited'
+  | 'provider_error'
+  | 'empty_response';
+
+export interface ExtractVocabularyOptions {
+  apiKey?: string;
+  model?: string;
+}
+
+export interface ExtractVocabularyResult {
+  success: true;
+  source: 'gemini' | 'heuristic';
+  keySource: 'user' | 'server' | 'none';
+  model?: string;
+  fallbackReason?: AiExtractFallbackReason;
+  words: ExtractedWordItem[];
+}
+
+class GeminiApiError extends Error {
+  constructor(
+    message: string,
+    public readonly reason: AiExtractFallbackReason,
+  ) {
+    super(message);
+    this.name = 'GeminiApiError';
+  }
+}
+
 @Injectable()
 export class WordService {
   private readonly logger = new Logger(WordService.name);
@@ -48,33 +78,73 @@ export class WordService {
   async extractVocabulary(
     text: string,
     maxWords = 10,
-  ): Promise<{
-    success: true;
-    source: 'gemini' | 'heuristic';
-    words: ExtractedWordItem[];
-  }> {
+    options?: ExtractVocabularyOptions,
+  ): Promise<ExtractVocabularyResult> {
     const safeMax = Math.max(1, Math.min(30, Math.floor(maxWords || 10)));
-    const apiKey = (
+    const userApiKey = (options?.apiKey || '').trim();
+    const serverApiKey = (
       this.configService?.get<string>('GEMINI_API_KEY') ||
       process.env.GEMINI_API_KEY ||
       ''
     ).trim();
+    const defaultModel = (
+      this.configService?.get<string>('GEMINI_MODEL') ||
+      process.env.GEMINI_MODEL ||
+      'gemini-2.5-flash'
+    ).trim();
+    const requestedModel = (options?.model || '').trim() || defaultModel;
 
-    if (apiKey) {
+    const attempts: Array<{
+      apiKey: string;
+      keySource: 'user' | 'server';
+      model: string;
+    }> = [];
+
+    if (userApiKey) {
+      attempts.push({
+        apiKey: userApiKey,
+        keySource: 'user',
+        model: requestedModel,
+      });
+    }
+    if (serverApiKey && serverApiKey !== userApiKey) {
+      attempts.push({
+        apiKey: serverApiKey,
+        keySource: 'server',
+        model: requestedModel,
+      });
+    }
+
+    let lastFallbackReason: AiExtractFallbackReason | undefined;
+
+    for (const attempt of attempts) {
       try {
-        const geminiWords = await this.extractWithGemini(text, safeMax, apiKey);
+        const geminiWords = await this.extractWithGemini(
+          text,
+          safeMax,
+          attempt.apiKey,
+          attempt.model,
+        );
         if (geminiWords.length > 0) {
           return {
             success: true,
             source: 'gemini',
+            keySource: attempt.keySource,
+            model: attempt.model,
             words: geminiWords,
           };
         }
+        lastFallbackReason = 'empty_response';
       } catch (error) {
+        const reason: AiExtractFallbackReason =
+          error instanceof GeminiApiError ? error.reason : 'provider_error';
+        lastFallbackReason = reason;
+        const safeMessage = this.sanitizeSensitiveErrorMessage(
+          error instanceof Error ? error.message : String(error),
+          attempt.apiKey,
+        );
         this.logger.warn(
-          `Gemini vocabulary extraction failed; falling back to heuristic extractor: ${
-            error instanceof Error ? error.message : String(error)
-          }`,
+          `Gemini vocabulary extraction (${attempt.keySource} key, model=${attempt.model}) failed (${reason}); trying fallback: ${safeMessage}`,
         );
       }
     }
@@ -82,20 +152,26 @@ export class WordService {
     return {
       success: true,
       source: 'heuristic',
+      keySource: 'none',
+      ...(lastFallbackReason ? { fallbackReason: lastFallbackReason } : {}),
       words: this.extractVocabularyHeuristic(text, safeMax),
     };
+  }
+
+  private sanitizeSensitiveErrorMessage(
+    message: string,
+    secret?: string,
+  ): string {
+    if (!secret) return message;
+    return message.split(secret).join('[REDACTED]');
   }
 
   private async extractWithGemini(
     text: string,
     maxWords: number,
     apiKey: string,
+    model: string,
   ): Promise<ExtractedWordItem[]> {
-    const model = (
-      this.configService?.get<string>('GEMINI_MODEL') ||
-      process.env.GEMINI_MODEL ||
-      'gemini-2.5-flash'
-    ).trim();
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
     const prompt = [
@@ -123,7 +199,18 @@ export class WordService {
     });
 
     if (!response.ok) {
-      throw new Error(`Gemini API responded with HTTP ${response.status}`);
+      const reason: AiExtractFallbackReason =
+        response.status === 400 ||
+        response.status === 401 ||
+        response.status === 403
+          ? 'invalid_key'
+          : response.status === 429
+            ? 'rate_limited'
+            : 'provider_error';
+      throw new GeminiApiError(
+        `Gemini API responded with HTTP ${response.status}`,
+        reason,
+      );
     }
 
     const payload = (await response.json()) as {
@@ -136,7 +223,11 @@ export class WordService {
       return [];
     }
 
-    const parsed: unknown = JSON.parse(rawText);
+    const cleanedJson = rawText
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+    const parsed: unknown = JSON.parse(cleanedJson);
     const list: unknown[] = Array.isArray(parsed)
       ? parsed
       : parsed &&

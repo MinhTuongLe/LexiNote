@@ -23,8 +23,7 @@ docs/
 ├── dashboard/
 │   └── README.md                        # Chi tiết Admin Dashboard App (dashboard/)
 ├── bugs/
-│   ├── README.md                        # Quy ước log bug, độ ưu tiên (P0-P3) & quy trình dọn task
-│   └── frontend-backlog.md              # Backlog tính năng mới phía Client Web (BYOK Gemini API Key)
+│   └── README.md                        # Quy ước log bug, độ ưu tiên (P0-P3) & quy trình dọn task (hiện không có task mở)
 └── postman/
     ├── README.md                        # Hướng dẫn import & test API qua Postman
     └── LexiNote.postman_collection.json # Collection đầy đủ Client + Dashboard APIs

@@ -98,6 +98,7 @@ async function bootstrap() {
       'Accept',
       'Accept-Language',
       'X-Refresh-Token',
+      'X-Gemini-Api-Key',
     ],
     credentials: true,
   });

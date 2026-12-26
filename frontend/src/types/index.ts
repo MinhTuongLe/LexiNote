@@ -187,6 +187,19 @@ export interface LeaderboardQuery {
   limit?: number;
 }
 
+export type GeminiModel =
+  | 'gemini-2.5-flash'
+  | 'gemini-2.5-flash-lite'
+  | 'gemini-2.0-flash';
+
+export type AiExtractSource = 'gemini' | 'heuristic';
+export type AiExtractKeySource = 'user' | 'server' | 'none';
+export type AiExtractFallbackReason =
+  | 'invalid_key'
+  | 'rate_limited'
+  | 'provider_error'
+  | 'empty_response';
+
 export interface AiExtractedWord {
   word: string;
   meaningVi: string;
@@ -194,6 +207,15 @@ export interface AiExtractedWord {
   phonetic: string;
   example: string;
   context: string;
+}
+
+export interface AiExtractResponse {
+  success: boolean;
+  source?: AiExtractSource;
+  keySource?: AiExtractKeySource;
+  model?: string;
+  fallbackReason?: AiExtractFallbackReason;
+  words: AiExtractedWord[];
 }
 
 export interface VocabularyDeckSummary {
