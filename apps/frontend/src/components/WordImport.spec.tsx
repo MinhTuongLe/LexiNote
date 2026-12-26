@@ -1,5 +1,8 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
+import i18next from 'i18next';
+import enWords from '../locales/en/words.json';
+import enDashboard from '../locales/en/dashboard.json';
 import WordImport from './WordImport';
 
 vi.mock('react-i18next', () => ({
@@ -85,5 +88,27 @@ describe('WordImport', () => {
     expect(
       screen.getByText(/Legacy \.xls files are not supported/i),
     ).toBeInTheDocument();
+  });
+
+  it('uses singular English copy when importing or previewing 1 word', async () => {
+    const instance = i18next.createInstance();
+    await instance.init({
+      lng: 'en',
+      resources: {
+        en: {
+          translation: {
+            words: enWords,
+            dashboard: enDashboard,
+          },
+        },
+      },
+    });
+
+    expect(instance.t('words.preview_count', { count: 1 })).toBe('Preview (1 word found)');
+    expect(instance.t('words.preview_count', { count: 3 })).toBe('Preview (3 words found)');
+    expect(instance.t('words.import_summary', { count: 1 })).toBe('Ready to import 1 word.');
+    expect(instance.t('words.import_summary', { count: 2 })).toBe('Ready to import 2 words.');
+    expect(instance.t('dashboard.import_success', { count: 1 })).toBe('Imported 1 word! 🎉');
+    expect(instance.t('dashboard.import_success', { count: 4 })).toBe('Imported 4 words! 🎉');
   });
 });
