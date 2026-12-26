@@ -2,40 +2,130 @@ name: LexiNote CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
 
 jobs:
-  build_and_lint:
+  backend:
+    name: Backend (NestJS)
     runs-on: ubuntu-latest
-    
+    defaults:
+      run:
+        working-directory: apps/backend
     steps:
-    - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
 
-    - name: Use Node.js 22.x
-      uses: actions/setup-node@v6
-      with:
-        node-version: 22.x
-        cache: 'yarn'
-        cache-dependency-path: '*/yarn.lock'
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: apps/backend/package-lock.json
 
-    - name: Install Frontend Dependencies
-      working-directory: ./frontend
-      run: yarn install --frozen-lockfile
+      - name: Install dependencies
+        run: npm ci
 
-    - name: Build Frontend
-      working-directory: ./frontend
-      run: yarn build
+      - name: Generate Prisma client
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/lexinote
+        run: npx prisma generate
 
-    - name: Install Backend Dependencies
-      working-directory: ./backend
-      run: yarn install --frozen-lockfile
+      - name: Lint
+        run: npm run lint:check
 
-    - name: Prisma Generate
-      working-directory: ./backend
-      run: npx prisma generate
+      - name: Unit & E2E tests
+        run: |
+          npm test
+          npm run test:e2e
 
-    - name: Build Backend
-      working-directory: ./backend
-      run: yarn build
+      - name: Build
+        run: npm run build
+
+  frontend:
+    name: Client Web (React + Vite)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/frontend
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: apps/frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test -- --run
+
+      - name: Build
+        run: npm run build
+
+  dashboard:
+    name: Admin Dashboard (React + Vite)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/dashboard
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22.x
+          cache: yarn
+          cache-dependency-path: apps/dashboard/yarn.lock
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Lint
+        run: yarn lint
+
+      - name: Test
+        run: yarn test --run
+
+      - name: Build
+        run: yarn build
+
+  extension:
+    name: Chrome Extension (MV3)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/extension
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: apps/extension/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test -- --run
+
+      - name: Build
+        run: npm run build
+
+      - name: Package Extension ZIP
+        working-directory: .
+        run: node scripts/package-extension.mjs
