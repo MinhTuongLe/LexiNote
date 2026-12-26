@@ -46,8 +46,8 @@ Yêu cầu đăng nhập admin (`role = ADMIN`):
 ## 3. Contract & Quy tắc quan trọng cho Agent
 
 1. **Strict DTO Whitelist:** `forbidNonWhitelisted: true` bật toàn cục. Khi frontend gửi thêm field mới (ví dụ vào `UpdateProfileDto`, `UpdateSettingsDto`, `ImportedWordDto`), **phải khai báo decorator `class-validator` tương ứng ở DTO** nếu không sẽ bị `400 Bad Request`.
-2. **Zero Explicit `any`:** `backend/eslint.config.mjs` bật `@typescript-eslint/no-explicit-any: "error"`. Dùng `AuthenticatedRequest` / `HttpMetadataRequest` từ `src/common/types/request.types.ts` và kiểu Prisma thay cho `any`. Kiểm tra bằng `npm run lint:check`.
-3. **Render `NODE_ENV=production` Build Deps:** Render cài gói với `NODE_ENV=production` rồi chạy `npm run build:prod`. **Giữ nguyên** `@nestjs/cli`, `typescript`, `prisma`, `@types/node`, `@types/bcryptjs`, `@types/nodemailer`, `@types/passport-jwt`, `@types/pg` trong `dependencies` của `backend/package.json`.
+2. **Zero Explicit `any`:** `apps/backend/eslint.config.mjs` bật `@typescript-eslint/no-explicit-any: "error"`. Dùng `AuthenticatedRequest` / `HttpMetadataRequest` từ `src/common/types/request.types.ts` và kiểu Prisma thay cho `any`. Kiểm tra bằng `npm run lint:check`.
+3. **Render `NODE_ENV=production` Build Deps:** Render cài gói với `NODE_ENV=production` rồi chạy `npm run build:prod`. **Giữ nguyên** `@nestjs/cli`, `typescript`, `prisma`, `@types/node`, `@types/bcryptjs`, `@types/nodemailer`, `@types/passport-jwt`, `@types/pg` trong `dependencies` của `apps/backend/package.json`.
 4. **Giới hạn kích thước batch:**
    - `BulkImportWordsDto` & `BulkDeleteWordsDto`: `@ArrayMaxSize(100)`.
    - `WordQueryDto`: `limit` tối đa `200`, mặc định `20`.

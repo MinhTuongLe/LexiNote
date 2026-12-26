@@ -81,9 +81,9 @@ apps/frontend/src/
 
 ---
 
-## 4. Lưu ý quan trọng cho Agent khi chỉnh sửa `frontend/`
+## 4. Lưu ý quan trọng cho Agent khi chỉnh sửa `apps/frontend/`
 
-- **Design system:** Dùng các CSS variables trong `src/index.css` (`--primary`, `--secondary`, `--accent`, `--background`, `--card-bg`, `--text`, `--text-muted`, `--border`). Tránh dùng class Tailwind (dự án `frontend/` **không cài Tailwind CSS**, khác với `dashboard/`).
+- **Design system:** Dùng các CSS variables trong `src/index.css` (`--primary`, `--secondary`, `--accent`, `--background`, `--card-bg`, `--text`, `--text-muted`, `--border`). Tránh dùng class Tailwind (dự án `apps/frontend/` **không cài Tailwind CSS**, khác với `apps/dashboard/`).
 - **Ghi chú kỹ thuật:**
   - Cài dependency bằng `npm install` (`package-lock.json`); chạy unit test bằng `npm test -- --run` (Vitest).
   - `apiSlice.ts` map `limit: 'all'` thành `200`; backend `BulkImportWordsDto`/`BulkDeleteWordsDto` giới hạn tối đa `100` phần tử/request.
