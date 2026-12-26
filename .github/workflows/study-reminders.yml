@@ -1,0 +1,47 @@
+name: Study Reminder Push Dispatch
+
+on:
+  schedule:
+    # Runs at minute 0 of every hour (UTC) so users receive reminders at their preferred local hour
+    - cron: '0 * * * *'
+  workflow_dispatch:
+    inputs:
+      dryRun:
+        description: 'Dry run without writing notifications or sending push'
+        required: false
+        default: 'false'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    name: Trigger LexiNote Study Reminders
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch scheduled study reminders
+        env:
+          API_BASE_URL: ${{ secrets.LEXINOTE_API_URL }}
+          CRON_SECRET: ${{ secrets.LEXINOTE_CRON_SECRET }}
+          DRY_RUN: ${{ github.event.inputs.dryRun || 'false' }}
+        run: |
+          if [ -z "$API_BASE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Skipping reminder dispatch: configure LEXINOTE_API_URL and LEXINOTE_CRON_SECRET repository secrets to activate."
+            exit 0
+          fi
+
+          ENDPOINT="${API_BASE_URL%/}/notifications/dispatch"
+          BODY='{"dryRun":false}'
+          if [ "$DRY_RUN" = "true" ]; then
+            BODY='{"dryRun":true}'
+          fi
+
+          # Render Free Tier may take up to ~50s on cold start; retry twice with generous timeout
+          curl --fail-with-body --silent --show-error \
+            --max-time 90 --retry 2 --retry-delay 10 \
+            -X POST "$ENDPOINT" \
+            -H "Content-Type: application/json" \
+            -H "X-Cron-Secret: $CRON_SECRET" \
+            -d "$BODY"
+          echo ""
