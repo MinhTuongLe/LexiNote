@@ -1,0 +1,232 @@
+.pwa-guide-content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pwa-guide-hero {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--background);
+  border: 3px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: 2px 2px 0 var(--border);
+}
+
+.pwa-guide-hero-icon {
+  background: var(--accent);
+  color: var(--text);
+  border: 2px solid var(--border);
+  padding: 9px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 2px 2px 0 var(--border);
+}
+
+.pwa-guide-hero-text {
+  flex: 1;
+}
+
+.pwa-guide-hero-text h4 {
+  margin: 0 0 4px;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.pwa-guide-hero-text p {
+  margin: 0;
+  font-size: 0.83rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.pwa-platform-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pwa-platform-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border);
+  background: var(--background);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s, background 0.15s;
+}
+
+.pwa-platform-tab:hover {
+  background: var(--secondary-soft);
+}
+
+.pwa-platform-tab.active {
+  background: var(--primary);
+  color: #33272a;
+  box-shadow: 2px 2px 0 var(--border);
+}
+
+.pwa-steps-container {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pwa-safari-callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 2px dashed var(--border);
+  background: var(--secondary-soft);
+  font-size: 0.82rem;
+  color: var(--text);
+}
+
+.pwa-safari-callout-text {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex: 1;
+  min-width: 200px;
+  line-height: 1.4;
+}
+
+.pwa-safari-callout-text svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.pwa-copy-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border);
+  background: var(--card-bg);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pwa-copy-link-btn:hover {
+  background: var(--accent);
+}
+
+.pwa-direct-install-box {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border);
+  background: var(--accent);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.pwa-step-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pwa-step-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border);
+  background: var(--card-bg);
+}
+
+.pwa-step-card.highlight {
+  background: var(--secondary-soft);
+}
+
+.pwa-step-badge {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #33272a;
+  border: 2px solid var(--border);
+  font-size: 0.75rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.pwa-step-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background: var(--background);
+  border: 2px solid var(--border);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pwa-step-body {
+  flex: 1;
+}
+
+.pwa-step-body strong {
+  display: block;
+  font-size: 0.88rem;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+
+.pwa-step-body p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.pwa-optional-note {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.pwa-guide-footer {
+  display: flex;
+  justify-content: flex-end;
+  position: sticky;
+  bottom: -20px;
+  background: var(--card-bg);
+  padding: 10px 0 6px;
+  border-top: 2px solid var(--border);
+}

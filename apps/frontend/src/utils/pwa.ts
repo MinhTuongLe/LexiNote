@@ -58,12 +58,72 @@ export const isStandalonePwa = (): boolean => {
   return mediaMatch || iosStandalone;
 };
 
-export const isIosSafariBrowser = (): boolean => {
-  if (typeof window === 'undefined') return false;
-  const ua = window.navigator.userAgent || '';
-  const isIos = /iPad|iPhone|iPod/.test(ua);
-  const isWebKit = /WebKit/.test(ua) && !/CriOS|FxiOS|OPiOS|EdgiOS/.test(ua);
-  return isIos && isWebKit;
+export type PwaPlatform = 'ios' | 'android' | 'desktop';
+
+const getRuntimeNavigatorInfo = (
+  ua?: string,
+  platform?: string,
+  maxTouchPoints?: number,
+) => {
+  const resolvedUa =
+    ua ?? (typeof window !== 'undefined' ? window.navigator.userAgent || '' : '');
+  const resolvedPlatform =
+    platform ?? (typeof window !== 'undefined' ? window.navigator.platform || '' : '');
+  const resolvedTouch =
+    maxTouchPoints ??
+    (typeof window !== 'undefined' ? window.navigator.maxTouchPoints || 0 : 0);
+  return { ua: resolvedUa, platform: resolvedPlatform, maxTouchPoints: resolvedTouch };
+};
+
+export const isIosDevice = (
+  ua?: string,
+  platform?: string,
+  maxTouchPoints?: number,
+): boolean => {
+  const info = getRuntimeNavigatorInfo(ua, platform, maxTouchPoints);
+  if (/iPad|iPhone|iPod/i.test(info.ua)) return true;
+  // iPadOS 13+ reports Macintosh / MacIntel with multi-touch support
+  return info.platform === 'MacIntel' && info.maxTouchPoints > 1;
+};
+
+export const isIosSafariBrowser = (
+  ua?: string,
+  platform?: string,
+  maxTouchPoints?: number,
+): boolean => {
+  const info = getRuntimeNavigatorInfo(ua, platform, maxTouchPoints);
+  if (!isIosDevice(info.ua, info.platform, info.maxTouchPoints)) return false;
+  return (
+    /WebKit/i.test(info.ua) &&
+    !/CriOS|FxiOS|OPiOS|EdgiOS|FBAN|FBAV|Zalo|Line\/|Instagram/i.test(info.ua)
+  );
+};
+
+export const isIosOtherBrowser = (
+  ua?: string,
+  platform?: string,
+  maxTouchPoints?: number,
+): boolean => {
+  const info = getRuntimeNavigatorInfo(ua, platform, maxTouchPoints);
+  return (
+    isIosDevice(info.ua, info.platform, info.maxTouchPoints) &&
+    !isIosSafariBrowser(info.ua, info.platform, info.maxTouchPoints)
+  );
+};
+
+export const isAndroidDevice = (ua?: string): boolean => {
+  const info = getRuntimeNavigatorInfo(ua);
+  return /Android/i.test(info.ua);
+};
+
+export const detectPwaPlatform = (
+  ua?: string,
+  platform?: string,
+  maxTouchPoints?: number,
+): PwaPlatform => {
+  if (isIosDevice(ua, platform, maxTouchPoints)) return 'ios';
+  if (isAndroidDevice(ua)) return 'android';
+  return 'desktop';
 };
 
 export const registerPwaServiceWorker = async (): Promise<ServiceWorkerRegistration | null> => {

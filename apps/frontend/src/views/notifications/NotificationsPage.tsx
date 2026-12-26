@@ -20,6 +20,7 @@ import {
 import BackButton from '../../components/BackButton';
 import Button from '../../components/Button';
 import Card from '../../components/Card';
+import PwaInstallGuideModal from '../../components/PwaInstallGuideModal';
 import {
   useClearReadNotificationsMutation,
   useDeleteNotificationMutation,
@@ -43,7 +44,7 @@ import {
   subscribeBrowserPush,
   unsubscribeBrowserPush,
 } from '../../utils/pushNotifications';
-import { isIosSafariBrowser, isStandalonePwa } from '../../utils/pwa';
+import { isIosDevice, isStandalonePwa } from '../../utils/pwa';
 import { getApiErrorMessage } from '../../utils/errorUtils';
 import type { NotificationItem, NotificationType } from '../../types';
 import './NotificationsPage.css';
@@ -91,6 +92,7 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onBack }) => {
     getNotificationPermission(),
   );
   const [statusFeedback, setStatusFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [isPwaGuideOpen, setIsPwaGuideOpen] = useState(false);
 
   const remoteNotifSettings = settingsData?.notifications;
   const [studyReminderDraft, setStudyReminderDraft] = useState<boolean | null>(null);
@@ -106,7 +108,7 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onBack }) => {
   const timezone = timezoneDraft ?? remoteNotifSettings?.timezone ?? getBrowserTimezone();
 
   const pushSupported = isWebPushSupported();
-  const isIosNonStandalone = isIosSafariBrowser() && !isStandalonePwa();
+  const isIosNonStandalone = isIosDevice() && !isStandalonePwa();
   const isThisDeviceSubscribed = Boolean(
     currentEndpoint && subscriptions.some((s) => s.endpoint === currentEndpoint),
   );
@@ -314,15 +316,17 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onBack }) => {
   const items = notifResponse?.data ?? [];
   const unreadCount = notifResponse?.unreadCount ?? 0;
 
-  const pushBadgeLabel = !pushSupported
-    ? t('notifications.push_status_unsupported', 'Not supported here')
-    : permission === 'denied'
-      ? t('notifications.push_status_denied', 'Blocked in browser')
-      : isThisDeviceSubscribed
-        ? t('notifications.push_status_enabled', 'Active on this device')
-        : pushConfig && !pushConfig.configured
-          ? t('notifications.push_status_server_unconfigured', 'Server keys pending')
-          : t('notifications.push_status_disabled', 'Not enabled on this device');
+  const pushBadgeLabel = isIosNonStandalone
+    ? t('notifications.push_status_ios_install_required', 'Add to Home Screen first')
+    : !pushSupported
+      ? t('notifications.push_status_unsupported', 'Not supported here')
+      : permission === 'denied'
+        ? t('notifications.push_status_denied', 'Blocked in browser')
+        : isThisDeviceSubscribed
+          ? t('notifications.push_status_enabled', 'Active on this device')
+          : pushConfig && !pushConfig.configured
+            ? t('notifications.push_status_server_unconfigured', 'Server keys pending')
+            : t('notifications.push_status_disabled', 'Not enabled on this device');
 
   return (
     <div className="notifications-page animate-pop">
@@ -539,13 +543,22 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onBack }) => {
                 >
                   <BellOff size={15} /> {t('notifications.push_disable_btn', 'Disable on This Device')}
                 </Button>
+              ) : isIosNonStandalone ? (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => setIsPwaGuideOpen(true)}
+                >
+                  <Smartphone size={15} />{' '}
+                  {t('notifications.push_ios_guide_btn', 'How to Enable on iPhone / iPad')}
+                </Button>
               ) : (
                 <Button
                   variant="primary"
                   size="sm"
                   onClick={handleEnablePush}
                   isLoading={isSubscribing}
-                  disabled={!pushSupported || permission === 'denied' || isIosNonStandalone}
+                  disabled={!pushSupported || permission === 'denied'}
                 >
                   <BellRing size={15} /> {t('notifications.push_enable_btn', 'Enable Push on This Device')}
                 </Button>
@@ -693,6 +706,15 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onBack }) => {
             )}
           </Card>
         </div>
+      )}
+
+      {isPwaGuideOpen && (
+        <PwaInstallGuideModal
+          isOpen={isPwaGuideOpen}
+          onClose={() => setIsPwaGuideOpen(false)}
+          context="push"
+          initialPlatform="ios"
+        />
       )}
     </div>
   );

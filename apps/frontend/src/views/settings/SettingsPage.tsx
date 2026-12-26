@@ -24,6 +24,7 @@ import Button from '../../components/Button';
 import Card from '../../components/Card';
 import CuteSelect from '../../components/CuteSelect';
 import ExtensionGuideModal from '../../components/ExtensionGuideModal';
+import PwaInstallGuideModal from '../../components/PwaInstallGuideModal';
 import {
   useUpdateSettingsMutation,
   useGetSettingsQuery,
@@ -52,7 +53,7 @@ import {
   isExtensionUpdateAvailable,
 } from '../../utils/extensionUtils';
 import {
-  isIosSafariBrowser,
+  isIosDevice,
   isStandalonePwa,
   subscribePwaInstallPrompt,
   triggerPwaInstall,
@@ -119,7 +120,8 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
   const isExtensionOutdated = isExtensionUpdateAvailable(installedExtensionVersion);
   const [pwaInstallPrompt, setPwaInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isPwaInstalled, setIsPwaInstalled] = useState<boolean>(() => isStandalonePwa());
-  const isIosSafari = isIosSafariBrowser();
+  const [isPwaGuideOpen, setIsPwaGuideOpen] = useState(false);
+  const isIos = isIosDevice();
 
   useEffect(() => {
     const unsubscribe = subscribePwaInstallPrompt((event) => {
@@ -750,7 +752,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                             'settings.pwa_installed_desc',
                             'You are using LexiNote as an installed app.',
                           )
-                        : isIosSafari
+                        : isIos
                           ? t(
                               'settings.pwa_ios_hint',
                               'On iPhone/iPad Safari, tap Share → Add to Home Screen to install LexiNote.',
@@ -766,11 +768,23 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                               )}
                     </p>
                   </div>
-                  {!isPwaInstalled && pwaInstallPrompt && (
-                    <Button variant="primary" size="sm" onClick={handleInstallPwa}>
-                      <Download size={15} />
-                      {t('settings.pwa_install_btn', 'Install App')}
-                    </Button>
+                  {!isPwaInstalled && (
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      {pwaInstallPrompt && (
+                        <Button variant="primary" size="sm" onClick={handleInstallPwa}>
+                          <Download size={15} />
+                          {t('settings.pwa_install_btn', 'Install App')}
+                        </Button>
+                      )}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setIsPwaGuideOpen(true)}
+                      >
+                        <Smartphone size={15} />
+                        {t('settings.pwa_guide_btn', 'How to Install')}
+                      </Button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -838,6 +852,19 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
         <ExtensionGuideModal
           isOpen={isExtensionGuideOpen}
           onClose={() => setIsExtensionGuideOpen(false)}
+        />
+      )}
+
+      {isPwaGuideOpen && (
+        <PwaInstallGuideModal
+          isOpen={isPwaGuideOpen}
+          onClose={() => setIsPwaGuideOpen(false)}
+          context="install"
+          canDirectInstall={Boolean(pwaInstallPrompt)}
+          onDirectInstall={async () => {
+            await handleInstallPwa();
+            setIsPwaGuideOpen(false);
+          }}
         />
       )}
     </div>

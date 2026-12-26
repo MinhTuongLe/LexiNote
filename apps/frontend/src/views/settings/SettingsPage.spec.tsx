@@ -247,4 +247,16 @@ describe('SettingsPage Multi-Provider BYOK AI configuration', () => {
       '/downloads/lexinote-extension.zip',
     );
   });
+
+  it('keeps PWA install guide closed until user clicks How to Install', () => {
+    renderSettingsPage();
+
+    expect(screen.queryByTestId('pwa-install-guide-modal')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /How to Install/i }));
+
+    expect(screen.getByTestId('pwa-install-guide-modal')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /iPhone \/ iPad/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Android/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Desktop/i })).toBeInTheDocument();
+  });
 });
