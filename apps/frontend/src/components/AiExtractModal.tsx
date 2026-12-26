@@ -11,14 +11,17 @@ import { normalizeWordType } from '../utils/wordTypeUtils';
 import { getApiErrorMessage } from '../utils/errorUtils';
 import { getTypeLabel } from '../utils/wordUtils';
 import {
-  getStoredGeminiApiKey,
-  getStoredGeminiModel,
+  getAiProviderBadgeLabel,
+  getStoredAiApiKey,
+  getStoredAiModel,
+  getStoredAiProvider,
 } from '../utils/aiSettings';
 import { shouldShowExtensionNudge } from '../utils/extensionUtils';
 import type {
   AiExtractFallbackReason,
   AiExtractSource,
   AiExtractedWord,
+  AiProvider,
   ImportedWord,
 } from '../types';
 import './AiExtractModal.css';
@@ -47,8 +50,10 @@ const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
   const { showAlert } = useCuteDialog();
   const { t } = useTranslation();
 
-  const storedApiKey = isOpen ? getStoredGeminiApiKey() : '';
-  const storedModel = getStoredGeminiModel();
+  const storedProvider: AiProvider = isOpen ? getStoredAiProvider() : 'gemini';
+  const storedApiKey = isOpen ? getStoredAiApiKey(storedProvider) : '';
+  const storedModel = getStoredAiModel(storedProvider);
+  const storedProviderLabel = getAiProviderBadgeLabel(storedProvider);
   const showExtensionTip = isOpen && shouldShowExtensionNudge();
 
   const resetState = useCallback(() => {
@@ -94,12 +99,14 @@ const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
     }
 
     try {
-      const currentApiKey = getStoredGeminiApiKey();
-      const currentModel = getStoredGeminiModel();
+      const currentProvider = getStoredAiProvider();
+      const currentApiKey = getStoredAiApiKey(currentProvider);
+      const currentModel = getStoredAiModel(currentProvider);
 
       const res = await extractWords({
         text: trimmed,
         maxWords,
+        provider: currentProvider,
         ...(currentApiKey ? { apiKey: currentApiKey } : {}),
         model: currentModel,
       }).unwrap();
@@ -212,21 +219,27 @@ const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
   const hasPersonalKey = storedApiKey.length > 0;
   const fallbackNoticeText =
     fallbackReason === 'invalid_key'
-      ? t(
-          'ai_extract.fallback_invalid_key',
-          'Your Gemini API key was rejected by Google AI, so LexiNote fell back to Heuristic extraction. Check your key in Settings.',
-        )
+      ? t('ai_extract.fallback_invalid_key', {
+          provider: storedProviderLabel,
+          defaultValue: `Your ${storedProviderLabel} API key was rejected, so LexiNote fell back to Heuristic extraction. Check your key in Settings.`,
+        })
       : fallbackReason === 'rate_limited'
-        ? t(
-            'ai_extract.fallback_rate_limited',
-            'Your Gemini API key hit a rate limit, so LexiNote fell back to Heuristic extraction.',
-          )
+        ? t('ai_extract.fallback_rate_limited', {
+            provider: storedProviderLabel,
+            defaultValue: `Your ${storedProviderLabel} API key hit a rate limit, so LexiNote fell back to Heuristic extraction.`,
+          })
         : fallbackReason === 'provider_error' || fallbackReason === 'empty_response'
-          ? t(
-              'ai_extract.fallback_provider_error',
-              'Gemini AI was temporarily unavailable, so LexiNote fell back to Heuristic extraction.',
-            )
+          ? t('ai_extract.fallback_provider_error', {
+              provider: storedProviderLabel,
+              defaultValue: `${storedProviderLabel} was temporarily unavailable, so LexiNote fell back to Heuristic extraction.`,
+            })
           : '';
+
+  const isAiProviderSource = extractSource !== null && extractSource !== 'heuristic';
+  const extractSourceLabel =
+    isAiProviderSource && extractSource
+      ? getAiProviderBadgeLabel(extractSource)
+      : t('ai_extract.source_heuristic', 'Heuristic');
 
   return (
     <Modal isOpen={isOpen} onClose={handleClose} title={t('ai_extract.modal_title', '✨ AI Smart Word Extraction')}>
@@ -252,13 +265,15 @@ const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
             <span>
               {hasPersonalKey
                 ? t('ai_extract.byok_ready_label', {
+                    provider: storedProviderLabel,
                     model: storedModel,
-                    defaultValue: `Using your Gemini API key (${storedModel})`,
+                    defaultValue: `Using your ${storedProviderLabel} API key (${storedModel})`,
                   })
-                : t(
-                    'ai_extract.byok_missing_notice',
-                    'No personal Gemini API key configured yet. Extraction will use the local Heuristic fallback unless a server key is active.',
-                  )}
+                : t('ai_extract.byok_missing_notice', {
+                    provider: storedProviderLabel,
+                    defaultValue:
+                      'No personal AI API key configured yet. Extraction will use the local Heuristic fallback unless a server key is active.',
+                  })}
             </span>
           </div>
           <button
@@ -362,10 +377,11 @@ const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
                     data-testid="ai-extract-source-badge"
                     className={`ai-extract-source-badge ${extractSource}`}
                     title={
-                      extractSource === 'gemini'
-                        ? t('ai_extract.source_gemini_tooltip', {
+                      isAiProviderSource
+                        ? t('ai_extract.source_ai_tooltip', {
+                            provider: extractSourceLabel,
                             model: extractModel || storedModel,
-                            defaultValue: `Extracted using Gemini AI (${extractModel || storedModel})`,
+                            defaultValue: `Extracted using ${extractSourceLabel} (${extractModel || storedModel})`,
                           })
                         : t(
                             'ai_extract.source_heuristic_tooltip',
@@ -373,10 +389,8 @@ const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
                           )
                     }
                   >
-                    {extractSource === 'gemini' ? <Sparkles size={13} /> : <Cpu size={13} />}
-                    {extractSource === 'gemini'
-                      ? t('ai_extract.source_gemini', 'Gemini AI')
-                      : t('ai_extract.source_heuristic', 'Heuristic')}
+                    {isAiProviderSource ? <Sparkles size={13} /> : <Cpu size={13} />}
+                    {extractSourceLabel}
                   </span>
                 )}
               </div>
@@ -399,7 +413,7 @@ const AiExtractModal: React.FC<AiExtractModalProps> = ({ isOpen, onClose }) => {
                 <span>
                   {t(
                     'ai_extract.heuristic_tip',
-                    'Tip: Add your own free Gemini API key in Settings for richer Vietnamese definitions and context.',
+                    'Tip: Add your own AI API key (Gemini, Groq, OpenRouter, or OpenAI) in Settings for richer Vietnamese definitions and context.',
                   )}
                 </span>
               </div>

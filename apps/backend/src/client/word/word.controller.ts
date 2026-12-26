@@ -42,18 +42,31 @@ export class WordController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'Extract vocabulary from English text' })
   @ApiHeader({
+    name: 'X-AI-Api-Key',
+    required: false,
+    description:
+      'Optional user-provided AI API key (BYOK for Gemini, OpenAI, Groq, or OpenRouter). Never logged or persisted.',
+  })
+  @ApiHeader({
     name: 'X-Gemini-Api-Key',
     required: false,
     description:
-      'Optional user-provided Gemini API key (BYOK). Never logged or persisted.',
+      'Legacy alias for X-AI-Api-Key (backward compatibility for Gemini BYOK). Never logged or persisted.',
   })
   async aiExtract(
     @Body() body: AiExtractDto,
-    @Headers('x-gemini-api-key') userGeminiApiKey?: string,
+    @Headers('x-ai-api-key') userAiApiKey?: string,
+    @Headers('x-gemini-api-key') legacyGeminiApiKey?: string,
   ) {
+    const resolvedApiKey =
+      typeof userAiApiKey === 'string' && userAiApiKey.trim()
+        ? userAiApiKey
+        : typeof legacyGeminiApiKey === 'string'
+          ? legacyGeminiApiKey
+          : undefined;
     return this.wordService.extractVocabulary(body.text, body.maxWords, {
-      apiKey:
-        typeof userGeminiApiKey === 'string' ? userGeminiApiKey : undefined,
+      provider: body.provider,
+      apiKey: resolvedApiKey,
       model: body.model,
     });
   }

@@ -25,8 +25,7 @@ docs/
 ├── extension/
 │   └── README.md                        # Chi tiết Chrome Extension MV3 (apps/extension/)
 ├── bugs/
-│   ├── README.md                        # Quy ước log bug, độ ưu tiên (P0-P3) & quy trình dọn task
-│   └── frontend-backlog.md              # Backlog tính năng mới (Multi-Provider BYOK)
+│   └── README.md                        # Quy ước log bug, độ ưu tiên (P0-P3) & trạng thái backlog (hiện trống)
 └── postman/
     ├── README.md                        # Hướng dẫn import & test API qua Postman
     └── LexiNote.postman_collection.json # Collection đầy đủ Client + Dashboard APIs
@@ -38,7 +37,7 @@ docs/
 
 | Package | Vai trò | Tech Stack | Lockfile | Local URL / Output | API Base Path | Tài liệu |
 | --- | --- | --- | --- | --- | --- | --- |
-| `apps/backend/` | REST API, Auth JWT, SRS SM-2, Email, BYOK Gemini AI Extract, Prisma ORM | NestJS 11, Fastify 5, Prisma 7, PostgreSQL | `package-lock.json` (`npm`) | `http://localhost:1337` | `/api/v1/client` & `/api/v1/dashboard` | [docs/backend/README.md](backend/README.md) |
+| `apps/backend/` | REST API, Auth JWT, SRS SM-2, Email, Multi-Provider BYOK AI Extract, Prisma ORM | NestJS 11, Fastify 5, Prisma 7, PostgreSQL | `package-lock.json` (`npm`) | `http://localhost:1337` | `/api/v1/client` & `/api/v1/dashboard` | [docs/backend/README.md](backend/README.md) |
 | `apps/frontend/` | Ứng dụng học từ vựng cho người dùng cuối (Client Web) | React 19, Vite 8, TypeScript `~5.9.3`, RTK Query, i18next, Plain CSS, Vitest | `package-lock.json` (`npm`) | `http://localhost:5173` | `/api/v1/client` | [docs/frontend/README.md](frontend/README.md) |
 | `apps/dashboard/` | Trang quản trị hệ thống (Admin Dashboard) | React 19, Vite 8, TypeScript `~5.9.3` (`strict`), Tailwind CSS 4, shadcn/Base UI, Recharts, Vitest | `yarn.lock` (`yarn`) | `http://localhost:5174` | `/api/v1/dashboard` | [docs/dashboard/README.md](dashboard/README.md) |
 | `apps/extension/` | Tiện ích Chrome MV3 (lưu từ nhanh, AI Extract, mini flashcard) | Manifest V3, React 19, Vite 8, TypeScript (`strict`), Shadow DOM, Vitest | `package-lock.json` (`npm`) | `apps/extension/dist` & `lexinote-extension.zip` | `/api/v1/client` | [docs/extension/README.md](extension/README.md) |

@@ -19,6 +19,10 @@ import { SettingsService } from '../settings/settings.service';
 import { ReviewService } from '../review/review.service';
 import type { CreateWordDto } from './dto/create-word.dto';
 import type { UpdateWordDto } from './dto/update-word.dto';
+import {
+  DEFAULT_MODEL_BY_PROVIDER,
+  type AiProvider,
+} from './dto/ai-extract.dto';
 
 type FormattableWord = Word & {
   relations?: WordRelation[];
@@ -38,28 +42,39 @@ export type AiExtractFallbackReason =
   'invalid_key' | 'rate_limited' | 'provider_error' | 'empty_response';
 
 export interface ExtractVocabularyOptions {
+  provider?: AiProvider;
   apiKey?: string;
   model?: string;
 }
 
 export interface ExtractVocabularyResult {
   success: true;
-  source: 'gemini' | 'heuristic';
+  source: AiProvider | 'heuristic';
+  provider?: AiProvider;
   keySource: 'user' | 'server' | 'none';
   model?: string;
   fallbackReason?: AiExtractFallbackReason;
   words: ExtractedWordItem[];
 }
 
-class GeminiApiError extends Error {
+class AiProviderApiError extends Error {
   constructor(
     message: string,
     public readonly reason: AiExtractFallbackReason,
   ) {
     super(message);
-    this.name = 'GeminiApiError';
+    this.name = 'AiProviderApiError';
   }
 }
+
+const OPENAI_COMPATIBLE_ENDPOINTS: Record<
+  Exclude<AiProvider, 'gemini'>,
+  string
+> = {
+  openai: 'https://api.openai.com/v1/chat/completions',
+  groq: 'https://api.groq.com/openai/v1/chat/completions',
+  openrouter: 'https://openrouter.ai/api/v1/chat/completions',
+};
 
 @Injectable()
 export class WordService {
@@ -78,20 +93,27 @@ export class WordService {
     options?: ExtractVocabularyOptions,
   ): Promise<ExtractVocabularyResult> {
     const safeMax = Math.max(1, Math.min(30, Math.floor(maxWords || 10)));
+    const requestedProvider: AiProvider = options?.provider || 'gemini';
     const userApiKey = (options?.apiKey || '').trim();
     const serverApiKey = (
       this.configService?.get<string>('GEMINI_API_KEY') ||
       process.env.GEMINI_API_KEY ||
       ''
     ).trim();
-    const defaultModel = (
+    const serverDefaultGeminiModel = (
       this.configService?.get<string>('GEMINI_MODEL') ||
       process.env.GEMINI_MODEL ||
-      'gemini-2.5-flash'
+      DEFAULT_MODEL_BY_PROVIDER.gemini
     ).trim();
-    const requestedModel = (options?.model || '').trim() || defaultModel;
+    const defaultModelForProvider =
+      requestedProvider === 'gemini'
+        ? serverDefaultGeminiModel
+        : DEFAULT_MODEL_BY_PROVIDER[requestedProvider];
+    const requestedModel =
+      (options?.model || '').trim() || defaultModelForProvider;
 
     const attempts: Array<{
+      provider: AiProvider;
       apiKey: string;
       keySource: 'user' | 'server';
       model: string;
@@ -99,16 +121,24 @@ export class WordService {
 
     if (userApiKey) {
       attempts.push({
+        provider: requestedProvider,
         apiKey: userApiKey,
         keySource: 'user',
         model: requestedModel,
       });
     }
-    if (serverApiKey && serverApiKey !== userApiKey) {
+    if (
+      serverApiKey &&
+      (requestedProvider !== 'gemini' || serverApiKey !== userApiKey)
+    ) {
       attempts.push({
+        provider: 'gemini',
         apiKey: serverApiKey,
         keySource: 'server',
-        model: requestedModel,
+        model:
+          requestedProvider === 'gemini'
+            ? requestedModel
+            : serverDefaultGeminiModel,
       });
     }
 
@@ -116,32 +146,42 @@ export class WordService {
 
     for (const attempt of attempts) {
       try {
-        const geminiWords = await this.extractWithGemini(
-          text,
-          safeMax,
-          attempt.apiKey,
-          attempt.model,
-        );
-        if (geminiWords.length > 0) {
+        const aiWords =
+          attempt.provider === 'gemini'
+            ? await this.extractWithGemini(
+                text,
+                safeMax,
+                attempt.apiKey,
+                attempt.model,
+              )
+            : await this.extractWithOpenAiCompatible(
+                attempt.provider,
+                text,
+                safeMax,
+                attempt.apiKey,
+                attempt.model,
+              );
+        if (aiWords.length > 0) {
           return {
             success: true,
-            source: 'gemini',
+            source: attempt.provider,
+            provider: attempt.provider,
             keySource: attempt.keySource,
             model: attempt.model,
-            words: geminiWords,
+            words: aiWords,
           };
         }
         lastFallbackReason = 'empty_response';
       } catch (error) {
         const reason: AiExtractFallbackReason =
-          error instanceof GeminiApiError ? error.reason : 'provider_error';
+          error instanceof AiProviderApiError ? error.reason : 'provider_error';
         lastFallbackReason = reason;
         const safeMessage = this.sanitizeSensitiveErrorMessage(
           error instanceof Error ? error.message : String(error),
           attempt.apiKey,
         );
         this.logger.warn(
-          `Gemini vocabulary extraction (${attempt.keySource} key, model=${attempt.model}) failed (${reason}); trying fallback: ${safeMessage}`,
+          `AI vocabulary extraction (provider=${attempt.provider}, ${attempt.keySource} key, model=${attempt.model}) failed (${reason}); trying fallback: ${safeMessage}`,
         );
       }
     }
@@ -163,6 +203,26 @@ export class WordService {
     return message.split(secret).join('[REDACTED]');
   }
 
+  private buildExtractionPrompt(text: string, maxWords: number): string {
+    return [
+      `Extract up to ${maxWords} useful English vocabulary words or phrases from the text below for a Vietnamese English learner.`,
+      'Return ONLY a JSON array of objects with exact string fields: word, meaningVi, type, phonetic, example, context.',
+      'Allowed values for type: noun, verb, adj, adv, phrasal_verb, noun_phrase, verb_phrase, idiom, other.',
+      'Text:',
+      text,
+    ].join('\n');
+  }
+
+  private mapProviderHttpStatus(status: number): AiExtractFallbackReason {
+    if (status === 400 || status === 401 || status === 403) {
+      return 'invalid_key';
+    }
+    if (status === 429) {
+      return 'rate_limited';
+    }
+    return 'provider_error';
+  }
+
   private async extractWithGemini(
     text: string,
     maxWords: number,
@@ -170,14 +230,7 @@ export class WordService {
     model: string,
   ): Promise<ExtractedWordItem[]> {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-
-    const prompt = [
-      `Extract up to ${maxWords} useful English vocabulary words or phrases from the text below for a Vietnamese English learner.`,
-      'Return ONLY a JSON array of objects with exact string fields: word, meaningVi, type, phonetic, example, context.',
-      'Allowed values for type: noun, verb, adj, adv, phrasal_verb, noun_phrase, verb_phrase, idiom, other.',
-      'Text:',
-      text,
-    ].join('\n');
+    const prompt = this.buildExtractionPrompt(text, maxWords);
 
     const response = await fetch(endpoint, {
       method: 'POST',
@@ -196,17 +249,9 @@ export class WordService {
     });
 
     if (!response.ok) {
-      const reason: AiExtractFallbackReason =
-        response.status === 400 ||
-        response.status === 401 ||
-        response.status === 403
-          ? 'invalid_key'
-          : response.status === 429
-            ? 'rate_limited'
-            : 'provider_error';
-      throw new GeminiApiError(
+      throw new AiProviderApiError(
         `Gemini API responded with HTTP ${response.status}`,
-        reason,
+        this.mapProviderHttpStatus(response.status),
       );
     }
 
@@ -220,6 +265,84 @@ export class WordService {
       return [];
     }
 
+    return this.parseExtractedWordsPayload(rawText, text, maxWords);
+  }
+
+  private async extractWithOpenAiCompatible(
+    provider: Exclude<AiProvider, 'gemini'>,
+    text: string,
+    maxWords: number,
+    apiKey: string,
+    model: string,
+  ): Promise<ExtractedWordItem[]> {
+    const endpoint = OPENAI_COMPATIBLE_ENDPOINTS[provider];
+    const prompt = this.buildExtractionPrompt(text, maxWords);
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    };
+    if (provider === 'openrouter') {
+      headers['HTTP-Referer'] = 'https://lexi-note.vercel.app';
+      headers['X-Title'] = 'LexiNote';
+    }
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model,
+        temperature: 0.2,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are an English vocabulary tutor for Vietnamese learners. Reply with valid JSON only (a JSON array or {"words": [...]}) with no markdown prose.',
+          },
+          {
+            role: 'user',
+            content: prompt,
+          },
+        ],
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+
+    if (!response.ok) {
+      throw new AiProviderApiError(
+        `${provider} API responded with HTTP ${response.status}`,
+        this.mapProviderHttpStatus(response.status),
+      );
+    }
+
+    const payload = (await response.json()) as {
+      choices?: Array<{
+        message?: {
+          content?: string | Array<{ type?: string; text?: string }>;
+        };
+      }>;
+    };
+    const rawContent = payload.choices?.[0]?.message?.content;
+    const rawText =
+      typeof rawContent === 'string'
+        ? rawContent.trim()
+        : Array.isArray(rawContent)
+          ? rawContent
+              .map((part) => (typeof part?.text === 'string' ? part.text : ''))
+              .join('\n')
+              .trim()
+          : '';
+    if (!rawText) {
+      return [];
+    }
+
+    return this.parseExtractedWordsPayload(rawText, text, maxWords);
+  }
+
+  private parseExtractedWordsPayload(
+    rawText: string,
+    text: string,
+    maxWords: number,
+  ): ExtractedWordItem[] {
     const cleanedJson = rawText
       .replace(/^```(?:json)?\s*/i, '')
       .replace(/\s*```$/i, '')

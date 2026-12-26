@@ -34,10 +34,45 @@ describe('WordController', () => {
     expect(controller).toBeDefined();
   });
 
-  it('forwards X-Gemini-Api-Key header and model to wordService.extractVocabulary', async () => {
+  it('forwards X-AI-Api-Key header, provider, and model to wordService.extractVocabulary', async () => {
+    wordServiceMock.extractVocabulary.mockResolvedValue({
+      success: true,
+      source: 'groq',
+      provider: 'groq',
+      keySource: 'user',
+      model: 'llama-3.3-70b-versatile',
+      words: [],
+    });
+
+    const result = await controller.aiExtract(
+      {
+        text: 'Resilience helps learners recover from difficult challenges.',
+        maxWords: 5,
+        provider: 'groq',
+        model: 'llama-3.3-70b-versatile',
+      },
+      'gsk_UserGroqKey123456789012345',
+      'AIzaSyLegacyIgnoredKey1234567890',
+    );
+
+    expect(wordServiceMock.extractVocabulary).toHaveBeenCalledWith(
+      'Resilience helps learners recover from difficult challenges.',
+      5,
+      {
+        provider: 'groq',
+        apiKey: 'gsk_UserGroqKey123456789012345',
+        model: 'llama-3.3-70b-versatile',
+      },
+    );
+    expect(result.source).toBe('groq');
+    expect(result.keySource).toBe('user');
+  });
+
+  it('remains backward-compatible with legacy X-Gemini-Api-Key header', async () => {
     wordServiceMock.extractVocabulary.mockResolvedValue({
       success: true,
       source: 'gemini',
+      provider: 'gemini',
       keySource: 'user',
       model: 'gemini-2.5-flash-lite',
       words: [],
@@ -49,6 +84,7 @@ describe('WordController', () => {
         maxWords: 5,
         model: 'gemini-2.5-flash-lite',
       },
+      undefined,
       'AIzaSyUserProvidedKey1234567890',
     );
 
@@ -56,6 +92,7 @@ describe('WordController', () => {
       'Resilience helps learners recover from difficult challenges.',
       5,
       {
+        provider: undefined,
         apiKey: 'AIzaSyUserProvidedKey1234567890',
         model: 'gemini-2.5-flash-lite',
       },

@@ -187,12 +187,29 @@ export interface LeaderboardQuery {
   limit?: number;
 }
 
+export type AiProvider = 'gemini' | 'openai' | 'groq' | 'openrouter';
+
 export type GeminiModel =
   | 'gemini-2.5-flash'
   | 'gemini-2.5-flash-lite'
   | 'gemini-2.0-flash';
 
-export type AiExtractSource = 'gemini' | 'heuristic';
+export type OpenAiModel = 'gpt-4o-mini' | 'gpt-4.1-mini' | 'gpt-4.1-nano';
+
+export type GroqModel =
+  | 'llama-3.3-70b-versatile'
+  | 'llama-3.1-8b-instant'
+  | 'qwen/qwen3-32b';
+
+export type OpenRouterModel =
+  | 'openrouter/free'
+  | 'meta-llama/llama-3.3-70b-instruct:free'
+  | 'google/gemini-2.0-flash-exp:free'
+  | 'openai/gpt-4o-mini';
+
+export type AiModel = GeminiModel | OpenAiModel | GroqModel | OpenRouterModel;
+
+export type AiExtractSource = AiProvider | 'heuristic';
 export type AiExtractKeySource = 'user' | 'server' | 'none';
 export type AiExtractFallbackReason =
   | 'invalid_key'
@@ -212,6 +229,7 @@ export interface AiExtractedWord {
 export interface AiExtractResponse {
   success: boolean;
   source?: AiExtractSource;
+  provider?: AiProvider;
   keySource?: AiExtractKeySource;
   model?: string;
   fallbackReason?: AiExtractFallbackReason;

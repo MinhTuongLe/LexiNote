@@ -29,10 +29,19 @@ export async function getStoredSettings(): Promise<ExtensionSettings> {
   if (!raw || typeof raw !== 'object') {
     return { ...DEFAULT_SETTINGS };
   }
-  return {
+  const partial = raw as Partial<ExtensionSettings>;
+  const merged: ExtensionSettings = {
     ...DEFAULT_SETTINGS,
-    ...(raw as Partial<ExtensionSettings>),
+    ...partial,
   };
+  // Migrate legacy Gemini-only settings seamlessly
+  if (!partial.aiApiKey && partial.geminiApiKey) {
+    merged.aiApiKey = partial.geminiApiKey;
+  }
+  if (!partial.aiModel && partial.geminiModel) {
+    merged.aiModel = partial.geminiModel;
+  }
+  return merged;
 }
 
 export async function updateStoredSettings(

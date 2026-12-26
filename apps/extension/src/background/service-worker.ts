@@ -203,7 +203,14 @@ async function handleMessage(message: ExtensionMessage): Promise<unknown> {
         refreshToken: payload.refreshToken,
         user: payload.user,
       });
+      const syncedProvider = payload.aiProvider ?? 'gemini';
+      const syncedApiKey =
+        payload.aiApiKey !== undefined ? payload.aiApiKey : payload.geminiApiKey;
+      const syncedModel = payload.aiModel ?? payload.geminiModel;
       await updateStoredSettings({
+        ...(payload.aiProvider ? { aiProvider: syncedProvider } : {}),
+        ...(syncedApiKey !== undefined ? { aiApiKey: syncedApiKey } : {}),
+        ...(syncedModel ? { aiModel: syncedModel } : {}),
         ...(payload.geminiApiKey !== undefined ? { geminiApiKey: payload.geminiApiKey } : {}),
         ...(payload.geminiModel ? { geminiModel: payload.geminiModel } : {}),
         ...(payload.apiBaseUrl ? { apiBaseUrl: payload.apiBaseUrl } : {}),
@@ -291,8 +298,9 @@ async function handleMessage(message: ExtensionMessage): Promise<unknown> {
         {
           text: message.text,
           maxWords: message.maxWords ?? 8,
-          geminiApiKey: settings.geminiApiKey,
-          geminiModel: settings.geminiModel,
+          aiProvider: settings.aiProvider,
+          aiApiKey: settings.aiApiKey || settings.geminiApiKey,
+          aiModel: settings.aiModel || settings.geminiModel,
         },
         async (refreshed) => {
           await setStoredAuth(refreshed);

@@ -1,6 +1,6 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import type { BaseQueryFn, FetchArgs, FetchBaseQueryError } from '@reduxjs/toolkit/query';
-import type { Word, CreateWordDTO, Review, PaginatedResponse, DashboardStats, StudyStats, SettingsData, UserSettings, UpdateSettingsPayload, ImportedWord, LeaderboardEntry, GameType, LeaderboardQuery, AiExtractResponse, GeminiModel, VocabularyDeck, VocabularyDeckSummary, UserProfile } from '../types';
+import type { Word, CreateWordDTO, Review, PaginatedResponse, DashboardStats, StudyStats, SettingsData, UserSettings, UpdateSettingsPayload, ImportedWord, LeaderboardEntry, GameType, LeaderboardQuery, AiExtractResponse, AiModel, AiProvider, VocabularyDeck, VocabularyDeckSummary, UserProfile } from '../types';
 import { logout, updateTokens, updateUser } from './authSlice';
 import type { User } from './authSlice';
 import type { RootState } from './index';
@@ -336,17 +336,24 @@ export const apiSlice = createApi({
     }),
     aiExtractWords: builder.mutation<
       AiExtractResponse,
-      { text: string; maxWords?: number; apiKey?: string; model?: GeminiModel }
+      {
+        text: string;
+        maxWords?: number;
+        provider?: AiProvider;
+        apiKey?: string;
+        model?: AiModel;
+      }
     >({
-      query: ({ text, maxWords, apiKey, model }) => {
+      query: ({ text, maxWords, provider, apiKey, model }) => {
         const trimmedApiKey = apiKey?.trim();
         return {
           url: '/words/ai-extract',
           method: 'POST',
-          headers: trimmedApiKey ? { 'X-Gemini-Api-Key': trimmedApiKey } : undefined,
+          headers: trimmedApiKey ? { 'X-AI-Api-Key': trimmedApiKey } : undefined,
           body: {
             text,
             ...(maxWords !== undefined ? { maxWords } : {}),
+            ...(provider ? { provider } : {}),
             ...(model ? { model } : {}),
           },
         };

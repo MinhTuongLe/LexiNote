@@ -1,5 +1,11 @@
 import { EXTENSION_VERSION, WEB_BRIDGE_EVENTS } from '../shared/constants';
-import type { ExtensionLocale, ExtensionUser, GeminiModel } from '../shared/types';
+import type {
+  AiModel,
+  AiProvider,
+  ExtensionLocale,
+  ExtensionUser,
+  GeminiModel,
+} from '../shared/types';
 
 // Runs at document_start on LexiNote web origins so the web app can synchronously
 // detect extension installation with zero Flash-of-Banner (FOB).
@@ -20,6 +26,9 @@ interface SyncRequestData {
     token: string;
     refreshToken?: string;
     user: ExtensionUser;
+    aiProvider?: AiProvider;
+    aiApiKey?: string;
+    aiModel?: AiModel;
     geminiApiKey?: string;
     geminiModel?: GeminiModel;
     apiBaseUrl?: string;
