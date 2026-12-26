@@ -34,5 +34,10 @@
   "file_read_error": "Không thể đọc tệp này. Vui lòng thử tệp CSV hoặc Excel khác.",
   "file_parse_error": "Không thể phân tích nội dung tệp. Hãy kiểm tra định dạng và thử lại.",
   "format_hint": "Định dạng: word, meaning_vi, type, example",
-  "no_valid_rows": "Không tìm thấy dòng từ vựng hợp lệ nào. Hãy đảm bảo mỗi dòng có đủ từ vựng và nghĩa tiếng Việt."
+  "no_valid_rows": "Không tìm thấy dòng từ vựng hợp lệ nào. Hãy đảm bảo mỗi dòng có đủ từ vựng và nghĩa tiếng Việt.",
+  "autofill_btn": "Tự điền nhanh",
+  "autofill_success": "Đã tự điền thông tin từ từ điển!",
+  "autofill_success_with_def": "Đã tự điền! ({{def}})",
+  "autofill_not_found": "Không tìm thấy từ trong từ điển — bạn có thể tự nhập chi tiết bên dưới.",
+  "play_audio_preview": "Nghe thử phát âm"
 }

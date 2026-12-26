@@ -236,6 +236,20 @@ export interface AiExtractResponse {
   words: AiExtractedWord[];
 }
 
+export type AiConnectionFailureReason =
+  | 'missing_key'
+  | 'invalid_key'
+  | 'rate_limited'
+  | 'provider_error';
+
+export interface TestAiKeyResponse {
+  ok: boolean;
+  provider: AiProvider;
+  model: string;
+  latencyMs: number;
+  reason?: AiConnectionFailureReason;
+}
+
 export interface VocabularyDeckSummary {
   id: number;
   title: string;

@@ -13,6 +13,7 @@ describe('WordController', () => {
     destroyBulk: jest.fn(),
     importBulk: jest.fn(),
     extractVocabulary: jest.fn(),
+    testAiConnection: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -99,5 +100,27 @@ describe('WordController', () => {
     );
     expect(result.source).toBe('gemini');
     expect(result.keySource).toBe('user');
+  });
+
+  it('forwards X-AI-Api-Key header to wordService.testAiConnection', async () => {
+    wordServiceMock.testAiConnection.mockResolvedValue({
+      ok: true,
+      provider: 'groq',
+      model: 'llama-3.3-70b-versatile',
+      latencyMs: 120,
+    });
+
+    const result = await controller.testAiKey(
+      { provider: 'groq', model: 'llama-3.3-70b-versatile' },
+      'gsk_TestKey123456789012345',
+      undefined,
+    );
+
+    expect(wordServiceMock.testAiConnection).toHaveBeenCalledWith({
+      provider: 'groq',
+      apiKey: 'gsk_TestKey123456789012345',
+      model: 'llama-3.3-70b-versatile',
+    });
+    expect(result.ok).toBe(true);
   });
 });

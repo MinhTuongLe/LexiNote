@@ -15,13 +15,18 @@ import {
   ShieldCheck,
   Puzzle,
   Download,
+  Zap,
 } from 'lucide-react';
 import BackButton from '../../components/BackButton';
 import Button from '../../components/Button';
 import Card from '../../components/Card';
 import CuteSelect from '../../components/CuteSelect';
 import ExtensionGuideModal from '../../components/ExtensionGuideModal';
-import { useUpdateSettingsMutation, useGetSettingsQuery } from '../../store/apiSlice';
+import {
+  useUpdateSettingsMutation,
+  useGetSettingsQuery,
+  useTestAiKeyMutation,
+} from '../../store/apiSlice';
 import { useCuteDialog } from '../../context/useCuteDialog';
 import { getApiErrorMessage } from '../../utils/errorUtils';
 import {
@@ -40,7 +45,12 @@ import {
   setStoredAiProvider,
 } from '../../utils/aiSettings';
 import { getInstalledExtensionVersion } from '../../utils/extensionUtils';
-import type { AiModel, AiProvider, UpdateSettingsPayload } from '../../types';
+import type {
+  AiConnectionFailureReason,
+  AiModel,
+  AiProvider,
+  UpdateSettingsPayload,
+} from '../../types';
 import './SettingsPage.css';
 
 interface SettingsPageProps {
@@ -56,6 +66,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
   const aiSectionRef = useRef<HTMLDivElement | null>(null);
   const { data: settingsData, isLoading, isError, refetch } = useGetSettingsQuery();
   const [updateSettings] = useUpdateSettingsMutation();
+  const [testAiKey, { isLoading: isTestingAiKey }] = useTestAiKeyMutation();
   const { showAlert } = useCuteDialog();
 
   const isSoundEnabled = settingsData?.preferences?.soundEnabled ?? true;
@@ -84,6 +95,11 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
   const [hasAiKeyError, setHasAiKeyError] = useState(false);
   const [aiKeyFeedback, setAiKeyFeedback] = useState<
     { type: 'saved'; masked: string } | { type: 'cleared' } | null
+  >(null);
+  const [aiTestResult, setAiTestResult] = useState<
+    | { ok: true; latencyMs: number; model: string }
+    | { ok: false; reason: AiConnectionFailureReason | 'network_error' }
+    | null
   >(null);
   const [isExtensionGuideOpen, setIsExtensionGuideOpen] = useState(false);
   const installedExtensionVersion = getInstalledExtensionVersion();
@@ -179,12 +195,14 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
     setShowAiKey(false);
     setHasAiKeyError(false);
     setAiKeyFeedback(null);
+    setAiTestResult(null);
   };
 
   const handleSaveAiKey = () => {
     const trimmed = aiKeyDraft.trim();
     if (!isLikelyValidAiApiKey(trimmed)) {
       setAiKeyFeedback(null);
+      setAiTestResult(null);
       setHasAiKeyError(true);
       return;
     }
@@ -203,12 +221,40 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
     setShowAiKey(false);
     setHasAiKeyError(false);
     setAiKeyFeedback({ type: 'cleared' });
+    setAiTestResult(null);
+  };
+
+  const handleTestAiKey = async () => {
+    const trimmed = aiKeyDraft.trim();
+    if (!isLikelyValidAiApiKey(trimmed)) {
+      setAiKeyFeedback(null);
+      setAiTestResult(null);
+      setHasAiKeyError(true);
+      return;
+    }
+    setHasAiKeyError(false);
+    setAiTestResult(null);
+    try {
+      const res = await testAiKey({
+        provider: aiProvider,
+        model: aiModel,
+        apiKey: trimmed,
+      }).unwrap();
+      if (res.ok) {
+        setAiTestResult({ ok: true, latencyMs: res.latencyMs, model: res.model });
+      } else {
+        setAiTestResult({ ok: false, reason: res.reason || 'provider_error' });
+      }
+    } catch {
+      setAiTestResult({ ok: false, reason: 'network_error' });
+    }
   };
 
   const handleAiModelChange = (value: string) => {
     if (!isModelValidForProvider(aiProvider, value)) return;
     setAiModel(value);
     setStoredAiModel(value, aiProvider);
+    setAiTestResult(null);
   };
 
   const langOptions = [
@@ -248,6 +294,29 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
           })
         : '';
 
+  const aiTestStatusMessage = aiTestResult
+    ? aiTestResult.ok
+      ? t('settings.ai_test_success', {
+          provider: activeProviderConfig.badgeLabel,
+          model: aiTestResult.model,
+          ms: aiTestResult.latencyMs,
+          defaultValue: `Connected to ${activeProviderConfig.badgeLabel} (${aiTestResult.model}) in ${aiTestResult.latencyMs}ms.`,
+        })
+      : aiTestResult.reason === 'invalid_key'
+        ? t('settings.ai_test_invalid_key', {
+            provider: activeProviderConfig.badgeLabel,
+            defaultValue: `${activeProviderConfig.badgeLabel} rejected this API key. Check your key or permissions.`,
+          })
+        : aiTestResult.reason === 'rate_limited'
+          ? t('settings.ai_test_rate_limited', {
+              provider: activeProviderConfig.badgeLabel,
+              defaultValue: `${activeProviderConfig.badgeLabel} reported a rate limit or quota exceeded on this key.`,
+            })
+          : t('settings.ai_test_provider_error', {
+              provider: activeProviderConfig.badgeLabel,
+              defaultValue: `Could not reach ${activeProviderConfig.badgeLabel} right now. Please try again shortly.`,
+            })
+    : '';
   return (
     <div className="settings-page">
       <div className="settings-back">
@@ -432,6 +501,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                           setAiKeyDraft(event.target.value);
                           if (hasAiKeyError) setHasAiKeyError(false);
                           if (aiKeyFeedback) setAiKeyFeedback(null);
+                          if (aiTestResult) setAiTestResult(null);
                         }}
                         placeholder={t('settings.ai_api_key_placeholder', {
                           provider: activeProviderConfig.badgeLabel,
@@ -469,6 +539,16 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                     </p>
                   )}
 
+                  {aiTestResult && aiTestStatusMessage && (
+                    <p
+                      role={aiTestResult.ok ? 'status' : 'alert'}
+                      className={`ai-key-message ${aiTestResult.ok ? 'success' : 'error'}`}
+                      data-testid="ai-key-test-result"
+                    >
+                      {aiTestStatusMessage}
+                    </p>
+                  )}
+
                   <div className="ai-key-actions">
                     <Button
                       variant="primary"
@@ -478,6 +558,16 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                     >
                       <Check size={15} />
                       {t('settings.ai_save_key', 'Save Key')}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleTestAiKey}
+                      isLoading={isTestingAiKey}
+                      disabled={!aiKeyDraft.trim() || isTestingAiKey}
+                    >
+                      <Zap size={15} />
+                      {t('settings.ai_test_key', 'Test Connection')}
                     </Button>
                     {isAiKeyConfigured && (
                       <Button

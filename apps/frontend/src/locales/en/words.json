@@ -34,5 +34,10 @@
   "file_read_error": "Could not read this file. Please try another CSV or Excel file.",
   "file_parse_error": "This file could not be parsed. Check its format and try again.",
   "format_hint": "Format: word, meaning_vi, type, example",
-  "no_valid_rows": "No valid vocabulary rows found. Ensure each row has both word and Vietnamese meaning."
+  "no_valid_rows": "No valid vocabulary rows found. Ensure each row has both word and Vietnamese meaning.",
+  "autofill_btn": "Auto-fill",
+  "autofill_success": "Auto-filled details from dictionary!",
+  "autofill_success_with_def": "Auto-filled! ({{def}})",
+  "autofill_not_found": "No dictionary entry found — feel free to fill in the details manually.",
+  "play_audio_preview": "Play pronunciation audio"
 }

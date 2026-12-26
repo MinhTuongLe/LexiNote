@@ -57,6 +57,17 @@ export interface ExtractVocabularyResult {
   words: ExtractedWordItem[];
 }
 
+export type AiConnectionFailureReason =
+  'missing_key' | 'invalid_key' | 'rate_limited' | 'provider_error';
+
+export interface TestAiConnectionResult {
+  ok: boolean;
+  provider: AiProvider;
+  model: string;
+  latencyMs: number;
+  reason?: AiConnectionFailureReason;
+}
+
 class AiProviderApiError extends Error {
   constructor(
     message: string,
@@ -195,6 +206,103 @@ export class WordService {
     };
   }
 
+  async testAiConnection(
+    options?: ExtractVocabularyOptions,
+  ): Promise<TestAiConnectionResult> {
+    const provider: AiProvider = options?.provider || 'gemini';
+    const model =
+      (options?.model || '').trim() || DEFAULT_MODEL_BY_PROVIDER[provider];
+    const apiKey = (options?.apiKey || '').trim();
+
+    if (!apiKey) {
+      return {
+        ok: false,
+        provider,
+        model,
+        latencyMs: 0,
+        reason: 'missing_key',
+      };
+    }
+
+    const startedAt = Date.now();
+    try {
+      let response: Response;
+      if (provider === 'gemini') {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+        response = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: 'Reply with OK' }] }],
+            generationConfig: {
+              temperature: 0,
+              maxOutputTokens: 4,
+            },
+          }),
+          signal: AbortSignal.timeout(10_000),
+        });
+      } else {
+        const endpoint = OPENAI_COMPATIBLE_ENDPOINTS[provider];
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        };
+        if (provider === 'openrouter') {
+          headers['HTTP-Referer'] = 'https://lexi-note.vercel.app';
+          headers['X-Title'] = 'LexiNote';
+        }
+        response = await fetch(endpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            model,
+            temperature: 0,
+            max_tokens: 4,
+            messages: [{ role: 'user', content: 'Reply with OK' }],
+          }),
+          signal: AbortSignal.timeout(10_000),
+        });
+      }
+
+      const latencyMs = Math.max(1, Date.now() - startedAt);
+      if (!response.ok) {
+        return {
+          ok: false,
+          provider,
+          model,
+          latencyMs,
+          reason: this.mapProviderHttpStatus(response.status),
+        };
+      }
+
+      return {
+        ok: true,
+        provider,
+        model,
+        latencyMs,
+      };
+    } catch (error) {
+      const latencyMs = Math.max(1, Date.now() - startedAt);
+      const safeMessage = this.sanitizeSensitiveErrorMessage(
+        error instanceof Error ? error.message : String(error),
+        apiKey,
+      );
+      this.logger.warn(
+        `AI key connectivity test failed (provider=${provider}, model=${model}): ${safeMessage}`,
+      );
+      return {
+        ok: false,
+        provider,
+        model,
+        latencyMs,
+        reason: 'provider_error',
+      };
+    }
+  }
+
   private sanitizeSensitiveErrorMessage(
     message: string,
     secret?: string,
@@ -213,7 +321,9 @@ export class WordService {
     ].join('\n');
   }
 
-  private mapProviderHttpStatus(status: number): AiExtractFallbackReason {
+  private mapProviderHttpStatus(
+    status: number,
+  ): 'invalid_key' | 'rate_limited' | 'provider_error' {
     if (status === 400 || status === 401 || status === 403) {
       return 'invalid_key';
     }

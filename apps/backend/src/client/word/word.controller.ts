@@ -21,7 +21,7 @@ import {
 } from '@nestjs/swagger';
 import { CreateWordDto } from './dto/create-word.dto';
 import { UpdateWordDto } from './dto/update-word.dto';
-import { AiExtractDto } from './dto/ai-extract.dto';
+import { AiExtractDto, TestAiKeyDto } from './dto/ai-extract.dto';
 import { WordQueryDto } from './dto/word-query.dto';
 import {
   BulkDeleteWordsDto,
@@ -65,6 +65,38 @@ export class WordController {
           ? legacyGeminiApiKey
           : undefined;
     return this.wordService.extractVocabulary(body.text, body.maxWords, {
+      provider: body.provider,
+      apiKey: resolvedApiKey,
+      model: body.model,
+    });
+  }
+
+  @Post('ai-test')
+  @Throttle({ default: { limit: 15, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Test connectivity of a personal BYOK AI API key' })
+  @ApiHeader({
+    name: 'X-AI-Api-Key',
+    required: false,
+    description:
+      'User-provided AI API key to validate (never logged or persisted).',
+  })
+  @ApiHeader({
+    name: 'X-Gemini-Api-Key',
+    required: false,
+    description: 'Legacy alias for X-AI-Api-Key.',
+  })
+  async testAiKey(
+    @Body() body: TestAiKeyDto,
+    @Headers('x-ai-api-key') userAiApiKey?: string,
+    @Headers('x-gemini-api-key') legacyGeminiApiKey?: string,
+  ) {
+    const resolvedApiKey =
+      typeof userAiApiKey === 'string' && userAiApiKey.trim()
+        ? userAiApiKey
+        : typeof legacyGeminiApiKey === 'string'
+          ? legacyGeminiApiKey
+          : undefined;
+    return this.wordService.testAiConnection({
       provider: body.provider,
       apiKey: resolvedApiKey,
       model: body.model,
