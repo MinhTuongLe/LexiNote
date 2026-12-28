@@ -52,7 +52,7 @@
   "dependencies": {
     "@fastify/compress": "^8.3.1",
     "@fastify/helmet": "^13.0.2",
-    "@fastify/static": "^10.1.12",
+    "@fastify/static": "^11.0.0",
     "@nestjs/cli": "^12.1.0",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.3",
